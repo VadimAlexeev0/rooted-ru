@@ -13,10 +13,11 @@ pnpm workspace orchestrated by Turborepo.
 - `packages/auth`: Better Auth config (email/password, anonymous, admin, Expo plugins).
 - `packages/db`: Drizzle schema and migrations for Cloudflare D1.
 - `packages/infra`: Alchemy stack (D1, server Worker, web Worker, domains per stage).
+- `packages/study-engine`: pure FSRS scheduling, answer mapping, session building and level estimate. No I/O; `now` is always passed in.
 - `packages/ui`: shared shadcn components for web.
 - `packages/config`: shared tsconfig.
 
-Packages planned in `docs/plan.md` (study engine, content helpers, shared client, analytics) are added by the milestone that needs them.
+Packages planned in `docs/plan.md` (content helpers, shared client, analytics) are added by the milestone that needs them.
 
 ## Commands
 

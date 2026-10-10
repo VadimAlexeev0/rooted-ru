@@ -323,7 +323,7 @@ The paywall appears only when a learner hits a premium feature or the new-word l
 
 These change the product most. Everything else in this document is a Default that can be changed later without rework.
 
-1. **Answer model.** Two-button self-grading plus multiple-choice checks (proposed, §4), or four-button grading, or typing by default.
+1. **Answer model.** **Decided 10 Oct 2026:** two-button self-grading plus multiple-choice checks, as in §4.
 2. **Launch learner.** Beginners who can read Cyrillic with an optional primer (proposed, §1 and §7.1.1), complete beginners with a full alphabet course, or intermediate learners only.
 3. **Free and paid line.** As in §8, or a different split (for example, a time-limited trial with no free tier).
 4. **Visual direction.** One of the three directions in [design-system.md](design-system.md#2-direction).

@@ -45,4 +45,6 @@ Alchemy manages two shared stages on Cloudflare:
 | `dev`  | `dev.rootedrussian.com` | `dev-api.rootedrussian.com` |
 | `prod` | `rootedrussian.com`     | `api.rootedrussian.com`     |
 
-`pnpm deploy:dev` and `pnpm deploy:prod` deploy them. They need Cloudflare credentials, the `rootedrussian.com` zone in that Cloudflare account, and `BETTER_AUTH_SECRET`, `CORS_ORIGIN` (the stage's web origin) and `ALCHEMY_PASSWORD` in the environment. D1 migrations from `packages/db/src/migrations` are applied on deploy.
+Merging to `main` deploys `dev` through `.github/workflows/deploy-dev.yml`. It needs these repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `BETTER_AUTH_SECRET`. The `rootedrussian.com` zone must be in that Cloudflare account. D1 migrations from `packages/db/src/migrations` are applied on deploy.
+
+To deploy from a machine instead, log in with `pnpm exec alchemy profile edit --profile default --add Cloudflare` in `packages/infra`, set `BETTER_AUTH_SECRET` and `CORS_ORIGIN` (the stage's web origin), then run `pnpm deploy:dev` or `pnpm deploy:prod`.

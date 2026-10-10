@@ -1,8 +1,8 @@
 # Rooted RU: reimplementation plan
 
-Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: **awaiting approval of the scheduler choice**. Nothing has been scaffolded or implemented.
+Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: **awaiting Vadim's go-ahead to start M0, M1a and the product spec**. Nothing has been scaffolded or implemented.
 
-The old repo (`VadimAlexeev0/Rooted-Russian-Mono`) is a reference for the product's ideas, features, design and domain logic only. No code is copied across. Every package is written fresh against the new stack, with the problems from the 10 Oct review (`reviews/rooted-russian-review-2026-10-10.md`) designed out rather than patched.
+**Nothing is carried over from the old product.** The old repo (`VadimAlexeev0/Rooted-Russian-Mono`) only tells us what the product is for: learning Russian vocabulary with spaced repetition, on web and mobile, with an admin content pipeline. The UX, visual design, data model, study engine, content and copy are all designed fresh. The 10 Oct review of the old code (`reviews/rooted-russian-review-2026-10-10.md`) is used only as a list of pitfalls to avoid.
 
 ---
 
@@ -66,7 +66,7 @@ Ultracite options: `linter: oxlint`, agent and hook integration for Claude. `--p
 8. **Tests.**
    - Vitest per package.
    - `@cloudflare/vitest-pool-workers` for API tests against a real local D1.
-   - `check-types` covers native too. The old repo never type-checked native.
+   - `check-types` covers native too.
 
 ## 3. Package layout
 
@@ -89,118 +89,86 @@ packages/
   config/        shared tsconfig
 ```
 
-`packages/client` is the fix for the copy-pasted `use-home-feed.ts`. Session state, reveal state, answer submission, retries and analytics live in one place, and web and native render on top of it.
+`packages/client` keeps web and native from drifting apart. Session state, reveal state, answer submission, retries and analytics live in one place, and web and native render on top of it.
 
-## 4. Features to rebuild
+## 4. Product scope
 
-Taken from the old app's routes, routers and schema. **MVP** means the minimum before anyone outside uses it.
+These are the capabilities the product needs. How each one looks and behaves is designed fresh in the product and design spec (milestone P0), not copied from the old app. **MVP** means the minimum before anyone outside uses it.
 
 ### Learner (web and native at parity)
 
-| Feature | Notes | Phase |
+| Capability | Requirements | Phase |
 |---|---|---|
-| Sign-up / sign-in, anonymous start | Anonymous users can upgrade without losing progress (Better Auth `onLinkAccount`). A 401 never wipes an anonymous session. | MVP |
-| Onboarding | Account, then one profile step (self-reported CEFR level, goals), then straight into a first short session. No placement test. | MVP |
-| Study stream | Reveal-first card, then **Got it / Not yet / Already knew this**, with an optional familiarity refinement. Bounded sessions with a clear end. Resume an unfinished session. | MVP |
-| Word detail | Senses, translations, stress, audio, forms (declension/conjugation), verb aspect pairs, relations, example sentences with translations, favourite. | MVP |
-| Progress | Bucket counts, words learned, streak computed in the learner's time zone, recent activity. | MVP |
-| Search | Normalised for stress, ё/е, punctuation and Latin transliteration. Add a word to study from results. | MVP |
-| Explore / collections | Curated collections (themes, scenarios, tags) to browse and pull into study. | v1 |
-| Preferences | Appearance, session size, audio autoplay, daily goal, time zone. | v1 |
-| Practice: matching game | Logged as practice. It does **not** move the SRS schedule (see §5). | v1 |
-| Subscription / paywall | Stripe Checkout on web via Better Auth. RevenueCat in-app purchases on native, with a RevenueCat webhook writing into the same `entitlement` table the Stripe plugin updates. The server checks that table; the client never decides. | v1 |
-| Account deletion | Required by Apple. It also deletes learning data. | before native release |
+| Accounts | Start without an account (anonymous), upgrade later without losing progress. Email/password; social sign-in decided in P0. An expired session never wipes progress. | MVP |
+| Onboarding | Short, then straight into studying. The level estimate is adaptive and happens while studying, not as an up-front test. | MVP |
+| Study | Short, bounded sessions scheduled by FSRS (§5), with a clear end, resumable, and new words paced to how the learner is doing. The answer model and card design come from P0. | MVP |
+| Word detail | Meanings, stress, audio, grammatical forms, aspect pairs, related words, example sentences with translations, save for later. | MVP |
+| Progress | Honest progress based on the memory model (e.g. words you'd likely recall today), streaks in the learner's own time zone. | MVP |
+| Search | Tolerant of stress marks, ё/е, punctuation and Latin transliteration. Add a word to study from results. | MVP |
+| Explore | Curated sets (themes, situations) to browse and pull into study. | v1 |
+| Settings | Appearance, session length, audio, daily goal, time zone, target recall. | v1 |
+| Practice modes | Game-style practice. Logged separately, never moves the schedule. | v1 |
+| Subscription | Stripe on web through Better Auth, RevenueCat in-app purchases on native, both writing one server-side entitlement that the API checks. | v1 |
+| Account deletion | Required by Apple. Deletes learning data too. | before native release |
 
 ### Admin (web only, `adminProcedure` on every call)
 
-| Feature | Notes | Phase |
+| Capability | Requirements | Phase |
 |---|---|---|
-| Vocabulary browser and editor | Status (unreviewed / approved / rejected), bulk status, senses, forms, sentences. | v1 |
-| AI review batches | A Durable Object coordinates the active batch. Workflows run LLM enhancement (OpenRouter) and TTS audio (Replicate) into R2. Pause, resume, restart and terminate. | v1 |
-| Voice presets | CRUD and a default. | v1 |
-| Collections | CRUD, add/remove/reorder words. | v1 |
-| Learners dashboard | Overview and per-learner detail. Queries paginated, so they don't hit D1's 100-parameter cap. | v1 |
+| Content editor | Browse, edit and approve words, meanings, forms and sentences. | v1 |
+| AI content pipeline | Durable, resumable background jobs (Cloudflare Workflows) that draft enrichment and generate audio into R2 for an editor to review. Model and voice providers are chosen in M9. | v1 |
+| Curated sets | Create and order Explore sets. | v1 |
+| Learners | Overview and per-learner detail, paginated. | v1 |
 
 ### Content
 
-- Seeding must be reproducible from a fresh clone. The source inputs (frequency list and dictionary data) are committed or fetched by a script with a checksum. The seed is generated as chunked SQL and applied through a migration-style script, not hand-run.
-- Learners only ever see `approved` words. That is decided on the server, and the client gets no switch for it.
-
-### Deliberately not carried over
-
-The `todo` router and table, the `/ai` playground, `/api/seed-admin` (admin bootstrap becomes a one-off CLI script that takes the email from argv), the in-memory waitlist rate limiter, the stubbed learner-control procedures, and the streamdown/mermaid bundle.
+- Sources are chosen with Vadim in M1a. Seeding is reproducible from a fresh clone: inputs are committed or fetched by a script with checksums.
+- Learners only ever see approved content. The server decides that; the client has no switch for it.
 
 ## 5. Study engine and scheduling design
 
-### What went wrong last time
+### Pitfalls to design out
 
-| Bug | Root cause | Design rule now |
-|---|---|---|
-| Abandoned words lost forever | Serving a card created a state row with `nextDueAt = null`, and "has a state row" meant "seen" | **A word has no learning state until it is answered.** Serving is recorded on the session, never on the word. |
-| Quick repeats inflate intervals | Stability multiplied by 2.15 on every pass, whatever the gap | **Stability growth depends on elapsed time vs. scheduled interval.** Same-day repeats are short-term steps that can't push a word out by days. |
-| Matching game counted as reviews | Practice used the same review path | **Only study-stream answers schedule.** Practice is logged for stats only. |
-| Candidate pool shrinks | `LIMIT` applied after joins that fan out rows | Select distinct word ids first, then hydrate the details. |
-| Double tap applies a review twice | Read-modify-write without a transaction | Idempotency key per answer plus one `db.batch`. |
-| Two sessions from one screen | Session created inside a GET query | Session creation is a mutation with a client-generated id. |
-| Stubbed reset calibration | UI shipped ahead of the server | No UI for a procedure that isn't implemented. |
+These come from the review of the old code. They are lessons, not code to port.
 
-### Scheduler choice: FSRS vs. the old model
+| Pitfall | Design rule |
+|---|---|
+| Words shown but never answered disappeared from the schedule | **A word has no learning state until it is answered.** Serving is recorded on the session, never on the word. |
+| Quick repeats in one sitting pushed words days out | Scheduling depends on elapsed time; FSRS handles this by construction. |
+| Games counted as reviews | **Only study answers schedule.** Practice is logged for stats only. |
+| The pool of new words shrank because `LIMIT` ran after joins | Select distinct word ids first, then load details. |
+| A double tap applied a review twice | Idempotency key per answer plus one `db.batch`. |
+| Opening a screen twice created two sessions | Session creation is a mutation with a client-generated id. |
+| UI shipped for procedures that did nothing | No UI for a procedure that isn't implemented. |
 
-**FSRS** (Free Spaced Repetition Scheduler, `ts-fsrs` library)
+### Scheduler: FSRS (decided 10 Oct 2026)
 
-Pros:
-- Gap-dependence is built in. Stability gain is driven by how much the learner had forgotten at review time, so the "quick repeats inflate the schedule" bug can't happen by construction.
-- It's benchmarked on very large real review datasets and consistently beats SM-2-style and hand-tuned schedulers at predicting recall.
-- One understandable knob, *desired retention* (e.g. 90%), instead of a dozen hand-tuned multipliers.
-- Its parameters can be re-fitted from our own `review_log` once we have data, globally or per learner.
-- Retrievability gives a principled order for overdue cards ("most likely to be forgotten first").
-- `ts-fsrs` is small, maintained and pure TypeScript, so it fits a stateless engine.
+The memory model is FSRS, through the `ts-fsrs` library wrapped in our own pure module.
 
-Cons:
-- It's built for a four-button self-graded flashcard (Again / Hard / Good / Easy). Our three answers, familiarity and calibration probes need a mapping, and "Hard" goes unused.
-- It has no notion of prior knowledge. "Already knew this" and familiarity need an initial-stability override that we design ourselves.
-- Default parameters come from heavy flashcard users (mostly Anki), who may not behave like casual learners. Re-fitting needs a few thousand reviews.
-- Its ~21 weights are opaque. Tuning by hand is harder than with readable multipliers.
-- Buckets stop being stored state and become a view derived from FSRS state, so the old bucket rules are rewritten, not reused.
+- It schedules from how much the learner had likely forgotten, so elapsed time is built in and same-day repeats use its short-term rules.
+- One understandable setting, *target recall* (default 90%), which learners can adjust.
+- Parameters start from FSRS defaults and are re-fitted from our own `review_log` once there's enough data, first globally, later per learner.
+- Overdue words are ordered by lowest predicted recall.
 
-**The old custom model** (mastery + stability multipliers + buckets)
-
-Pros:
-- It's shaped around the product: buckets, mastery, prior-known score and calibration were designed together.
-- Every tuning value is a readable number in one config, already documented in `LEARNING_SYSTEM.md`, with 21 tests that work as a spec.
-- No external dependency.
-
-Cons:
-- It's home-grown and has never been checked against real recall data.
-- The stability rule ignores elapsed time. Fixing that properly means re-inventing the core of what FSRS already does.
-- Mastery, stability and bucket are three sources of truth that can disagree.
-- No path to fitting the schedule from data.
-
-**Recommendation: a hybrid.** FSRS decides *when* a word is next due. The old model's product layer stays on top: buckets (derived), prior-knowledge handling, calibration probes and session composition. That keeps what was good about the old design and replaces the part that was buggy.
-
-### Scheduler core: FSRS (recommended)
-
-Use the FSRS model (via `ts-fsrs`, wrapped in our own pure module) as the memory model, rather than re-deriving a custom mastery × stability formula:
-
-- It already handles the gap-dependence the old model lacked. Retrievability at review time drives the stability gain, and same-day reviews use its short-term formula.
-- It's widely used and tuned against real review data, and its parameters can later be optimised on our own review logs.
-- Mapping the learner's three answers: **Not yet → Again**, **Got it → Good**, **Already knew this → Easy**, with familiarity ("know it well") setting a higher initial stability.
-
-The learner-facing **buckets** (`learning`, `reinforcing`, `stable`, `occasional_check`, `lapsed`) become a derived view of FSRS state (stability, lapses, last rating) for display and session mixing. They are no longer a second source of truth. Known words stay in the system at long intervals.
+The product layer on top is designed fresh in P0 and M2:
+- **Answer model.** How learners respond to a card and how that maps onto FSRS ratings (Again / Hard / Good / Easy). Self-rating, typed recall and multiple choice are all candidates.
+- **Prior knowledge.** Words a learner already knows get a higher initial stability so they don't waste time.
+- **Level estimate.** An adaptive estimate from early answers (item-response style), used to pick which new words to introduce.
+- **Progress stages.** Learner-facing stages are derived from FSRS state for display only, never stored as a second source of truth.
 
 ### Engine API (pure, versioned)
 
 ```ts
 reviewWord(state | null, answer, now, config) -> { state, repeatInSession: { afterCards } | null }
-buildSession({ now, dueStates, candidates, calibration, constraints, config }) -> { cards, composition }
-applyCalibrationSignal(calibration | null, signal, config) -> calibration
-deriveBucket(state, now, config) -> Bucket
+buildSession({ now, dueStates, candidates, levelEstimate, constraints, config }) -> { cards, composition }
+updateLevelEstimate(estimate | null, signal, config) -> estimate
+deriveStage(state, now, config) -> Stage
 ```
 
 - No I/O, no `Date.now()`; `now` is always passed in. The config carries a `version` that is stored on each review.
-- **Session mix:** due reviews first (most overdue, lowest retrievability), then lapsed, then new words up to a cap that shrinks when recent fail rate is high, then occasional checks and calibration probes. Similar-looking words are kept apart.
-- **In-session repeat:** a "Not yet" card comes back 2–5 cards later as a short-term step. The repeat gets fresh reveal state, keyed by card instance, not word id.
-- **Calibration:** probes are ordinary cards chosen near the estimated level. Pass and fail signals update a persisted calibration profile through a pure function. Reset is a real procedure.
+- **Session mix:** due words first (lowest predicted recall), then new words near the learner's estimated level, up to a cap that shrinks when recent recall drops. Similar-looking words are kept apart.
+- **In-session repeat:** a missed word comes back a few cards later as a short-term step. Card state is keyed by card instance, not word id.
+- **Level estimate:** updated by a pure function from answers on new words, persisted per learner, and resettable.
 
 ### Persistence
 
@@ -208,10 +176,10 @@ deriveBucket(state, now, config) -> Bucket
 |---|---|
 | `user_word_state` | FSRS fields (stability, difficulty, due, reps, lapses, state, last_review), `engine_version`, `row_version` for optimistic concurrency. Created on **first answer** only. |
 | `study_session` | id (client-generated), user, kind, created/expires/completed. |
-| `study_session_card` | session, position, word, kind (new/review/probe/repeat), served_at, answered_at, answer. Inserts chunked under the D1 parameter cap. |
+| `study_session_card` | session, position, word, kind (new/review/repeat), served_at, answered_at, answer. Inserts chunked under the D1 parameter cap. |
 | `review_log` | Append-only: one row per answer, with idempotency key `(session_id, position)` unique, plus elapsed days, rating, before/after state. This is both analytics and FSRS optimiser input. |
 | `practice_log` | Matching game and other practice results. Never read by the scheduler. |
-| `learner_calibration` | Persisted calibration profile. |
+| `learner_level` | Persisted level estimate. |
 
 **Answer flow:** one `db.batch` does three things. It inserts into `review_log` (the unique key makes a retry a no-op), upserts `user_word_state` guarded by `row_version`, and marks the session card answered. Unanswered cards in an expired or completed session simply leave the words in their previous state: new words stay new, due words stay due.
 
@@ -222,7 +190,7 @@ deriveBucket(state, now, config) -> Bucket
   - no word is ever stranded (every word with state has a due date; every abandoned word is servable again);
   - intervals never jump on same-day repeats;
   - new-word intake backs off when the fail rate rises.
-- API integration tests on local D1 for the regressions: abandoned session, double-submit, concurrent session start, and a candidate pool of 800+ distinct words.
+- API integration tests on local D1 for the pitfalls above: abandoned session, double-submit, concurrent session start, and a new-word pool of 800+ distinct words.
 
 ## 6. Security baseline (applies to every milestone)
 
@@ -238,22 +206,23 @@ Each one ends with `check`, `check-types` and tests green, and a deploy to the `
 
 | # | Milestone | Depends on |
 |---|---|---|
+| P0 | **Product and design spec (with Vadim).** Fresh UX flows for every MVP capability, the answer model, visual identity and a design system shared by web (shadcn tokens) and native (Uniwind tokens). Output: a spec in `docs/` plus clickable designs. | — (start now) |
 | M0 | **Scaffold.** Run the CLI, finish the manual steps in §2, CI, Alchemy `dev` stage live on Cloudflare, Better Auth email + anonymous sign-in working on web and native. | — |
 | M1a | **Seed data source (with Vadim).** Pick the word list, dictionary/forms and example-sentence sources together; check their licences; decide what gets committed. Output: a short decision doc and a fetch script with checksums. | — (start now) |
 | M1 | **Content model and seed.** Words, senses, forms, aspect pairs, relations, sentences, audio refs, collections, tags; a reproducible seed pipeline from the M1a sources; read-only word, search and collection procedures; `packages/content` text helpers. | M0, M1a |
-| M2 | **Study engine.** Pure package with the FSRS core, buckets, session builder, calibration, plus the simulation harness. | M0 (can run alongside M1) |
+| M2 | **Study engine.** Pure package: FSRS core, answer mapping, session builder, level estimate, derived stages, plus the simulation harness. | M0, P0 answer model |
 | M3 | **Study API.** Session, review and practice tables; start / answer / complete / resume procedures; batched idempotent writes; D1 integration tests. | M1, M2 |
-| M4 | **Shared client and web study.** `packages/client` study hook, then the web study stream, word detail and design tokens. | M3 |
+| M4 | **Shared client and web study.** `packages/client` study hook, then web study and word detail built to the P0 design. | M3, P0 |
 | M5 | **Native study.** Native study stream and word detail on the same hook, Uniwind classes. | M4 |
 | M6 | **Onboarding, progress, preferences.** Web and native. | M4 (M5 for the native half) |
 | M7 | **Search, explore, collections, favourites.** Web and native. | M1, M4 |
 | M8 | **Admin core.** Vocabulary browser/editor, approval, collections, learners dashboard. | M1 |
-| M9 | **Admin AI pipeline.** Review-batch Durable Object, enhancement and audio Workflows, R2, voice presets. | M8 |
+| M9 | **Admin AI pipeline.** Pick model and voice providers, then enrichment and audio Workflows writing to R2, with editor review. | M8 |
 | M10 | **Payments.** Better Auth Stripe on web, RevenueCat on native with a webhook into the shared entitlement, `entitled` procedures, paywall UI. | M6 |
-| M11 | **Practice and analytics.** Matching game (practice log) and PostHog events from `packages/analytics`. | M5 |
+| M11 | **Practice and analytics.** Practice modes from P0 (practice log) and PostHog events from `packages/analytics`. | M5 |
 | M12 | **Native release.** EAS config, app identifiers and icons, account deletion, store assets, TestFlight build. | M5, M10 |
 
-M1 and M2 can run at the same time, and so can M8 and M4–M7 once M3 lands.
+P0, M0 and M1a can start at once. M1 and M2 can run at the same time, and so can M8 and M4–M7 once M3 lands.
 
 ## 8. Decisions and open questions
 
@@ -263,6 +232,8 @@ Decided on 10 Oct 2026:
 - The domain is `rootedrussian.com` (web on the apex, API on `api.`).
 - Web is the full learner app, at parity with native.
 - The seed data source is worked out together with Vadim (M1a).
+- Nothing from the old product is carried over; UX, design, engine and content are all new.
+- Scheduling uses FSRS, with a newly designed product layer on top.
 
 Still open:
-1. **Scheduler:** the FSRS hybrid (recommended) or the fixed old model? See §5.
+1. Go-ahead to start P0 (product and design spec), M0 (scaffold) and M1a (seed sources).

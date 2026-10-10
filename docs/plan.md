@@ -1,6 +1,6 @@
 # Rooted RU: reimplementation plan
 
-Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: Vadim gave the go-ahead for P0, M0 and M1a on 10 Oct 2026; the P0 spec is agreed. Nothing has been scaffolded or implemented.
+Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: Vadim gave the go-ahead for P0, M0 and M1a on 10 Oct 2026; the P0 spec is agreed. The M0 scaffold is in review in PR #3.
 
 **Nothing is carried over from the old product.** The old repo (`VadimAlexeev0/Rooted-Russian-Mono`) only tells us what the product is for: learning Russian vocabulary with spaced repetition, on web and mobile, with an admin content pipeline. The UX, visual design, data model, study engine, content and copy are all designed fresh. The 10 Oct review of the old code (`reviews/rooted-russian-review-2026-10-10.md`) is used only as a list of pitfalls to avoid.
 

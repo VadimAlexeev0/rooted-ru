@@ -1,0 +1,27 @@
+{
+  "name": "@rooted-ru/api",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "check-types": "tsc -b",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@orpc/client": "catalog:",
+    "@orpc/openapi": "catalog:",
+    "@orpc/server": "catalog:",
+    "@orpc/zod": "catalog:",
+    "@rooted-ru/auth": "workspace:*",
+    "@rooted-ru/db": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@rooted-ru/config": "workspace:*",
+    "typescript": "^6.0.3",
+    "vitest": "catalog:"
+  }
+}

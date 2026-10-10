@@ -1,0 +1,56 @@
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import type { D1Migration } from "@cloudflare/vitest-plugin";
+import { defineConfig } from "vitest/config";
+
+const MIGRATIONS_DIR = path.join(
+  import.meta.dirname,
+  "../../packages/db/src/migrations"
+);
+
+// drizzle-kit writes one `<timestamp>_<name>/migration.sql` folder per
+// migration, which `readD1Migrations` (flat .sql files) does not read.
+async function readDrizzleMigrations(): Promise<D1Migration[]> {
+  const entries = await readdir(MIGRATIONS_DIR, { withFileTypes: true });
+  const folders = entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .toSorted();
+  return Promise.all(
+    folders.map(async (name) => {
+      const sql = await readFile(
+        path.join(MIGRATIONS_DIR, name, "migration.sql"),
+        "utf-8"
+      );
+      const queries = sql
+        .split("--> statement-breakpoint")
+        .map((query) => query.trim())
+        .filter((query) => query.length > 0);
+      return { name, queries };
+    })
+  );
+}
+
+export default defineConfig({
+  plugins: [
+    cloudflareTest(async () => ({
+      main: "./src/index.ts",
+      miniflare: {
+        bindings: {
+          BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-characters",
+          BETTER_AUTH_URL: "http://localhost:3000",
+          CORS_ORIGIN: "http://localhost:3001",
+          TEST_MIGRATIONS: await readDrizzleMigrations(),
+        },
+        compatibilityDate: "2026-08-01",
+        compatibilityFlags: ["nodejs_compat"],
+        d1Databases: ["DB"],
+      },
+    })),
+  ],
+  test: {
+    setupFiles: ["./test/apply-migrations.ts"],
+  },
+});

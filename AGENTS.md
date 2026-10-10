@@ -14,11 +14,12 @@ pnpm workspace orchestrated by Turborepo.
 - `packages/content`: pure Russian text helpers (stress marks, ё/е, transliteration, search keys, labels), shared by the API, the seed and later the clients.
 - `packages/db`: Drizzle schema and migrations for Cloudflare D1.
 - `packages/infra`: Alchemy stack (D1, R2 seed bucket, server Worker, web Worker, domains per stage).
+- `packages/study-engine`: pure FSRS scheduling, answer mapping, session building and level estimate. No I/O; `now` is always passed in.
 - `packages/ui`: shared shadcn components for web.
 - `packages/config`: shared tsconfig.
 - `seed`: content sources, pinned snapshot manifest, Python build scripts and `@rooted-ru/seed` (builds the D1 seed SQL). See `seed/README.md`.
 
-Packages planned in `docs/plan.md` (study engine, shared client, analytics) are added by the milestone that needs them.
+Packages planned in `docs/plan.md` (shared client, analytics) are added by the milestone that needs them.
 
 ## Commands
 

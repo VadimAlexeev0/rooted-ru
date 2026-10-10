@@ -1,0 +1,20 @@
+{
+  "name": "@rooted-ru/study-engine",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "check-types": "tsc -b",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ts-fsrs": "^5.4.2"
+  },
+  "devDependencies": {
+    "@rooted-ru/config": "workspace:*",
+    "typescript": "^6.0.3",
+    "vitest": "catalog:"
+  }
+}

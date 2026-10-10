@@ -1,9 +1,11 @@
 name: Seed
 
-# On pull requests that touch the seed or the content schema: make sure every
-# pinned snapshot is in R2 (uploading a fresh pin), then build the seed SQL
-# from R2 so the PR shows the import still works. Loading the SQL into the dev
-# database happens after merge, in deploy-dev.yml.
+# On pull requests that touch the seed, the text helpers or the database:
+# build the seed SQL and load it into SQLite with every migration applied, so
+# the PR shows the import still works. The slow part, building content.json
+# from the snapshots, only reruns when its inputs change (see
+# seed/scripts/content.sh); otherwise this takes a minute or two. Loading the
+# SQL into the dev database happens after merge, in deploy-dev.yml.
 
 on:
   pull_request:
@@ -40,7 +42,6 @@ jobs:
           cache: pip
           cache-dependency-path: seed/requirements.txt
       - run: pnpm install --frozen-lockfile
-      - run: pip install -r seed/requirements.txt
       # The bucket belongs to the Alchemy stack (packages/infra), which adopts
       # it on the next deploy. Creating it here lets a PR publish its first
       # pin before that deploy has run.
@@ -48,12 +49,12 @@ jobs:
         run: |
           pnpm --filter @rooted-ru/seed exec wrangler r2 bucket info "$SEED_BUCKET" \
             || pnpm --filter @rooted-ru/seed exec wrangler r2 bucket create "$SEED_BUCKET"
-      - name: Publish pinned snapshots to R2
-        run: python3 seed/scripts/fetch.py publish
+      # Reuses the content built for the same inputs when R2 has it (seconds);
+      # otherwise publishes any new pin, builds and caches it (minutes).
       - name: Build content
-        run: python3 seed/scripts/build_content.py
-      - name: Build SQL
-        run: pnpm --filter @rooted-ru/seed sql
+        run: seed/scripts/content.sh --publish
+      - name: Build SQL and load it into SQLite
+        run: pnpm --filter @rooted-ru/seed sql --check
       - uses: actions/upload-artifact@v4
         with:
           name: seed

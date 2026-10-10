@@ -160,10 +160,10 @@ The product layer on top is designed fresh in P0 and M2:
 ### Engine API (pure, versioned)
 
 ```ts
-reviewWord(state | null, answer, now, config) -> { state, repeatInSession: { afterCards } | null }
+reviewWord(state | null, answer, now, config) -> { rating, before, state, elapsedDays, repeatInSession: { afterCards, prompt, planned } | null, engineVersion }
 buildSession({ now, dueStates, candidates, levelEstimate, constraints, config }) -> { cards, composition }
 updateLevelEstimate(estimate | null, signal, config) -> estimate
-deriveStage(state, now, config) -> Stage
+deriveStage(state, config) -> Stage
 ```
 
 - No I/O, no `Date.now()`; `now` is always passed in. The config carries a `version` that is stored on each review.
@@ -211,7 +211,7 @@ Each one ends with `check`, `check-types` and tests green, and a deploy to the `
 | M0 | **Scaffold.** Run the CLI, finish the manual steps in §2, CI, Alchemy `dev` stage live on Cloudflare, Better Auth email + anonymous sign-in working on web and native. | — |
 | M1a | **Seed data source (with Vadim).** Pick the word list, dictionary/forms and example-sentence sources together; check their licences; decide what gets committed. Output: a short decision doc and a fetch script with checksums. | — (start now) |
 | M1 | **Content model and seed.** Words, senses, forms, aspect pairs, relations, sentences, audio refs, collections, tags; a reproducible seed pipeline from the M1a sources; read-only word, search and collection procedures; `packages/content` text helpers. | M0, M1a |
-| M2 | **Study engine.** Pure package: FSRS core, answer mapping, session builder, level estimate, derived stages, plus the simulation harness. | M0, P0 answer model |
+| M2 | **Study engine.** Pure package: FSRS core, answer mapping, session builder, level estimate, derived stages, plus the simulation harness. Built in `packages/study-engine` (see its README). For M1/M3: new-word candidates need a `frequencyRank` and optional `confusableKeys` (e.g. a root id), and `review_log` stores the `before` state and `engineVersion` that `reviewWord` returns. | M0, P0 answer model |
 | M3 | **Study API.** Session, review and practice tables; start / answer / complete / resume procedures; batched idempotent writes; D1 integration tests. | M1, M2 |
 | M4 | **Shared client and web study.** `packages/client` study hook, then web study and word detail built to the P0 design. | M3, P0 |
 | M5 | **Native study.** Native study stream and word detail on the same hook, Uniwind classes. | M4 |

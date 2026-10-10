@@ -206,7 +206,7 @@ Each one ends with `check`, `check-types` and tests green, and a deploy to the `
 
 | # | Milestone | Depends on |
 |---|---|---|
-| P0 | **Product and design spec (with Vadim).** Fresh UX flows for every MVP capability, the answer model, visual identity and a design system shared by web (shadcn tokens) and native (Uniwind tokens). Output: a spec in `docs/` plus clickable designs. | — (start now) |
+| P0 | **Product and design spec (with Vadim).** Draft: [product-spec.md](product-spec.md), [design-system.md](design-system.md). Fresh UX flows for every MVP capability, the answer model, visual identity and a design system shared by web (shadcn tokens) and native (Uniwind tokens). Output: a spec in `docs/` plus clickable designs. | — (start now) |
 | M0 | **Scaffold.** Run the CLI, finish the manual steps in §2, CI, Alchemy `dev` stage live on Cloudflare, Better Auth email + anonymous sign-in working on web and native. | — |
 | M1a | **Seed data source (with Vadim).** Pick the word list, dictionary/forms and example-sentence sources together; check their licences; decide what gets committed. Output: a short decision doc and a fetch script with checksums. | — (start now) |
 | M1 | **Content model and seed.** Words, senses, forms, aspect pairs, relations, sentences, audio refs, collections, tags; a reproducible seed pipeline from the M1a sources; read-only word, search and collection procedures; `packages/content` text helpers. | M0, M1a |

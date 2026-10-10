@@ -1,0 +1,4 @@
+# Seed-build tools only. Never imported by the apps.
+wordfreq==3.1.1
+pymorphy3==2.0.6
+pymorphy3-dicts-ru==2.4.417150.4580142

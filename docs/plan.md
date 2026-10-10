@@ -122,7 +122,8 @@ These are the capabilities the product needs. How each one looks and behaves is 
 
 ### Content
 
-- Sources are chosen with Vadim in M1a. Seeding is reproducible from a fresh clone: inputs are committed or fetched by a script with checksums.
+- Sources (decided 10 Oct 2026, see `docs/seed-sources.md`): English Wiktionary via wiktextract for words, forms, senses and examples; Russian Wiktionary for word roots; wordfreq lemmatised with pymorphy3 for the frequency rank, which alone decides which words get in; Tatoeba ru–en pairs and Wiktionary examples for sentences. All CC BY-SA or CC BY, so the app has a Sources & licences screen and content rows record their source and licence.
+- Seeding is reproducible from a fresh clone: `seed/sources.json` pins each input's checksum, snapshots live in our own R2 bucket, and `seed/scripts/fetch.py pull` gets them.
 - Learners only ever see approved content. The server decides that; the client has no switch for it.
 
 ## 5. Study engine and scheduling design
@@ -234,6 +235,7 @@ Decided on 10 Oct 2026:
 - The seed data source is worked out together with Vadim (M1a).
 - Nothing from the old product is carried over; UX, design, engine and content are all new.
 - Scheduling uses FSRS, with a newly designed product layer on top.
+- Seed sources (M1a): Wiktionary (English for the dictionary, Russian for roots), wordfreq + pymorphy3 for frequency, Tatoeba for sentences, snapshots pinned in R2, top 5,000 lemmas for MVP. Details in `docs/seed-sources.md`.
 
 Still open:
 None. P0, M0 and M1a were approved on 10 Oct 2026, and the P0 decisions are recorded in product-spec.md §9.

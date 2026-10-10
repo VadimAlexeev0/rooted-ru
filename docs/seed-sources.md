@@ -1,0 +1,113 @@
+# Seed data sources (M1a)
+
+Drafted 10 Oct 2026. Status: **decided** by Vadim on 10 Oct 2026, all as recommended (§5). Inputs and scripts live in [`seed/`](../seed/README.md).
+
+Nothing comes from the old app's data. Upstream sources the old app happened to use (OpenRussian) are judged on their merits like everything else.
+
+I'm not a lawyer. Licence notes below are what each source states publicly; anything we ship should get a quick legal read before launch.
+
+## 1. What the seed needs
+
+From the plan (§4 Word detail, Search, Study):
+
+- A **frequency rank** per lemma, to order new words and estimate level.
+- **Lemmas with stress**, part of speech, gender, animacy.
+- **All inflected forms with stress** (declension, conjugation, short forms, comparatives).
+- **Aspect pairs** and related words.
+- **English meanings**, split into senses.
+- **Example sentences with English translations.**
+- **Word roots**, so a new word can be linked to known words that share a root (перехо́д with вы́ход). This is a headline feature of the P0 design.
+- Audio is out of scope here: it comes from the M9 pipeline (TTS into R2).
+
+## 2. Candidates
+
+### Frequency
+
+| Source | What it is | Licence | Commercial | Verdict |
+|---|---|---|---|---|
+| [wordfreq](https://github.com/rspeer/wordfreq) `ru` large list | Word-form frequencies blended from Wikipedia, OpenSubtitles 2018, news, Google Books, Twitter. Frozen at ~2021 (project sunset), which is fine for core vocabulary. On GitHub, so it can be pinned to a commit. | Data CC BY-SA 4.0, code Apache 2.0 | Yes, with attribution + share-alike | **Recommended** |
+| [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) `ru` 2018 | Word-form counts from OpenSubtitles 2018 only. Good spoken-register signal. | CC BY-SA 4.0 | Yes | Optional cross-check for spoken words |
+| Leipzig Corpora Collection (Russian news/web/wiki) | Corpora with word lists and sentences. | Downloads stated as CC BY | Yes | Fallback; site blocks automated fetching, so harder to script |
+| OpenRussian's own rank | Rank field in the OpenRussian dump. Provenance of the rank isn't documented. | CC BY-SA (version not stated) | Yes | Not as a primary rank |
+| Lyashevskaya & Sharoff 2009 / Sharoff Routledge frequency dictionary / Russian National Corpus lists | The best lemma-level lists academically. | No open licence (book copyright, RNC terms) | **No** | Avoid |
+
+All the usable lists count **word forms**, not lemmas. We get a lemma rank by lemmatising each form with pymorphy3 (MIT) and its OpenCorpora dictionary, then summing. That runs only at seed-build time.
+
+### Dictionary: lemmas, stress, forms, aspect, meanings
+
+| Source | What it is | Licence | Commercial | Verdict |
+|---|---|---|---|---|
+| **English Wiktionary**, extracted with [wiktextract](https://github.com/tatuylonen/wiktextract) (JSON published at [kaikki.org](https://kaikki.org/dictionary/Russian/)) | Checked on книга and читать: stressed headword, full stressed declension and conjugation tables, English glosses per sense, aspect partners (читать → прочитать, почитать), usage examples with translations, IPA, Commons audio links. ~430k Russian word forms. Edited continuously. | Text CC BY-SA 4.0 (older revisions also CC BY-SA 3.0 / GFDL); wiktextract MIT | Yes, with attribution + share-alike | **Recommended** as the dictionary core |
+| [OpenRussian](https://en.openrussian.org/dictionary-data) | Words, translations, declensions/conjugations, sentences; nightly dumps viewed and exported through TogetherDB. Itself built from Wiktionary (forms), Tatoeba (sentences), Dicipedia (translations) and Starling (forms). | "CC BY-SA" (no version given). Its audio is explicitly **not** open. | Yes for text, no for audio | Cross-check only (see §3) |
+| OpenCorpora dictionary | ~400k lemmas with every form and full grammatical tags, but **no stress** and no translations. | CC BY-SA 3.0 | Yes | Use inside pymorphy3 for lemmatising and for tagging/validating forms, not as display data |
+| Zaliznyak grammatical dictionary, ABBYY / Multitran glosses | High quality. | Proprietary | No | Avoid |
+
+### Word roots
+
+| Source | What it is | Licence | Commercial | Verdict |
+|---|---|---|---|---|
+| **Russian Wiktionary** (Викисловарь) morpheme breakdown | Most Russian entries state their morphemes, checked on выход: "Приставка: вы-; корень: -ход-". The same page has a root-family table headed by the root and its alternants (ход/хож/хаж/хожд) listing ~90 related verbs (входить, переходить, ухаживать…). Not in the English-edition extract, so we parse the ru.wiktionary dump ourselves. | CC BY-SA 4.0 (older revisions also CC BY-SA 3.0 / GFDL) | Yes | **Recommended** as the root source |
+| English Wiktionary etymology templates | Structured word parts, checked on переход: `af` template with пере- + хо́д, linked to the ход entry, plus related terms (переходить, переходный). Parts aren't labelled as roots, and coverage is patchier. | Same as Wiktionary | Yes | **Recommended** as a fallback and cross-check; it's already in the dictionary core |
+| DerivBase.Ru / DeriNet.RU (Universal Derivations) | Research databases of Russian derivational links (300k+ lexemes). | Licence not confirmed; the UDer licence page couldn't be read, and several UDer resources are non-commercial | Unknown | Don't use unless the licence is confirmed |
+| Tikhonov's morpheme dictionary; Russian National Corpus morpheme models | The standard references (Wiktionary's breakdowns often cite Tikhonov). | Book copyright; RNC terms | No | Avoid as a dataset |
+
+How roots get used:
+
+- A `root` table holds one row per root with its alternants (ход, хож, хаж, хожд), and each word links to its root(s). Alternants matter: without them выход and хожу wouldn't connect.
+- Wiktionary's root-family tables seed the root groups; its per-word breakdown seeds each word's link. Where the two disagree, or a top-5,000 word has no breakdown, the M9 pipeline drafts one for an editor.
+- Roots are shown to learners, so the top 5,000 words' root links go through editor review like everything else.
+
+### Example sentences
+
+| Source | What it is | Licence | Commercial | Verdict |
+|---|---|---|---|---|
+| [Tatoeba](https://tatoeba.org/en/downloads) ru–en pairs | Hundreds of thousands of Russian sentences, many linked to English translations. Quality is uneven and there's no stress marking. | CC BY 2.0 FR (a subset CC0). Audio is per-contributor and unusable when no licence is set. | Yes, attribution only (no share-alike) | **Recommended** as a candidate pool, filtered and approved by an editor |
+| Wiktionary usage examples | Short phrases per sense, already translated and stressed. | Same as Wiktionary | Yes | **Recommended** (comes free with the dictionary core) |
+| Sentences written in our M9 pipeline | Model-drafted, editor-approved, written for our level and sense. | Ours | Yes | **Recommended** for curated sets and gaps |
+| OpenSubtitles text, Leipzig sentences, RNC examples | Real usage. | Subtitle copyright is murky; RNC not open | Risky | Avoid as displayed content |
+
+## 3. Why Wiktionary directly rather than OpenRussian
+
+OpenRussian is good and Vadim has used it before, but for this rebuild:
+
+1. **Reproducibility.** The plan requires seeding from a fresh clone with checksums. OpenRussian is only exported by hand from a web UI, so every refresh is a manual step. Wiktionary extracts can be fetched by a script.
+2. **It's mostly Wiktionary already**, plus Tatoeba. Going to the sources gives fresher data, per-sense glosses, examples tied to senses, IPA and a clean licence chain.
+3. **Licence clarity.** OpenRussian says "CC BY-SA" without a version and mixes in Dicipedia translations whose own terms aren't stated.
+
+The cost is that the wiktextract JSON is large (about 1 GB for Russian) and needs a proper import step in M1 rather than a few CSVs. A one-off OpenRussian export is still useful as a sanity check (e.g. diff our top 5,000 against theirs) but nothing ships from it.
+
+## 4. What share-alike means for a paid app
+
+Using CC BY-SA data in a paid app is allowed. In practice:
+
+- An in-app **Sources & licences** screen credits Wiktionary contributors, Tatoeba, wordfreq and OpenCorpora, with licence links.
+- The **dictionary content we derive** from SA sources (forms, glosses we keep from Wiktionary) is itself CC BY-SA, so anyone could reuse that part of our database. Our code, design, scheduling and learner data are unaffected.
+- Content **we write ourselves** (editor-written glosses, M9 sentences, curated sets, notes) stays ours. The schema should record a `source` and `licence` on each sense, form set and sentence so this line stays clear and attribution can be generated.
+- Tatoeba is CC BY without share-alike: attribution per sentence (author + id) is enough.
+
+## 5. Decisions (Vadim, 10 Oct 2026: all as recommended)
+
+1. **Accept CC BY-SA data** with the attribution screen and the per-row `source`/`licence` field. *Recommended: yes.* The only no-SA route is writing every gloss and form table ourselves.
+2. **Dictionary core:** English Wiktionary via wiktextract (*recommended*) or OpenRussian exports.
+3. **Frequency:** wordfreq `ru`, lemmatised with pymorphy3 (*recommended*), with OpenSubtitles counts as an optional spoken-register check.
+4. **Sentences:** Wiktionary examples + filtered Tatoeba pairs now, M9-written sentences later (*recommended*).
+5. **How inputs are pinned.** Kaikki and Tatoeba replace their files weekly, so a URL plus checksum breaks within days. *Recommended:* the fetch script downloads once, we keep that snapshot in an R2 bucket we own, and the repo commits the manifest (URL, date, SHA-256) plus small derived files (the top-N lemma list). Large raw dumps are never committed to git.
+6. **Seed size for MVP:** top 5,000 lemmas, with all forms for those only (*recommended*); larger later.
+7. **Roots:** Russian Wiktionary morpheme breakdowns and root-family tables, with English Wiktionary etymology as fallback (added 10 Oct after the P0 design made root linking a headline feature).
+
+## 6. Keeping Wiktionary's long tail out
+
+Wiktionary has hundreds of thousands of Russian entries, most of them rare. The frequency list decides what gets in, never Wiktionary:
+
+- Only lemmas in [`seed/data/lemma-frequency.tsv`](../seed/data/lemma-frequency.tsv) are imported, matched on lemma and part of speech, ignoring stress and ё/е. MVP takes the top 5,000.
+- Within an imported word, senses tagged archaic, obsolete, dated, dialectal, rare or regional are dropped, and so are form-of entries and alternative spellings.
+- Names and places (high `proper_share`) are held back for an editor to decide.
+- Everything still goes through editor approval before learners see it.
+
+## 7. What's in the repo
+
+- [`seed/sources.json`](../seed/sources.json): every input with URL, licence, attribution and pinned checksum.
+- [`seed/scripts/fetch.py`](../seed/scripts/fetch.py): `pin` (download, transform, checksum, upload to R2), `pull` (from R2) and `verify`.
+- [`seed/data/lemma-frequency.tsv`](../seed/data/lemma-frequency.tsv): top 20,000 lemmas, built by `seed/scripts/build_lemma_frequency.py`.
+
+Still to do, in M0/M1: create the R2 bucket for snapshots in `packages/infra`, run the first `pin --upload`, and build the content schema and import on top. The first pin has to run from a machine that can reach kaikki.org, tatoeba.org and dumps.wikimedia.org (this cloud environment's network policy blocks them).

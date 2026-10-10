@@ -30,7 +30,6 @@ async function expoFetch(request: Request, init?: RequestInit) {
 }
 
 export const link = new RPCLink({
-  url: `${ENV.EXPO_PUBLIC_SERVER_URL}/rpc`,
   fetch(request, init) {
     return expoFetch(request, {
       ...init,
@@ -49,6 +48,7 @@ export const link = new RPCLink({
     }
     return Object.fromEntries(headers);
   },
+  url: `${ENV.EXPO_PUBLIC_SERVER_URL}/rpc`,
 });
 
 export const client: AppRouterClient = createORPCClient(link);

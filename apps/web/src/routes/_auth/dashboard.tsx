@@ -8,15 +8,20 @@ export const Route = createFileRoute("/_auth/dashboard")({
 });
 
 function RouteComponent() {
-  const { session } = Route.useRouteContext();
+  const me = useQuery(orpc.me.queryOptions());
 
-  const privateData = useQuery(orpc.privateData.queryOptions());
+  if (!me.data) {
+    return null;
+  }
 
   return (
-    <div>
-      <h1>Dashboard</h1>
-      <p>Welcome {session.data?.user.name}</p>
-      <p>API: {privateData.data?.message}</p>
+    <div className="container mx-auto max-w-3xl px-4 py-6">
+      <h1 className="mb-2 text-2xl font-semibold">Dashboard</h1>
+      <p>
+        {me.data.isAnonymous
+          ? "You are studying without an account. Sign up to keep your progress."
+          : `Signed in as ${me.data.email}`}
+      </p>
     </div>
   );
 }

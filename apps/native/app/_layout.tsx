@@ -8,19 +8,6 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { AppThemeProvider } from "@/contexts/app-theme-context";
 import { queryClient } from "@/utils/orpc";
 
-export const unstable_settings = {
-  initialRouteName: "(drawer)",
-};
-
-function StackLayout() {
-  return (
-    <Stack screenOptions={{}}>
-      <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
-      <Stack.Screen name="modal" options={{ title: "Modal", presentation: "modal" }} />
-    </Stack>
-  );
-}
-
 export default function Layout() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -28,7 +15,12 @@ export default function Layout() {
         <KeyboardProvider>
           <AppThemeProvider>
             <HeroUINativeProvider>
-              <StackLayout />
+              <Stack>
+                <Stack.Screen
+                  name="index"
+                  options={{ title: "Rooted Russian" }}
+                />
+              </Stack>
             </HeroUINativeProvider>
           </AppThemeProvider>
         </KeyboardProvider>

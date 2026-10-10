@@ -1,6 +1,10 @@
 {
   "extends": "@rooted-ru/config/tsconfig.base.json",
-  "references": [{ "path": "../../packages/api" }],
+  "references": [
+    {
+      "path": "../../packages/api"
+    }
+  ],
   "compilerOptions": {
     "noEmit": true,
     "paths": {
@@ -8,6 +12,11 @@
     },
     "jsx": "react-jsx",
     "jsxImportSource": "hono/jsx",
-    "strictNullChecks": true
+    "strictNullChecks": true,
+    "types": [
+      "node",
+      "@cloudflare/workers-types",
+      "@cloudflare/vitest-plugin/types"
+    ]
   }
 }

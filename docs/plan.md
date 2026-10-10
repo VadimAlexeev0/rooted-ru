@@ -1,6 +1,6 @@
 # Rooted RU: reimplementation plan
 
-Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: **awaiting Vadim's go-ahead to start M0, M1a and the product spec**. Nothing has been scaffolded or implemented.
+Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: P0, M0 and M1a approved on 10 Oct 2026. M0 (scaffold) is in review.
 
 **Nothing is carried over from the old product.** The old repo (`VadimAlexeev0/Rooted-Russian-Mono`) only tells us what the product is for: learning Russian vocabulary with spaced repetition, on web and mobile, with an admin content pipeline. The UX, visual design, data model, study engine, content and copy are all designed fresh. The 10 Oct review of the old code (`reviews/rooted-russian-review-2026-10-10.md`) is used only as a list of pitfalls to avoid.
 
@@ -9,7 +9,7 @@ Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: **awaiti
 ## 1. Stack (decided)
 
 | Area | Choice |
-|---|---|
+| --- | --- |
 | Web | TanStack Start, deployed to Cloudflare Workers |
 | Native | Expo Router + Uniwind |
 | Backend | Hono on Cloudflare Workers |
@@ -98,7 +98,7 @@ These are the capabilities the product needs. How each one looks and behaves is 
 ### Learner (web and native at parity)
 
 | Capability | Requirements | Phase |
-|---|---|---|
+| --- | --- | --- |
 | Accounts | Start without an account (anonymous), upgrade later without losing progress. Email/password; social sign-in decided in P0. An expired session never wipes progress. | MVP |
 | Onboarding | Short, then straight into studying. The level estimate is adaptive and happens while studying, not as an up-front test. | MVP |
 | Study | Short, bounded sessions scheduled by FSRS (§5), with a clear end, resumable, and new words paced to how the learner is doing. The answer model and card design come from P0. | MVP |
@@ -114,7 +114,7 @@ These are the capabilities the product needs. How each one looks and behaves is 
 ### Admin (web only, `adminProcedure` on every call)
 
 | Capability | Requirements | Phase |
-|---|---|---|
+| --- | --- | --- |
 | Content editor | Browse, edit and approve words, meanings, forms and sentences. | v1 |
 | AI content pipeline | Durable, resumable background jobs (Cloudflare Workflows) that draft enrichment and generate audio into R2 for an editor to review. Model and voice providers are chosen in M9. | v1 |
 | Curated sets | Create and order Explore sets. | v1 |
@@ -132,7 +132,7 @@ These are the capabilities the product needs. How each one looks and behaves is 
 These come from the review of the old code. They are lessons, not code to port.
 
 | Pitfall | Design rule |
-|---|---|
+| --- | --- |
 | Words shown but never answered disappeared from the schedule | **A word has no learning state until it is answered.** Serving is recorded on the session, never on the word. |
 | Quick repeats in one sitting pushed words days out | Scheduling depends on elapsed time; FSRS handles this by construction. |
 | Games counted as reviews | **Only study answers schedule.** Practice is logged for stats only. |
@@ -146,11 +146,12 @@ These come from the review of the old code. They are lessons, not code to port.
 The memory model is FSRS, through the `ts-fsrs` library wrapped in our own pure module.
 
 - It schedules from how much the learner had likely forgotten, so elapsed time is built in and same-day repeats use its short-term rules.
-- One understandable setting, *target recall* (default 90%), which learners can adjust.
+- One understandable setting, _target recall_ (default 90%), which learners can adjust.
 - Parameters start from FSRS defaults and are re-fitted from our own `review_log` once there's enough data, first globally, later per learner.
 - Overdue words are ordered by lowest predicted recall.
 
 The product layer on top is designed fresh in P0 and M2:
+
 - **Answer model.** How learners respond to a card and how that maps onto FSRS ratings (Again / Hard / Good / Easy). Self-rating, typed recall and multiple choice are all candidates.
 - **Prior knowledge.** Words a learner already knows get a higher initial stability so they don't waste time.
 - **Level estimate.** An adaptive estimate from early answers (item-response style), used to pick which new words to introduce.
@@ -173,7 +174,7 @@ deriveStage(state, now, config) -> Stage
 ### Persistence
 
 | Table | Purpose |
-|---|---|
+| --- | --- |
 | `user_word_state` | FSRS fields (stability, difficulty, due, reps, lapses, state, last_review), `engine_version`, `row_version` for optimistic concurrency. Created on **first answer** only. |
 | `study_session` | id (client-generated), user, kind, created/expires/completed. |
 | `study_session_card` | session, position, word, kind (new/review/repeat), served_at, answered_at, answer. Inserts chunked under the D1 parameter cap. |
@@ -205,7 +206,7 @@ deriveStage(state, now, config) -> Stage
 Each one ends with `check`, `check-types` and tests green, and a deploy to the `dev` stage.
 
 | # | Milestone | Depends on |
-|---|---|---|
+| --- | --- | --- |
 | P0 | **Product and design spec (with Vadim).** Fresh UX flows for every MVP capability, the answer model, visual identity and a design system shared by web (shadcn tokens) and native (Uniwind tokens). Output: a spec in `docs/` plus clickable designs. | — (start now) |
 | M0 | **Scaffold.** Run the CLI, finish the manual steps in §2, CI, Alchemy `dev` stage live on Cloudflare, Better Auth email + anonymous sign-in working on web and native. | — |
 | M1a | **Seed data source (with Vadim).** Pick the word list, dictionary/forms and example-sentence sources together; check their licences; decide what gets committed. Output: a short decision doc and a fetch script with checksums. | — (start now) |
@@ -227,6 +228,7 @@ P0, M0 and M1a can start at once. M1 and M2 can run at the same time, and so can
 ## 8. Decisions and open questions
 
 Decided on 10 Oct 2026:
+
 - The repo is `VadimAlexeev0/rooted-ru` (private), and this plan lives in it as `docs/plan.md`.
 - Native purchases use RevenueCat, sharing one server-side entitlement with Stripe on web.
 - The domain is `rootedrussian.com` (web on the apex, API on `api.`).
@@ -234,6 +236,4 @@ Decided on 10 Oct 2026:
 - The seed data source is worked out together with Vadim (M1a).
 - Nothing from the old product is carried over; UX, design, engine and content are all new.
 - Scheduling uses FSRS, with a newly designed product layer on top.
-
-Still open:
-1. Go-ahead to start P0 (product and design spec), M0 (scaffold) and M1a (seed sources).
+- P0, M0 and M1a are approved to start.

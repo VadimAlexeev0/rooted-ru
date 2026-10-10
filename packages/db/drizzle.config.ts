@@ -1,10 +1,9 @@
 import { defineConfig } from "drizzle-kit";
-import "varlock/auto-load";
 
+// Only `drizzle-kit generate` is used. Alchemy's D1 resource applies the
+// migrations directory on deploy, so there is no push or migrate step here.
 export default defineConfig({
-  schema: "./src/schema/index.ts",
-  out: "./src/migrations",
-  // DOCS: https://orm.drizzle.team/docs/guides/d1-http-with-drizzle-kit
   dialect: "sqlite",
-  driver: "d1-http",
+  out: "./src/migrations",
+  schema: "./src/schema/index.ts",
 });

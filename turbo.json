@@ -7,9 +7,6 @@
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": ["dist/**"]
     },
-    "lint": {
-      "dependsOn": ["^lint"]
-    },
     "check-types": {
       "dependsOn": ["^check-types"],
       "outputs": ["dist/**"]
@@ -29,6 +26,18 @@
     "destroy": {
       "cache": false,
       "interactive": true
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "deploy:dev": {
+      "cache": false,
+      "interactive": true
+    },
+    "deploy:prod": {
+      "cache": false,
+      "interactive": true
     }
   },
   "globalEnv": [
@@ -38,10 +47,6 @@
     "CORS_ORIGIN",
     "EXPO_PUBLIC_SERVER_URL",
     "NODE_ENV",
-    "VERCEL",
-    "VERCEL_ENV",
-    "VERCEL_PROJECT_PRODUCTION_URL",
-    "VERCEL_URL",
     "VITE_SERVER_URL",
     "_VARLOCK_ENV_KEY"
   ],

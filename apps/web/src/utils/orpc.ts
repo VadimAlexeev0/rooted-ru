@@ -7,8 +7,11 @@ import { toast } from "sonner";
 
 import { ENV } from "../env.public";
 
+const TRAILING_SLASH = /\/$/u;
+
 export function createQueryClient() {
   return new QueryClient({
+    defaultOptions: { queries: { staleTime: 60 * 1000 } },
     queryCache: new QueryCache({
       onError: (error, query) => {
         toast.error(`Error: ${error.message}`, {
@@ -21,18 +24,17 @@ export function createQueryClient() {
         });
       },
     }),
-    defaultOptions: { queries: { staleTime: 60 * 1000 } },
   });
 }
 
 const link = new RPCLink({
-  url: `${ENV.VITE_SERVER_URL.replace(/\/$/, "")}/rpc`,
   fetch(url, options) {
     return fetch(url, {
       ...options,
       credentials: "include",
     });
   },
+  url: `${ENV.VITE_SERVER_URL.replace(TRAILING_SLASH, "")}/rpc`,
 });
 
 export const client: AppRouterClient = createORPCClient(link);

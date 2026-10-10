@@ -1,12 +1,12 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
+  clean: true,
+  deps: {
+    alwaysBundle: [/@rooted-ru\/.*/u],
+    neverBundle: ["cloudflare:workers"],
+  },
   entry: "./src/index.ts",
   format: "esm",
   outDir: "./dist",
-  clean: true,
-  deps: {
-    alwaysBundle: [/@rooted-ru\/.*/],
-    neverBundle: ["cloudflare:workers"],
-  },
 });

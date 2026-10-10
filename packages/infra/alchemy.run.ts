@@ -4,27 +4,29 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import "varlock/auto-load";
 
+// Shared stages get real hostnames under one registrable domain, so the Better
+// Auth cookie set by the API is same-site with the web app (SameSite=Lax).
+// Personal stages fall back to workers.dev URLs. workers.dev is a public
+// suffix, so cookie auth between web and API only works on the stages below.
+const STAGE_DOMAINS: Record<string, { web: string; api: string }> = {
+  dev: { api: "dev-api.rootedrussian.com", web: "dev.rootedrussian.com" },
+  prod: { api: "api.rootedrussian.com", web: "rootedrussian.com" },
+};
+
 export const db = Cloudflare.D1.Database("database", {
   migrations: "../../packages/db/src/migrations",
 });
 
-export const server = Cloudflare.Worker("server", {
-  main: "../../apps/server/src/index.ts",
-  compatibility: {
-    flags: ["nodejs_compat"],
-  },
-  env: {
-    DB: db,
-    CORS_ORIGIN: Config.String("CORS_ORIGIN"),
-    BETTER_AUTH_SECRET: Config.Redacted("BETTER_AUTH_SECRET"),
-    BETTER_AUTH_URL: Cloudflare.Worker.URL,
-  },
-  dev: {
-    port: 3000,
-  },
-});
+const serverEnv = {
+  BETTER_AUTH_SECRET: Config.Redacted("BETTER_AUTH_SECRET"),
+  // Resolves to the Worker's first custom domain, or its workers.dev URL.
+  BETTER_AUTH_URL: Cloudflare.Worker.URL,
+  // Comma-separated allow-list of browser origins for CORS and Better Auth.
+  CORS_ORIGIN: Config.String("CORS_ORIGIN"),
+  DB: db,
+};
 
-export type ServerEnv = Cloudflare.InferEnv<typeof server>;
+export type ServerEnv = Cloudflare.InferEnv<typeof serverEnv>;
 
 export default Alchemy.Stack(
   "rooted-ru",
@@ -32,24 +34,41 @@ export default Alchemy.Stack(
     providers: Cloudflare.providers(),
     state: Cloudflare.state(),
   },
-  Effect.gen(function* () {
-    const serverWorker = yield* server;
-    const webWorker = yield* Cloudflare.Website.Vite("web", {
-      rootDir: "../../apps/web",
+  Effect.gen(function* deploy() {
+    const stage = yield* Alchemy.Stage;
+    const domains = STAGE_DOMAINS[stage];
+
+    const serverWorker = yield* Cloudflare.Worker("server", {
       compatibility: {
         flags: ["nodejs_compat"],
       },
-      env: {
-        VITE_SERVER_URL: serverWorker.url.as<string>(),
+      dev: {
+        port: 3000,
+      },
+      domain: domains?.api,
+      env: serverEnv,
+      main: "../../apps/server/src/index.ts",
+    });
+
+    const webWorker = yield* Cloudflare.Website.Vite("web", {
+      compatibility: {
+        flags: ["nodejs_compat"],
       },
       dev: {
         port: 3001,
       },
+      domain: domains?.web,
+      env: {
+        VITE_SERVER_URL: domains
+          ? `https://${domains.api}`
+          : serverWorker.url.as<string>(),
+      },
+      rootDir: "../../apps/web",
     });
 
     return {
-      web: webWorker.url,
       server: serverWorker.url,
+      web: webWorker.url,
     };
-  }),
+  })
 );

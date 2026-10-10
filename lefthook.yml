@@ -1,20 +1,8 @@
-# Lefthook configuration
-# https://github.com/evilmartians/lefthook
-
+# https://lefthook.dev
 pre-commit:
-  parallel: true
   jobs:
-    - run: pnpm dlx ultracite fix
+    - name: ultracite
+      run: pnpm exec ultracite fix {staged_files}
       glob:
-        - "**/*.js"
-        - "**/*.jsx"
-        - "**/*.ts"
-        - "**/*.tsx"
-        - "**/*.json"
-        - "**/*.jsonc"
-        - "**/*.css"
+        - "**/*.{js,jsx,ts,tsx,json,jsonc,css}"
       stage_fixed: true
-    # Add your pre-commit commands here
-    # Example:
-    # - name: lint
-    #   run:  lint

@@ -1,6 +1,6 @@
 # Rooted Russian: visual identity and design system (P0)
 
-Drafted 10 Oct 2026 for milestone P0 in [plan.md](plan.md), alongside [product-spec.md](product-spec.md). Status: **draft; the direction in §2 needs Vadim's pick**. Everything is new; nothing comes from the old app.
+Drafted 10 Oct 2026 for milestone P0 in [plan.md](plan.md), alongside [product-spec.md](product-spec.md). Status: **agreed with Vadim on 10 Oct 2026; direction A (Forest) chosen**. Everything is new; nothing comes from the old app.
 
 ---
 
@@ -17,9 +17,9 @@ Drafted 10 Oct 2026 for milestone P0 in [plan.md](plan.md), alongside [product-s
 
 ## 2. Direction
 
-Three directions were drafted. The [clickable prototype](https://claude.ai/artifact/EiWTUMhEeowSJQpsmmpaBr) shows all three on the same screens, in light and dark. **A is proposed.**
+Three directions were drafted. The [clickable prototype](https://claude.ai/artifact/EiWTUMhEeowSJQpsmmpaBr) shows all three on the same screens, in light and dark. **Vadim chose A on 10 Oct 2026.**
 
-| | A. Forest (proposed) | B. Night Ink | C. Clear Day |
+| | A. Forest (chosen) | B. Night Ink | C. Clear Day |
 |---|---|---|---|
 | Feel | Calm and natural; a well-made dictionary, not a game | Dark-first, precise, tool-like (Linear, Raycast) | Bright, friendly, mainstream consumer |
 | Background | Birch, a pale green-grey `#F2F4EF` | Ink `#0D1117` | White `#FFFFFF` |
@@ -32,7 +32,7 @@ Three directions were drafted. The [clickable prototype](https://claude.ai/artif
 
 Why A: it fits the name (roots, growth, things that last), it avoids both the bright-cartoon look of most language apps and the cream-and-terracotta look of many new products, and a serif headword is the clearest way to show stress marks and Cyrillic letterforms to a learner. It also has a strong dark mode, below.
 
-The rest of this document specifies **A**. If Vadim picks B or C, the token names stay the same and only values change.
+The rest of this document specifies **A**.
 
 ---
 

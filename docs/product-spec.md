@@ -1,6 +1,6 @@
 # Rooted Russian: product spec (P0)
 
-Drafted 10 Oct 2026 for milestone P0 in [plan.md](plan.md). Status: **draft, waiting on Vadim's decisions in §9**. Visual identity and tokens are in [design-system.md](design-system.md).
+Drafted 10 Oct 2026 for milestone P0 in [plan.md](plan.md). Status: **agreed with Vadim on 10 Oct 2026** (decisions in §9). Visual identity and tokens are in [design-system.md](design-system.md).
 
 Everything here is designed fresh. Nothing is carried over from the old app.
 
@@ -321,14 +321,14 @@ The paywall appears only when a learner opens a premium feature, never at launch
 
 ---
 
-## 9. Decisions for Vadim
+## 9. Decisions
 
-These change the product most. Everything else in this document is a Default that can be changed later without rework.
+These four change the product most, and Vadim made them on 10 Oct 2026. Everything else in this document is a Default that can be changed later without rework.
 
 1. **Answer model.** **Decided 10 Oct 2026:** two-button self-grading plus multiple-choice checks, as in §4.
 2. **Launch learner.** **Decided 10 Oct 2026:** beginners who can read Cyrillic, with the optional primer (§1 and §7.1.1).
 3. **Free and paid line.** **Decided 10 Oct 2026:** free core study, with Explore sets beyond the starters, practice modes, typing and listening paid (§8).
-4. **Visual direction.** One of the three directions in [design-system.md](design-system.md#2-direction).
+4. **Visual direction.** **Decided 10 Oct 2026:** A, Forest ([design-system.md](design-system.md#2-direction)).
 
 Also worth a look, though they don't block anything:
 - Root families as the signature feature (§6.4). Depends on M1a finding root data.

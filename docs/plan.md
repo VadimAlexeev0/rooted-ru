@@ -1,6 +1,6 @@
 # Rooted RU: reimplementation plan
 
-Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: P0, M0 and M1a approved on 10 Oct 2026. M0 (scaffold) is in review.
+Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: Vadim gave the go-ahead for P0, M0 and M1a on 10 Oct 2026; the P0 spec is agreed. The M0 scaffold is in review in PR #3.
 
 **Nothing is carried over from the old product.** The old repo (`VadimAlexeev0/Rooted-Russian-Mono`) only tells us what the product is for: learning Russian vocabulary with spaced repetition, on web and mobile, with an admin content pipeline. The UX, visual design, data model, study engine, content and copy are all designed fresh. The 10 Oct review of the old code (`reviews/rooted-russian-review-2026-10-10.md`) is used only as a list of pitfalls to avoid.
 
@@ -9,7 +9,7 @@ Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: P0, M0 a
 ## 1. Stack (decided)
 
 | Area | Choice |
-| --- | --- |
+|---|---|
 | Web | TanStack Start, deployed to Cloudflare Workers |
 | Native | Expo Router + Uniwind |
 | Backend | Hono on Cloudflare Workers |
@@ -98,7 +98,7 @@ These are the capabilities the product needs. How each one looks and behaves is 
 ### Learner (web and native at parity)
 
 | Capability | Requirements | Phase |
-| --- | --- | --- |
+|---|---|---|
 | Accounts | Start without an account (anonymous), upgrade later without losing progress. Email/password; social sign-in decided in P0. An expired session never wipes progress. | MVP |
 | Onboarding | Short, then straight into studying. The level estimate is adaptive and happens while studying, not as an up-front test. | MVP |
 | Study | Short, bounded sessions scheduled by FSRS (§5), with a clear end, resumable, and new words paced to how the learner is doing. The answer model and card design come from P0. | MVP |
@@ -114,7 +114,7 @@ These are the capabilities the product needs. How each one looks and behaves is 
 ### Admin (web only, `adminProcedure` on every call)
 
 | Capability | Requirements | Phase |
-| --- | --- | --- |
+|---|---|---|
 | Content editor | Browse, edit and approve words, meanings, forms and sentences. | v1 |
 | AI content pipeline | Durable, resumable background jobs (Cloudflare Workflows) that draft enrichment and generate audio into R2 for an editor to review. Model and voice providers are chosen in M9. | v1 |
 | Curated sets | Create and order Explore sets. | v1 |
@@ -122,7 +122,8 @@ These are the capabilities the product needs. How each one looks and behaves is 
 
 ### Content
 
-- Sources are chosen with Vadim in M1a. Seeding is reproducible from a fresh clone: inputs are committed or fetched by a script with checksums.
+- Sources (decided 10 Oct 2026, see `docs/seed-sources.md`): English Wiktionary via wiktextract for words, forms, senses and examples; Russian Wiktionary for word roots; wordfreq lemmatised with pymorphy3 for the frequency rank, which alone decides which words get in; Tatoeba ru–en pairs and Wiktionary examples for sentences. All CC BY-SA or CC BY, so the app has a Sources & licences screen and content rows record their source and licence.
+- Seeding is reproducible from a fresh clone: `seed/sources.json` pins each input's checksum, snapshots live in our own R2 bucket, and `seed/scripts/fetch.py pull` gets them.
 - Learners only ever see approved content. The server decides that; the client has no switch for it.
 
 ## 5. Study engine and scheduling design
@@ -132,7 +133,7 @@ These are the capabilities the product needs. How each one looks and behaves is 
 These come from the review of the old code. They are lessons, not code to port.
 
 | Pitfall | Design rule |
-| --- | --- |
+|---|---|
 | Words shown but never answered disappeared from the schedule | **A word has no learning state until it is answered.** Serving is recorded on the session, never on the word. |
 | Quick repeats in one sitting pushed words days out | Scheduling depends on elapsed time; FSRS handles this by construction. |
 | Games counted as reviews | **Only study answers schedule.** Practice is logged for stats only. |
@@ -146,12 +147,11 @@ These come from the review of the old code. They are lessons, not code to port.
 The memory model is FSRS, through the `ts-fsrs` library wrapped in our own pure module.
 
 - It schedules from how much the learner had likely forgotten, so elapsed time is built in and same-day repeats use its short-term rules.
-- One understandable setting, _target recall_ (default 90%), which learners can adjust.
+- One understandable setting, *target recall* (default 90%), which learners can adjust.
 - Parameters start from FSRS defaults and are re-fitted from our own `review_log` once there's enough data, first globally, later per learner.
 - Overdue words are ordered by lowest predicted recall.
 
 The product layer on top is designed fresh in P0 and M2:
-
 - **Answer model.** How learners respond to a card and how that maps onto FSRS ratings (Again / Hard / Good / Easy). Self-rating, typed recall and multiple choice are all candidates.
 - **Prior knowledge.** Words a learner already knows get a higher initial stability so they don't waste time.
 - **Level estimate.** An adaptive estimate from early answers (item-response style), used to pick which new words to introduce.
@@ -174,7 +174,7 @@ deriveStage(state, now, config) -> Stage
 ### Persistence
 
 | Table | Purpose |
-| --- | --- |
+|---|---|
 | `user_word_state` | FSRS fields (stability, difficulty, due, reps, lapses, state, last_review), `engine_version`, `row_version` for optimistic concurrency. Created on **first answer** only. |
 | `study_session` | id (client-generated), user, kind, created/expires/completed. |
 | `study_session_card` | session, position, word, kind (new/review/repeat), served_at, answered_at, answer. Inserts chunked under the D1 parameter cap. |
@@ -206,8 +206,8 @@ deriveStage(state, now, config) -> Stage
 Each one ends with `check`, `check-types` and tests green, and a deploy to the `dev` stage.
 
 | # | Milestone | Depends on |
-| --- | --- | --- |
-| P0 | **Product and design spec (with Vadim).** Fresh UX flows for every MVP capability, the answer model, visual identity and a design system shared by web (shadcn tokens) and native (Uniwind tokens). Output: a spec in `docs/` plus clickable designs. | — (start now) |
+|---|---|---|
+| P0 | **Product and design spec (with Vadim).** Agreed 10 Oct 2026: [product-spec.md](product-spec.md), [design-system.md](design-system.md). Fresh UX flows for every MVP capability, the answer model, visual identity and a design system shared by web (shadcn tokens) and native (Uniwind tokens). Output: a spec in `docs/` plus clickable designs. | — (start now) |
 | M0 | **Scaffold.** Run the CLI, finish the manual steps in §2, CI, Alchemy `dev` stage live on Cloudflare, Better Auth email + anonymous sign-in working on web and native. | — |
 | M1a | **Seed data source (with Vadim).** Pick the word list, dictionary/forms and example-sentence sources together; check their licences; decide what gets committed. Output: a short decision doc and a fetch script with checksums. | — (start now) |
 | M1 | **Content model and seed.** Words, senses, forms, aspect pairs, relations, sentences, audio refs, collections, tags; a reproducible seed pipeline from the M1a sources; read-only word, search and collection procedures; `packages/content` text helpers. | M0, M1a |
@@ -228,7 +228,6 @@ P0, M0 and M1a can start at once. M1 and M2 can run at the same time, and so can
 ## 8. Decisions and open questions
 
 Decided on 10 Oct 2026:
-
 - The repo is `VadimAlexeev0/rooted-ru` (private), and this plan lives in it as `docs/plan.md`.
 - Native purchases use RevenueCat, sharing one server-side entitlement with Stripe on web.
 - The domain is `rootedrussian.com` (web on the apex, API on `api.`).
@@ -236,4 +235,7 @@ Decided on 10 Oct 2026:
 - The seed data source is worked out together with Vadim (M1a).
 - Nothing from the old product is carried over; UX, design, engine and content are all new.
 - Scheduling uses FSRS, with a newly designed product layer on top.
-- P0, M0 and M1a are approved to start.
+- Seed sources (M1a): Wiktionary (English for the dictionary, Russian for roots), wordfreq + pymorphy3 for frequency, Tatoeba for sentences, snapshots pinned in R2, top 5,000 lemmas for MVP. Details in `docs/seed-sources.md`.
+
+Still open:
+None. P0, M0 and M1a were approved on 10 Oct 2026, and the P0 decisions are recorded in product-spec.md §9.

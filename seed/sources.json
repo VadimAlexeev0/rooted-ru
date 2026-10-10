@@ -1,0 +1,103 @@
+{
+	"$comment": "Seed inputs. Edited by seed/scripts/fetch.py pin; see seed/README.md. sha256/bytes/retrieved/snapshot are null until the source is first pinned.",
+	"sources": [
+		{
+			"id": "enwiktionary-ru",
+			"name": "English Wiktionary, Russian entries (wiktextract)",
+			"use": "Dictionary core: stressed lemmas and forms, senses with English glosses, aspect partners, related terms, usage examples, IPA, etymology templates.",
+			"upstream": "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz",
+			"transform": "filter-lang-ru",
+			"file": "enwiktionary-ru.jsonl.gz",
+			"licence": "CC BY-SA 4.0 (older revisions also CC BY-SA 3.0 and GFDL)",
+			"attribution": "Wiktionary contributors, https://en.wiktionary.org; extracted with wiktextract by Tatu Ylonen (kaikki.org)",
+			"sha256": null,
+			"bytes": null,
+			"retrieved": null,
+			"snapshot": null
+		},
+		{
+			"id": "ruwiktionary",
+			"name": "Russian Wiktionary pages-articles dump",
+			"use": "Word roots: morpheme breakdown (приставка/корень/суффикс) and root-family tables of related words.",
+			"upstream": "https://dumps.wikimedia.org/ruwiktionary/latest/ruwiktionary-latest-pages-articles.xml.bz2",
+			"transform": null,
+			"file": "ruwiktionary-pages-articles.xml.bz2",
+			"licence": "CC BY-SA 4.0 (older revisions also CC BY-SA 3.0 and GFDL)",
+			"attribution": "Викисловарь contributors, https://ru.wiktionary.org",
+			"sha256": null,
+			"bytes": null,
+			"retrieved": null,
+			"snapshot": null
+		},
+		{
+			"id": "tatoeba-rus",
+			"name": "Tatoeba Russian sentences (detailed)",
+			"use": "Example sentence candidates. Columns: id, lang, text, username, added, modified.",
+			"upstream": "https://downloads.tatoeba.org/exports/per_language/rus/rus_sentences_detailed.tsv.bz2",
+			"transform": null,
+			"file": "tatoeba-rus-sentences-detailed.tsv.bz2",
+			"licence": "CC BY 2.0 FR (some sentences also CC0 1.0)",
+			"attribution": "Tatoeba, https://tatoeba.org, sentence author and id per sentence",
+			"sha256": null,
+			"bytes": null,
+			"retrieved": null,
+			"snapshot": null
+		},
+		{
+			"id": "tatoeba-eng",
+			"name": "Tatoeba English sentences (detailed)",
+			"use": "English translations for the Russian sentences.",
+			"upstream": "https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences_detailed.tsv.bz2",
+			"transform": null,
+			"file": "tatoeba-eng-sentences-detailed.tsv.bz2",
+			"licence": "CC BY 2.0 FR (some sentences also CC0 1.0)",
+			"attribution": "Tatoeba, https://tatoeba.org, sentence author and id per sentence",
+			"sha256": null,
+			"bytes": null,
+			"retrieved": null,
+			"snapshot": null
+		},
+		{
+			"id": "tatoeba-links",
+			"name": "Tatoeba translation links (all languages)",
+			"use": "Pairs Russian sentences with their English translations.",
+			"upstream": "https://downloads.tatoeba.org/exports/links.tar.bz2",
+			"transform": null,
+			"file": "tatoeba-links.tar.bz2",
+			"licence": "CC BY 2.0 FR",
+			"attribution": "Tatoeba, https://tatoeba.org",
+			"sha256": null,
+			"bytes": null,
+			"retrieved": null,
+			"snapshot": null
+		},
+		{
+			"id": "opensubtitles-ru-freq",
+			"name": "hermitdave/FrequencyWords, Russian, OpenSubtitles 2018",
+			"use": "Optional spoken-register check on the lemma ranking.",
+			"upstream": "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_full.txt",
+			"transform": null,
+			"file": "opensubtitles-ru-full.txt",
+			"licence": "CC BY-SA 4.0",
+			"attribution": "Hermit Dave, FrequencyWords, https://github.com/hermitdave/FrequencyWords, from OPUS OpenSubtitles 2018",
+			"sha256": null,
+			"bytes": null,
+			"retrieved": null,
+			"snapshot": null
+		}
+	],
+	"packages": [
+		{
+			"id": "wordfreq",
+			"use": "Word-form frequencies behind seed/data/lemma-frequency.tsv. Pinned in seed/requirements.txt.",
+			"licence": "Data CC BY-SA 4.0, code Apache 2.0",
+			"attribution": "Robyn Speer, wordfreq, https://github.com/rspeer/wordfreq"
+		},
+		{
+			"id": "pymorphy3-dicts-ru",
+			"use": "Lemmatiser dictionary for the lemma ranking. Pinned in seed/requirements.txt.",
+			"licence": "CC BY-SA 3.0 (OpenCorpora); pymorphy3 code MIT",
+			"attribution": "OpenCorpora, https://opencorpora.org"
+		}
+	]
+}

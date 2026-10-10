@@ -13,6 +13,12 @@ const STAGE_DOMAINS: Record<string, { web: string; api: string }> = {
   prod: { api: "api.rootedrussian.com", web: "rootedrussian.com" },
 };
 
+// Pinned seed snapshots (see seed/sources.json and seed/README.md). One bucket
+// for every stage, so it has a fixed name that each stage adopts, and it is
+// retained: destroying a stage must never delete the snapshots that older
+// commits seed from. Objects are written by seed/scripts/fetch.py, not here.
+export const SEED_BUCKET = "rooted-ru-seed";
+
 export const db = Cloudflare.D1.Database("database", {
   migrations: "../../packages/db/src/migrations",
 });
@@ -37,6 +43,10 @@ export default Alchemy.Stack(
   Effect.gen(function* deploy() {
     const stage = yield* Alchemy.Stage;
     const domains = STAGE_DOMAINS[stage];
+
+    const seedBucket = yield* Cloudflare.R2.Bucket("seed-snapshots", {
+      name: SEED_BUCKET,
+    }).pipe(Alchemy.RemovalPolicy.retain());
 
     const serverWorker = yield* Cloudflare.Worker("server", {
       compatibility: {
@@ -67,6 +77,7 @@ export default Alchemy.Stack(
     });
 
     return {
+      seedBucket: seedBucket.bucketName,
       server: serverWorker.url,
       web: webWorker.url,
     };

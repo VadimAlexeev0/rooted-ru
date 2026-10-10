@@ -1,0 +1,63 @@
+name: Seed
+
+# On pull requests that touch the seed or the content schema: make sure every
+# pinned snapshot is in R2 (uploading a fresh pin), then build the seed SQL
+# from R2 so the PR shows the import still works. Loading the SQL into the dev
+# database happens after merge, in deploy-dev.yml.
+
+on:
+  pull_request:
+    paths:
+      - "seed/**"
+      - "packages/content/src/**"
+      - "packages/db/src/**"
+      - ".github/workflows/seed.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: seed-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  SEED_BUCKET: rooted-ru-seed
+
+jobs:
+  build:
+    name: Publish snapshots and build the seed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: seed/requirements.txt
+      - run: pnpm install --frozen-lockfile
+      - run: pip install -r seed/requirements.txt
+      # The bucket belongs to the Alchemy stack (packages/infra), which adopts
+      # it on the next deploy. Creating it here lets a PR publish its first
+      # pin before that deploy has run.
+      - name: Make sure the snapshot bucket exists
+        run: |
+          pnpm --filter @rooted-ru/seed exec wrangler r2 bucket info "$SEED_BUCKET" \
+            || pnpm --filter @rooted-ru/seed exec wrangler r2 bucket create "$SEED_BUCKET"
+      - name: Publish pinned snapshots to R2
+        run: python3 seed/scripts/fetch.py publish
+      - name: Build content
+        run: python3 seed/scripts/build_content.py
+      - name: Build SQL
+        run: pnpm --filter @rooted-ru/seed sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seed
+          path: |
+            seed/build/content.json
+            seed/build/seed.sql
+          retention-days: 14

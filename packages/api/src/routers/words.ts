@@ -1,0 +1,287 @@
+import { ORPCError } from "@orpc/server";
+import { searchKeys } from "@rooted-ru/content";
+import type { Database } from "@rooted-ru/db";
+import {
+  contentSource,
+  root,
+  searchTerm,
+  sense,
+  sentence,
+  sentenceWord,
+  word,
+  wordForm,
+  wordRelation,
+  wordRoot,
+} from "@rooted-ru/db/schema/content";
+import { and, asc, eq, gte, lt, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+import { z } from "zod";
+
+import { protectedProcedure } from "../index";
+
+// Learners only ever see approved content: every query below filters on
+// review = 'approved' for words, root links and sentences.
+
+const MAX_EXAMPLES = 5;
+const MAX_FAMILY = 12;
+const MAX_RELATED = 20;
+// Sorts after every Cyrillic and Latin character, so [key, key + END) is a
+// prefix range that uses the (kind, term) index.
+const PREFIX_END = "￿";
+
+const approved = eq(word.review, "approved");
+
+/** The first sense's gloss, for result lists. */
+const firstGloss = sql<
+  string | null
+>`(select ${sense.gloss} from ${sense} where ${sense.wordId} = ${word.id} order by ${sense.position} limit 1)`;
+
+const wordSummary = {
+  gloss: firstGloss,
+  id: word.id,
+  lemma: word.lemma,
+  pos: word.pos,
+  slug: word.slug,
+};
+
+export async function getWord(db: Database, slug: string) {
+  const [found] = await db
+    .select({
+      animate: word.animate,
+      aspect: word.aspect,
+      frequencyRank: word.frequencyRank,
+      gender: word.gender,
+      id: word.id,
+      ipa: word.ipa,
+      lemma: word.lemma,
+      pos: word.pos,
+      slug: word.slug,
+      translit: word.translit,
+    })
+    .from(word)
+    .where(and(eq(word.slug, slug), approved))
+    .limit(1);
+  if (!found) {
+    return null;
+  }
+
+  const related = alias(word, "related");
+  const family = alias(wordRoot, "family");
+  const familyWord = alias(word, "family_word");
+
+  const [senses, forms, relations, roots, examples] = await db.batch([
+    db
+      .select({ gloss: sense.gloss, id: sense.id, labels: sense.labels })
+      .from(sense)
+      .where(eq(sense.wordId, found.id))
+      .orderBy(asc(sense.position)),
+    db
+      .select({ form: wordForm.form, tags: wordForm.tags })
+      .from(wordForm)
+      .where(eq(wordForm.wordId, found.id))
+      .orderBy(asc(wordForm.position)),
+    db
+      .select({
+        gloss: sql<
+          string | null
+        >`(select ${sense.gloss} from ${sense} where ${sense.wordId} = ${related.id} order by ${sense.position} limit 1)`,
+        id: related.id,
+        kind: wordRelation.kind,
+        lemma: related.lemma,
+        slug: related.slug,
+      })
+      .from(wordRelation)
+      .innerJoin(
+        related,
+        and(
+          eq(related.id, wordRelation.relatedWordId),
+          eq(related.review, "approved")
+        )
+      )
+      .where(eq(wordRelation.wordId, found.id))
+      .orderBy(asc(related.frequencyRank), asc(related.id))
+      .limit(MAX_RELATED),
+    db
+      .select({
+        alternants: root.alternants,
+        familyGloss: sql<
+          string | null
+        >`(select ${sense.gloss} from ${sense} where ${sense.wordId} = ${familyWord.id} order by ${sense.position} limit 1)`,
+        familyId: familyWord.id,
+        familyLemma: familyWord.lemma,
+        familySlug: familyWord.slug,
+        // D1 batches return rows keyed by column name, so give columns that
+        // share a name with another table's distinct aliases.
+        id: sql<number>`${root.id}`.as("root_id"),
+        root: sql<string>`${root.root}`.as("root_spelling"),
+      })
+      .from(wordRoot)
+      .innerJoin(
+        root,
+        and(eq(root.id, wordRoot.rootId), eq(root.review, "approved"))
+      )
+      .leftJoin(
+        family,
+        and(
+          eq(family.rootId, root.id),
+          eq(family.review, "approved"),
+          ne(family.wordId, found.id)
+        )
+      )
+      .leftJoin(
+        familyWord,
+        and(eq(familyWord.id, family.wordId), eq(familyWord.review, "approved"))
+      )
+      .where(
+        and(eq(wordRoot.wordId, found.id), eq(wordRoot.review, "approved"))
+      )
+      .orderBy(
+        asc(wordRoot.position),
+        asc(familyWord.frequencyRank),
+        asc(familyWord.id)
+      ),
+    db
+      .select({
+        author: sentence.author,
+        en: sentence.en,
+        id: sentence.id,
+        ru: sentence.ru,
+        senseId: sentenceWord.senseId,
+        source: contentSource.name,
+      })
+      .from(sentenceWord)
+      .innerJoin(
+        sentence,
+        and(
+          eq(sentence.id, sentenceWord.sentenceId),
+          eq(sentence.review, "approved")
+        )
+      )
+      .innerJoin(contentSource, eq(contentSource.id, sentence.sourceId))
+      .where(eq(sentenceWord.wordId, found.id))
+      .orderBy(
+        sql`${sentence.sourceId} = 'tatoeba' desc`,
+        asc(sentence.maxRank),
+        asc(sentence.id)
+      )
+      .limit(MAX_EXAMPLES),
+  ]);
+
+  const rootsById = new Map<
+    number,
+    {
+      alternants: string[];
+      family: {
+        gloss: string | null;
+        id: number;
+        lemma: string;
+        slug: string;
+      }[];
+      id: number;
+      root: string;
+    }
+  >();
+  for (const row of roots) {
+    let entry = rootsById.get(row.id);
+    if (!entry) {
+      entry = {
+        alternants: row.alternants,
+        family: [],
+        id: row.id,
+        root: row.root,
+      };
+      rootsById.set(row.id, entry);
+    }
+    if (
+      row.familyId !== null &&
+      row.familySlug !== null &&
+      row.familyLemma !== null &&
+      entry.family.length < MAX_FAMILY &&
+      !entry.family.some((member) => member.id === row.familyId)
+    ) {
+      entry.family.push({
+        gloss: row.familyGloss,
+        id: row.familyId,
+        lemma: row.familyLemma,
+        slug: row.familySlug,
+      });
+    }
+  }
+
+  return {
+    ...found,
+    aspectPartners: relations
+      .filter((r) => r.kind === "aspect_partner")
+      .map(({ kind: _kind, ...partner }) => partner),
+    examples,
+    forms,
+    related: relations.filter((r) => r.kind !== "aspect_partner"),
+    roots: [...rootsById.values()],
+    senses: senses.map((s) => ({ ...s, labels: s.labels ?? [] })),
+  };
+}
+
+/** A prefix range on (kind, term) that the search_term primary key serves. */
+function prefixOf(kind: "russian" | "latin" | "english", key: string) {
+  return and(
+    eq(searchTerm.kind, kind),
+    gte(searchTerm.term, key),
+    lt(searchTerm.term, key + PREFIX_END)
+  );
+}
+
+export async function searchWords(db: Database, query: string, limit: number) {
+  const keys = searchKeys(query);
+  if (keys.kind === "empty") {
+    return [];
+  }
+  const exact =
+    keys.kind === "russian"
+      ? sql`${searchTerm.term} = ${keys.russian}`
+      : sql`${searchTerm.term} in (${keys.latin}, ${keys.english})`;
+  const where =
+    keys.kind === "russian"
+      ? prefixOf("russian", keys.russian)
+      : or(
+          keys.latin ? prefixOf("latin", keys.latin) : undefined,
+          keys.english ? prefixOf("english", keys.english) : undefined
+        );
+  // An exact match beats a prefix match; a lemma or main gloss beats a form
+  // or side gloss; then more frequent words first.
+  const score = sql<number>`min(${searchTerm.weight} * 2 + case when ${exact} then 0 else 1 end)`;
+  return await db
+    .select(wordSummary)
+    .from(searchTerm)
+    .innerJoin(word, and(eq(word.id, searchTerm.wordId), approved))
+    .where(where)
+    .groupBy(word.id)
+    .orderBy(score, asc(word.frequencyRank), asc(word.id))
+    .limit(limit);
+}
+
+export const wordsRouter = {
+  /** Word detail: meanings, forms, aspect pair, related words, root family, examples. */
+  get: protectedProcedure
+    .input(z.object({ slug: z.string().min(1).max(100) }))
+    .handler(async ({ context, input }) => {
+      const found = await getWord(context.db, input.slug);
+      if (!found) {
+        throw new ORPCError("NOT_FOUND");
+      }
+      return found;
+    }),
+  /**
+   * Search by Russian (stress and ё/е ignored, any form), romanised Russian
+   * ("privet") or English ("hello").
+   */
+  search: protectedProcedure
+    .input(
+      z.object({
+        limit: z.number().int().min(1).max(50).default(20),
+        query: z.string().max(100),
+      })
+    )
+    .handler(({ context, input }) =>
+      searchWords(context.db, input.query, input.limit)
+    ),
+};

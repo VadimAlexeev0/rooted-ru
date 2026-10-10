@@ -1,6 +1,6 @@
 # Rooted RU: reimplementation plan
 
-Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: Vadim gave the go-ahead for P0, M0 and M1a on 10 Oct 2026; the P0 spec is agreed. The M0 scaffold is in review in PR #3.
+Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: Vadim gave the go-ahead for P0, M0 and M1a on 10 Oct 2026; the P0 spec is agreed. M0 (scaffold) is merged and the dev stage is live. M1 (content and seed) and M2 (study engine) started on 10 Oct 2026.
 
 **Nothing is carried over from the old product.** The old repo (`VadimAlexeev0/Rooted-Russian-Mono`) only tells us what the product is for: learning Russian vocabulary with spaced repetition, on web and mobile, with an admin content pipeline. The UX, visual design, data model, study engine, content and copy are all designed fresh. The 10 Oct review of the old code (`reviews/rooted-russian-review-2026-10-10.md`) is used only as a list of pitfalls to avoid.
 
@@ -79,6 +79,7 @@ packages/
   study-engine/  pure scheduling + session building (no I/O)
   content/       Russian text helpers: stress marks, ё/е, transliteration, search normalisation, labels
   db/            Drizzle schema, migrations, query helpers (batched writes, chunked inserts)
+seed/            seed sources, Python build scripts and @rooted-ru/seed (content.json → SQL)
   api/           oRPC routers + procedures (public / protected / entitled / admin)
   auth/          Better Auth config (anonymous, admin, expo, stripe plugins)
   client/        shared, platform-free client logic: oRPC client factory, query keys, study-session hook
@@ -123,7 +124,8 @@ These are the capabilities the product needs. How each one looks and behaves is 
 ### Content
 
 - Sources (decided 10 Oct 2026, see `docs/seed-sources.md`): English Wiktionary via wiktextract for words, forms, senses and examples; Russian Wiktionary for word roots; wordfreq lemmatised with pymorphy3 for the frequency rank, which alone decides which words get in; Tatoeba ru–en pairs and Wiktionary examples for sentences. All CC BY-SA or CC BY, so the app has a Sources & licences screen and content rows record their source and licence.
-- Seeding is reproducible from a fresh clone: `seed/sources.json` pins each input's checksum, snapshots live in our own R2 bucket, and `seed/scripts/fetch.py pull` gets them.
+- Seeding is reproducible from a fresh clone: `seed/sources.json` pins each input's checksum, snapshots live in our own R2 bucket (`rooted-ru-seed`), and `seed/scripts/fetch.py pull` gets them. The seed workflow publishes snapshots on PRs, and every merge that changes the seed reloads the dev database.
+- Content rows carry a `review` state (pending, approved, rejected). The seed writes pending rows; dev is seeded with everything approved so the app has words to show, and prod waits for editors (M8). Re-seeding never overwrites a row an editor changed.
 - Learners only ever see approved content. The server decides that; the client has no switch for it.
 
 ## 5. Study engine and scheduling design

@@ -1,5 +1,5 @@
 {
-	"$comment": "Seed inputs. Edited by seed/scripts/fetch.py pin; see seed/README.md. sha256/bytes/retrieved/snapshot are null until the source is first pinned.",
+	"$comment": "Seed inputs. Edited by seed/scripts/fetch.py pin; see seed/README.md. `credits` feeds the content_source table and the app's Sources & licences screen.",
 	"sources": [
 		{
 			"id": "enwiktionary-ru",
@@ -10,24 +10,24 @@
 			"file": "enwiktionary-ru.jsonl.gz",
 			"licence": "CC BY-SA 4.0 (older revisions also CC BY-SA 3.0 and GFDL)",
 			"attribution": "Wiktionary contributors, https://en.wiktionary.org; extracted with wiktextract by Tatu Ylonen (kaikki.org)",
-			"sha256": null,
-			"bytes": null,
-			"retrieved": null,
-			"snapshot": null
+			"sha256": "3938d45864bf1a1126318ea1366706a3d09d4bf1946997304f8c06bb2f2ba339",
+			"bytes": 69310050,
+			"retrieved": "2026-10-10",
+			"snapshot": "seed/enwiktionary-ru/2026-10-10/enwiktionary-ru.jsonl.gz"
 		},
 		{
 			"id": "ruwiktionary",
-			"name": "Russian Wiktionary pages-articles dump",
+			"name": "Russian Wiktionary, Russian sections and root-family templates",
 			"use": "Word roots: morpheme breakdown (приставка/корень/суффикс) and root-family tables of related words.",
-			"upstream": "https://dumps.wikimedia.org/ruwiktionary/latest/ruwiktionary-latest-pages-articles.xml.bz2",
-			"transform": null,
-			"file": "ruwiktionary-pages-articles.xml.bz2",
+			"upstream": "https://dumps.wikimedia.org/ruwiktionary/20261001/ruwiktionary-20261001-pages-articles.xml.bz2",
+			"transform": "filter-ru-pages",
+			"file": "ruwiktionary-ru-pages.jsonl.gz",
 			"licence": "CC BY-SA 4.0 (older revisions also CC BY-SA 3.0 and GFDL)",
 			"attribution": "Викисловарь contributors, https://ru.wiktionary.org",
-			"sha256": null,
-			"bytes": null,
-			"retrieved": null,
-			"snapshot": null
+			"sha256": "f09e7017e961769d37b5175ec48ca91faeefeb5d1141c7f446b32e6c3b4e0d23",
+			"bytes": 135758220,
+			"retrieved": "2026-10-10",
+			"snapshot": "seed/ruwiktionary/2026-10-10/ruwiktionary-ru-pages.jsonl.gz"
 		},
 		{
 			"id": "tatoeba-rus",
@@ -38,10 +38,10 @@
 			"file": "tatoeba-rus-sentences-detailed.tsv.bz2",
 			"licence": "CC BY 2.0 FR (some sentences also CC0 1.0)",
 			"attribution": "Tatoeba, https://tatoeba.org, sentence author and id per sentence",
-			"sha256": null,
-			"bytes": null,
-			"retrieved": null,
-			"snapshot": null
+			"sha256": "847eb4f0701d56c6a73f3be9f4b89515ab2cd50ee1cfe5faae67f99b51f2cb51",
+			"bytes": 23536197,
+			"retrieved": "2026-10-10",
+			"snapshot": "seed/tatoeba-rus/2026-10-10/tatoeba-rus-sentences-detailed.tsv.bz2"
 		},
 		{
 			"id": "tatoeba-eng",
@@ -52,10 +52,10 @@
 			"file": "tatoeba-eng-sentences-detailed.tsv.bz2",
 			"licence": "CC BY 2.0 FR (some sentences also CC0 1.0)",
 			"attribution": "Tatoeba, https://tatoeba.org, sentence author and id per sentence",
-			"sha256": null,
-			"bytes": null,
-			"retrieved": null,
-			"snapshot": null
+			"sha256": "1d8c40545b4af2c6531d1a8b64941fa9d0fa3ee5bcc11cb705c8d8c1fd930c84",
+			"bytes": 34937122,
+			"retrieved": "2026-10-10",
+			"snapshot": "seed/tatoeba-eng/2026-10-10/tatoeba-eng-sentences-detailed.tsv.bz2"
 		},
 		{
 			"id": "tatoeba-links",
@@ -66,10 +66,10 @@
 			"file": "tatoeba-links.tar.bz2",
 			"licence": "CC BY 2.0 FR",
 			"attribution": "Tatoeba, https://tatoeba.org",
-			"sha256": null,
-			"bytes": null,
-			"retrieved": null,
-			"snapshot": null
+			"sha256": "3ca0bb9b42e74d1d43b0a42fa2bf29614181f2adf1742a9fe1e8398d35423984",
+			"bytes": 150048887,
+			"retrieved": "2026-10-10",
+			"snapshot": "seed/tatoeba-links/2026-10-10/tatoeba-links.tar.bz2"
 		},
 		{
 			"id": "opensubtitles-ru-freq",
@@ -80,10 +80,10 @@
 			"file": "opensubtitles-ru-full.txt",
 			"licence": "CC BY-SA 4.0",
 			"attribution": "Hermit Dave, FrequencyWords, https://github.com/hermitdave/FrequencyWords, from OPUS OpenSubtitles 2018",
-			"sha256": null,
-			"bytes": null,
-			"retrieved": null,
-			"snapshot": null
+			"sha256": "32dfd94138aea2667ec455dcc8512029e39bd4b8ea70b09410d569b69d511a30",
+			"bytes": 28999417,
+			"retrieved": "2026-10-10",
+			"snapshot": "seed/opensubtitles-ru-freq/2026-10-10/opensubtitles-ru-full.txt"
 		}
 	],
 	"packages": [
@@ -98,6 +98,56 @@
 			"use": "Lemmatiser dictionary for the lemma ranking. Pinned in seed/requirements.txt.",
 			"licence": "CC BY-SA 3.0 (OpenCorpora); pymorphy3 code MIT",
 			"attribution": "OpenCorpora, https://opencorpora.org"
+		}
+	],
+	"credits": [
+		{
+			"id": "enwiktionary",
+			"name": "Wiktionary",
+			"url": "https://en.wiktionary.org",
+			"licence": "CC BY-SA 4.0",
+			"licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+			"attribution": "Words, stress, forms, meanings and examples from English Wiktionary contributors, extracted with wiktextract (kaikki.org)."
+		},
+		{
+			"id": "ruwiktionary",
+			"name": "Викисловарь",
+			"url": "https://ru.wiktionary.org",
+			"licence": "CC BY-SA 4.0",
+			"licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+			"attribution": "Word roots and root families from Russian Wiktionary contributors."
+		},
+		{
+			"id": "tatoeba",
+			"name": "Tatoeba",
+			"url": "https://tatoeba.org",
+			"licence": "CC BY 2.0 FR",
+			"licenceUrl": "https://creativecommons.org/licenses/by/2.0/fr/",
+			"attribution": "Example sentences and translations from Tatoeba contributors; each sentence credits its author."
+		},
+		{
+			"id": "wordfreq",
+			"name": "wordfreq",
+			"url": "https://github.com/rspeer/wordfreq",
+			"licence": "CC BY-SA 4.0",
+			"licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+			"attribution": "Word frequencies from wordfreq by Robyn Speer."
+		},
+		{
+			"id": "opencorpora",
+			"name": "OpenCorpora",
+			"url": "https://opencorpora.org",
+			"licence": "CC BY-SA 3.0",
+			"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+			"attribution": "Lemmatisation with the OpenCorpora dictionary through pymorphy3."
+		},
+		{
+			"id": "rooted",
+			"name": "Rooted Russian",
+			"url": "https://rootedrussian.com",
+			"licence": "All rights reserved",
+			"licenceUrl": null,
+			"attribution": "Content written by the Rooted Russian team."
 		}
 	]
 }

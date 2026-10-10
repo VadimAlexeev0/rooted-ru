@@ -10,7 +10,7 @@ Items marked **Default** are choices made so the work can move. Vadim can overtu
 
 ## 1. Who it's for and what it promises
 
-**Learner at launch (Default):** an English-speaking adult who can sound out Cyrillic, or is willing to learn it in the first week, and wants to build Russian vocabulary in a few minutes a day.
+**Learner at launch (decided 10 Oct 2026):** an English-speaking adult who can sound out Cyrillic, or is willing to learn it in the first week, and wants to build Russian vocabulary in a few minutes a day.
 
 **Promise:** *A few minutes a day, and the words stay.* The app decides what to study, sessions are short and end cleanly, and progress is shown honestly from the memory model.
 
@@ -324,7 +324,7 @@ The paywall appears only when a learner hits a premium feature or the new-word l
 These change the product most. Everything else in this document is a Default that can be changed later without rework.
 
 1. **Answer model.** **Decided 10 Oct 2026:** two-button self-grading plus multiple-choice checks, as in §4.
-2. **Launch learner.** Beginners who can read Cyrillic with an optional primer (proposed, §1 and §7.1.1), complete beginners with a full alphabet course, or intermediate learners only.
+2. **Launch learner.** **Decided 10 Oct 2026:** beginners who can read Cyrillic, with the optional primer (§1 and §7.1.1).
 3. **Free and paid line.** As in §8, or a different split (for example, a time-limited trial with no free tier).
 4. **Visual direction.** One of the three directions in [design-system.md](design-system.md#2-direction).
 

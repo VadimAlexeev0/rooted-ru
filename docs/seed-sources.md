@@ -1,6 +1,6 @@
 # Seed data sources (M1a)
 
-Drafted 10 Oct 2026. Status: **recommendation, waiting on Vadim's decisions** (§5). Nothing here is final until he picks.
+Drafted 10 Oct 2026. Status: **decided** by Vadim on 10 Oct 2026, all as recommended (§5). Inputs and scripts live in [`seed/`](../seed/README.md).
 
 Nothing comes from the old app's data. Upstream sources the old app happened to use (OpenRussian) are judged on their merits like everything else.
 
@@ -16,6 +16,7 @@ From the plan (§4 Word detail, Search, Study):
 - **Aspect pairs** and related words.
 - **English meanings**, split into senses.
 - **Example sentences with English translations.**
+- **Word roots**, so a new word can be linked to known words that share a root (перехо́д with вы́ход). This is a headline feature of the P0 design.
 - Audio is out of scope here: it comes from the M9 pipeline (TTS into R2).
 
 ## 2. Candidates
@@ -40,6 +41,21 @@ All the usable lists count **word forms**, not lemmas. We get a lemma rank by le
 | [OpenRussian](https://en.openrussian.org/dictionary-data) | Words, translations, declensions/conjugations, sentences; nightly dumps viewed and exported through TogetherDB. Itself built from Wiktionary (forms), Tatoeba (sentences), Dicipedia (translations) and Starling (forms). | "CC BY-SA" (no version given). Its audio is explicitly **not** open. | Yes for text, no for audio | Cross-check only (see §3) |
 | OpenCorpora dictionary | ~400k lemmas with every form and full grammatical tags, but **no stress** and no translations. | CC BY-SA 3.0 | Yes | Use inside pymorphy3 for lemmatising and for tagging/validating forms, not as display data |
 | Zaliznyak grammatical dictionary, ABBYY / Multitran glosses | High quality. | Proprietary | No | Avoid |
+
+### Word roots
+
+| Source | What it is | Licence | Commercial | Verdict |
+|---|---|---|---|---|
+| **Russian Wiktionary** (Викисловарь) morpheme breakdown | Most Russian entries state their morphemes, checked on выход: "Приставка: вы-; корень: -ход-". The same page has a root-family table headed by the root and its alternants (ход/хож/хаж/хожд) listing ~90 related verbs (входить, переходить, ухаживать…). Not in the English-edition extract, so we parse the ru.wiktionary dump ourselves. | CC BY-SA 4.0 (older revisions also CC BY-SA 3.0 / GFDL) | Yes | **Recommended** as the root source |
+| English Wiktionary etymology templates | Structured word parts, checked on переход: `af` template with пере- + хо́д, linked to the ход entry, plus related terms (переходить, переходный). Parts aren't labelled as roots, and coverage is patchier. | Same as Wiktionary | Yes | **Recommended** as a fallback and cross-check; it's already in the dictionary core |
+| DerivBase.Ru / DeriNet.RU (Universal Derivations) | Research databases of Russian derivational links (300k+ lexemes). | Licence not confirmed; the UDer licence page couldn't be read, and several UDer resources are non-commercial | Unknown | Don't use unless the licence is confirmed |
+| Tikhonov's morpheme dictionary; Russian National Corpus morpheme models | The standard references (Wiktionary's breakdowns often cite Tikhonov). | Book copyright; RNC terms | No | Avoid as a dataset |
+
+How roots get used:
+
+- A `root` table holds one row per root with its alternants (ход, хож, хаж, хожд), and each word links to its root(s). Alternants matter: without them выход and хожу wouldn't connect.
+- Wiktionary's root-family tables seed the root groups; its per-word breakdown seeds each word's link. Where the two disagree, or a top-5,000 word has no breakdown, the M9 pipeline drafts one for an editor.
+- Roots are shown to learners, so the top 5,000 words' root links go through editor review like everything else.
 
 ### Example sentences
 
@@ -69,7 +85,7 @@ Using CC BY-SA data in a paid app is allowed. In practice:
 - Content **we write ourselves** (editor-written glosses, M9 sentences, curated sets, notes) stays ours. The schema should record a `source` and `licence` on each sense, form set and sentence so this line stays clear and attribution can be generated.
 - Tatoeba is CC BY without share-alike: attribution per sentence (author + id) is enough.
 
-## 5. Decisions for Vadim
+## 5. Decisions (Vadim, 10 Oct 2026: all as recommended)
 
 1. **Accept CC BY-SA data** with the attribution screen and the per-row `source`/`licence` field. *Recommended: yes.* The only no-SA route is writing every gloss and form table ourselves.
 2. **Dictionary core:** English Wiktionary via wiktextract (*recommended*) or OpenRussian exports.
@@ -77,7 +93,21 @@ Using CC BY-SA data in a paid app is allowed. In practice:
 4. **Sentences:** Wiktionary examples + filtered Tatoeba pairs now, M9-written sentences later (*recommended*).
 5. **How inputs are pinned.** Kaikki and Tatoeba replace their files weekly, so a URL plus checksum breaks within days. *Recommended:* the fetch script downloads once, we keep that snapshot in an R2 bucket we own, and the repo commits the manifest (URL, date, SHA-256) plus small derived files (the top-N lemma list). Large raw dumps are never committed to git.
 6. **Seed size for MVP:** top 5,000 lemmas, with all forms for those only (*recommended*); larger later.
+7. **Roots:** Russian Wiktionary morpheme breakdowns and root-family tables, with English Wiktionary etymology as fallback (added 10 Oct after the P0 design made root linking a headline feature).
 
-## 6. Next step after the decisions
+## 6. Keeping Wiktionary's long tail out
 
-Write `scripts/seed/fetch` (sources → pinned snapshot with checksums) and the manifest, and update `docs/plan.md` §4 Content with the decisions. M1 then builds the content schema and import on top.
+Wiktionary has hundreds of thousands of Russian entries, most of them rare. The frequency list decides what gets in, never Wiktionary:
+
+- Only lemmas in [`seed/data/lemma-frequency.tsv`](../seed/data/lemma-frequency.tsv) are imported, matched on lemma and part of speech, ignoring stress and ё/е. MVP takes the top 5,000.
+- Within an imported word, senses tagged archaic, obsolete, dated, dialectal, rare or regional are dropped, and so are form-of entries and alternative spellings.
+- Names and places (high `proper_share`) are held back for an editor to decide.
+- Everything still goes through editor approval before learners see it.
+
+## 7. What's in the repo
+
+- [`seed/sources.json`](../seed/sources.json): every input with URL, licence, attribution and pinned checksum.
+- [`seed/scripts/fetch.py`](../seed/scripts/fetch.py): `pin` (download, transform, checksum, upload to R2), `pull` (from R2) and `verify`.
+- [`seed/data/lemma-frequency.tsv`](../seed/data/lemma-frequency.tsv): top 20,000 lemmas, built by `seed/scripts/build_lemma_frequency.py`.
+
+Still to do, in M0/M1: create the R2 bucket for snapshots in `packages/infra`, run the first `pin --upload`, and build the content schema and import on top. The first pin has to run from a machine that can reach kaikki.org, tatoeba.org and dumps.wikimedia.org (this cloud environment's network policy blocks them).

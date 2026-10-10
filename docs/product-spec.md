@@ -176,7 +176,7 @@ The learner never takes a placement test. The level estimate comes from Intro an
 
 **New-word cap (Default):** 6 per session, scaling down to 2 when recent recall falls below 80%, and up to 10 when it is above 92%. The Today screen shows the mix before starting ("12 reviews · 6 new · about 5 min").
 
-If nothing is due, the session is all new words. If the learner hit the free new-word limit (§8), it is reviews only, and when there's nothing to review the Today screen says so and offers Practice or Explore instead of an empty session.
+If nothing is due, the session is all new words. New words are never capped by plan, only by the engine's pacing.
 
 ### 6.2 Length
 
@@ -228,7 +228,7 @@ Top to bottom:
 - **Words to watch:** up to three words the learner recently forgot, each tappable to word detail.
 - On web desktop, a right-hand column shows the stage distribution bar and saved words.
 
-Empty states: first day ("Your first round is ready"), nothing due and new-word limit reached (§6.1), offline (native: "You're offline. Reviews need a connection for now.").
+Empty states: first day ("Your first round is ready"), offline (native: "You're offline. Reviews need a connection for now.").
 
 ### 7.3 Study session (MVP)
 
@@ -302,20 +302,22 @@ Not learner-facing, so it uses the same tokens with a denser layout and the defa
 
 ---
 
-## 8. Free and paid (Default, needs Vadim)
+## 8. Free and paid (decided 10 Oct 2026: free core, paid extras)
 
 | | Free | Premium |
 |---|---|---|
 | Reviews | Unlimited, forever | Unlimited |
-| New words | 5 a day | Unlimited (paced by the engine) |
+| New words | Unlimited (paced by the engine) | Unlimited (paced by the engine) |
 | Search, word detail, audio | Yes | Yes |
 | Explore sets | 3 starter sets | All |
 | Practice modes, typing, listening | No | Yes |
 | Price | | Vadim to set; 7-day free trial |
 
-**Rule we keep regardless:** reviews are never paywalled. A learner who stops paying keeps every word they learned and can keep reviewing them.
+Studying itself is free: sessions, reviews, new words, search and word detail. Premium pays for extras on top.
 
-The paywall appears only when a learner hits a premium feature or the new-word limit, never at launch and never mid-session. Entitlement is checked on the server (plan §6).
+**Rule we keep regardless:** core study is never paywalled. A learner who stops paying keeps every word they learned and can keep studying.
+
+The paywall appears only when a learner opens a premium feature, never at launch and never mid-session. Entitlement is checked on the server (plan §6).
 
 ---
 
@@ -325,7 +327,7 @@ These change the product most. Everything else in this document is a Default tha
 
 1. **Answer model.** **Decided 10 Oct 2026:** two-button self-grading plus multiple-choice checks, as in §4.
 2. **Launch learner.** **Decided 10 Oct 2026:** beginners who can read Cyrillic, with the optional primer (§1 and §7.1.1).
-3. **Free and paid line.** As in §8, or a different split (for example, a time-limited trial with no free tier).
+3. **Free and paid line.** **Decided 10 Oct 2026:** free core study, with Explore sets beyond the starters, practice modes, typing and listening paid (§8).
 4. **Visual direction.** One of the three directions in [design-system.md](design-system.md#2-direction).
 
 Also worth a look, though they don't block anything:

@@ -9,5 +9,5 @@
     "strictNullChecks": true
   },
   "include": ["src/**/*.ts"],
-  "references": []
+  "references": [{ "path": "../content" }]
 }

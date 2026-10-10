@@ -25,6 +25,7 @@
     "@cloudflare/workers-types": "catalog:",
     "@rooted-ru/config": "workspace:*",
     "@rooted-ru/infra": "workspace:*",
+    "@rooted-ru/seed": "workspace:*",
     "@types/node": "catalog:",
     "tsdown": "^0.23.0",
     "typescript": "^6.0.3",

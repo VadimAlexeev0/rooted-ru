@@ -1,0 +1,26 @@
+{
+  "name": "@rooted-ru/seed",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "content": "uv run --with-requirements requirements.txt scripts/build_content.py",
+    "sql": "tsx src/cli.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@rooted-ru/content": "workspace:*"
+  },
+  "devDependencies": {
+    "@rooted-ru/config": "workspace:*",
+    "@types/node": "catalog:",
+    "tsx": "4.23.14",
+    "typescript": "^6.0.3",
+    "vitest": "catalog:",
+    "wrangler": "4.149.0"
+  }
+}

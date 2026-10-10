@@ -106,8 +106,9 @@ Wiktionary has hundreds of thousands of Russian entries, most of them rare. The 
 
 ## 7. What's in the repo
 
-- [`seed/sources.json`](../seed/sources.json): every input with URL, licence, attribution and pinned checksum.
-- [`seed/scripts/fetch.py`](../seed/scripts/fetch.py): `pin` (download, transform, checksum, upload to R2), `pull` (from R2) and `verify`.
+- [`seed/sources.json`](../seed/sources.json): every input with URL, licence, attribution and pinned checksum, plus the credits for the Sources & licences screen.
+- [`seed/scripts/fetch.py`](../seed/scripts/fetch.py): `pin` (download, transform, checksum), `publish` (upload what R2 lacks), `pull` (from R2) and `verify`.
 - [`seed/data/lemma-frequency.tsv`](../seed/data/lemma-frequency.tsv): top 20,000 lemmas, built by `seed/scripts/build_lemma_frequency.py`.
+- [`seed/scripts/build_content.py`](../seed/scripts/build_content.py) and `@rooted-ru/seed`: the M1 import, from snapshots to SQL for D1. See [`seed/README.md`](../seed/README.md).
 
-Still to do, in M0/M1: create the R2 bucket for snapshots in `packages/infra`, run the first `pin --upload`, and build the content schema and import on top. The first pin has to run from a machine that can reach kaikki.org, tatoeba.org and dumps.wikimedia.org (this cloud environment's network policy blocks them).
+All six sources were pinned on 10 Oct 2026 (M1). The snapshots live in the `rooted-ru-seed` R2 bucket, declared in `packages/infra`. The Russian Wiktionary dump is cut down to Russian sections and root-family templates before pinning, because the full dump is over R2's single-upload limit, and it is fetched from the dated `20261001` dump rather than `latest`.

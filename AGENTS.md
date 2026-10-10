@@ -11,12 +11,14 @@ pnpm workspace orchestrated by Turborepo.
 - `apps/server`: Hono Worker. oRPC on `/rpc`, OpenAPI reference on `/api-reference`, Better Auth on `/api/auth/*`.
 - `packages/api`: oRPC routers and procedure builders (`publicProcedure`, `protectedProcedure`, `adminProcedure`).
 - `packages/auth`: Better Auth config (email/password, anonymous, admin, Expo plugins).
+- `packages/content`: pure Russian text helpers (stress marks, ё/е, transliteration, search keys, labels), shared by the API, the seed and later the clients.
 - `packages/db`: Drizzle schema and migrations for Cloudflare D1.
-- `packages/infra`: Alchemy stack (D1, server Worker, web Worker, domains per stage).
+- `packages/infra`: Alchemy stack (D1, R2 seed bucket, server Worker, web Worker, domains per stage).
 - `packages/ui`: shared shadcn components for web.
 - `packages/config`: shared tsconfig.
+- `seed`: content sources, pinned snapshot manifest, Python build scripts and `@rooted-ru/seed` (builds the D1 seed SQL). See `seed/README.md`.
 
-Packages planned in `docs/plan.md` (study engine, content helpers, shared client, analytics) are added by the milestone that needs them.
+Packages planned in `docs/plan.md` (study engine, shared client, analytics) are added by the milestone that needs them.
 
 ## Commands
 
@@ -39,6 +41,7 @@ Packages planned in `docs/plan.md` (study engine, content helpers, shared client
 - **Authorization lives on the server.** Use `protectedProcedure` or `adminProcedure`; the client never decides access.
 - **One API surface.** Web and native both talk to the Hono Worker over oRPC. Don't put data access in TanStack Start server functions.
 - **No UI for procedures that don't exist yet.**
+- **Learners only see approved content.** Content queries filter on `review = 'approved'` on the server. The seed never overwrites a row with `edited_at` set.
 - Don't hand-edit generated files: `apps/web/src/routeTree.gen.ts`, `*/src/env.ts`, `packages/db/src/migrations/**`.
 
 ## Code style

@@ -1,14 +1,13 @@
-import { cn, PressableFeedback } from "heroui-native";
-import { Check } from "lucide-react-native";
-import { Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useUniwind } from "uniwind";
 
 import { isDarkTheme, PALETTES } from "@/lib/appearance";
 import type { Palette } from "@/lib/appearance";
+import { haptic } from "@/lib/haptics";
 
 /**
- * Palette tiles: each is a small picture of the app in that palette (the
- * ground, a card, a primary button), in the current light or dark mode.
+ * Palette swatches for a Settings row: one dot per palette in its primary
+ * colour, the chosen one ringed.
  */
 export function PalettePicker({
   onChange,
@@ -26,57 +25,35 @@ export function PalettePicker({
       className="flex-row gap-2.5"
     >
       {PALETTES.map((palette) => {
-        const [ground, surface, primary] = palette.swatch[mode];
+        const [, surface, primary] = palette.swatch[mode];
         const selected = palette.value === value;
         return (
-          <PressableFeedback
+          <Pressable
             accessibilityLabel={palette.label}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
-            className="flex-1 items-center gap-2"
+            className="size-[34px] items-center justify-center rounded-full active:opacity-70"
+            hitSlop={4}
             key={palette.value}
-            onPress={() => onChange(palette.value)}
+            onPress={() => {
+              haptic.select();
+              onChange(palette.value);
+            }}
+            style={
+              selected
+                ? { borderColor: primary, borderWidth: 2 }
+                : { borderColor: "transparent", borderWidth: 2 }
+            }
           >
             <View
-              className={cn(
-                "aspect-[3/4] w-full overflow-hidden rounded-[14px] border-2 p-1.5",
-                selected ? "border-primary" : "border-border"
-              )}
-              style={{ backgroundColor: ground }}
-            >
-              <View
-                className="flex-1 justify-end gap-1 rounded-[8px] p-1.5"
-                style={{ backgroundColor: surface }}
-              >
-                <View
-                  className="h-1.5 w-3/4 rounded-full opacity-25"
-                  style={{ backgroundColor: primary }}
-                />
-                <View
-                  className="h-2.5 rounded-[4px]"
-                  style={{ backgroundColor: primary }}
-                />
-              </View>
-              {selected ? (
-                <View
-                  className="absolute top-1 right-1 size-5 items-center justify-center rounded-full"
-                  style={{ backgroundColor: primary }}
-                >
-                  <Check color={ground} size={12} strokeWidth={3} />
-                </View>
-              ) : null}
-            </View>
-            <Text
-              className={cn(
-                "text-[13px]",
-                selected
-                  ? "text-foreground font-sans-semibold"
-                  : "text-muted-foreground font-sans-medium"
-              )}
-            >
-              {palette.label}
-            </Text>
-          </PressableFeedback>
+              className="size-[26px] rounded-full"
+              style={{
+                backgroundColor: primary,
+                borderColor: surface,
+                borderWidth: selected ? 2 : 0,
+              }}
+            />
+          </Pressable>
         );
       })}
     </View>

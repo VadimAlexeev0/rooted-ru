@@ -166,7 +166,22 @@ function Screens() {
           <Stack.Screen name="words/[slug]" options={{ headerShown: false }} />
           <Stack.Screen name="stage/[stage]" options={{ headerShown: false }} />
           <Stack.Screen name="sets/[slug]" options={{ headerShown: false }} />
-          <Stack.Screen name="settings" options={{ title: "Settings" }} />
+          <Stack.Screen
+            name="settings/index"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="settings/[option]"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="settings/devices"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="settings/delete-account"
+            options={{ headerShown: false }}
+          />
           <Stack.Screen name="alphabet" options={{ title: "The alphabet" }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn || onboarding}>

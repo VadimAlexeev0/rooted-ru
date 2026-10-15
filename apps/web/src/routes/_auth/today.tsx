@@ -1,8 +1,10 @@
+import type { TodayView } from "@rooted-ru/client/api";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { ChevronRight, Shuffle } from "lucide-react";
 import { useEffect } from "react";
 
 import { AppShell } from "@/components/app-shell";
@@ -19,6 +21,18 @@ const DATE = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
   weekday: "long",
 });
+
+/** Match needs a few studied words to deal a round. */
+const PRACTICE_MIN_WORDS = 3;
+
+/** Practice shows once the goal is met or nothing is due (spec §7.10). */
+function practiceOpen(data: TodayView, goalMet: boolean) {
+  return (
+    !data.activeSession &&
+    (goalMet || !data.next) &&
+    data.studiedWords >= PRACTICE_MIN_WORDS
+  );
+}
 
 function mixLine(next: {
   reviews: number;
@@ -137,6 +151,24 @@ function Today() {
             </p>
           ) : null}
         </section>
+
+        {practiceOpen(data, goalMet) ? (
+          <Link
+            className="bg-card hover:border-primary/50 focus-visible:ring-ring flex items-center gap-4 rounded-lg border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            to="/practice"
+          >
+            <span className="bg-primary/12 text-primary grid size-12 shrink-0 place-items-center rounded-full">
+              <Shuffle className="size-5" />
+            </span>
+            <span className="grid flex-1 gap-0.5">
+              <span className="font-semibold">Practice: Match</span>
+              <span className="text-muted-foreground text-sm">
+                Pair words with their meanings. Doesn’t change your schedule.
+              </span>
+            </span>
+            <ChevronRight className="text-muted-foreground size-4" />
+          </Link>
+        ) : null}
 
         {data.studiedWords > 0 ? (
           <section className="bg-card grid gap-1 rounded-lg border p-5">

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { OptionGroup } from "@/components/option-group";
 import type { Option } from "@/components/option-group";
 import { Wordmark } from "@/components/wordmark";
+import { analytics } from "@/lib/analytics";
 import { orpc, timeZone } from "@/utils/orpc";
 
 type ProfileView = ApiOutputs["profile"]["get"];
@@ -78,13 +79,23 @@ function Onboarding() {
   const onboard = useMutation(
     orpc.profile.onboard.mutationOptions({
       onError: (error) => toast.error(error.message),
-      onSuccess: (profile) => firstRound(profile),
+      onSuccess: (profile, input) => {
+        analytics().track("onboarding_completed", {
+          cyrillic: input.cyrillic,
+          daily_goal: input.dailyGoal,
+          starting_point: input.startingPoint,
+        });
+        firstRound(profile);
+      },
     })
   );
   const skip = useMutation(
     orpc.profile.skipOnboarding.mutationOptions({
       onError: (error) => toast.error(error.message),
-      onSuccess: (profile) => firstRound({ ...profile, cyrillic: null }),
+      onSuccess: (profile) => {
+        analytics().track("onboarding_skipped");
+        firstRound({ ...profile, cyrillic: null });
+      },
     })
   );
 

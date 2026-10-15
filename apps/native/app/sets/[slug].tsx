@@ -8,6 +8,7 @@ import { Container } from "@/components/container";
 import { SetIcon } from "@/components/set-icon";
 import { BigButton } from "@/components/ui/big-button";
 import { WordList } from "@/components/word-row";
+import { analytics } from "@/lib/analytics";
 import { orpc } from "@/utils/orpc";
 
 /** An Explore set: its words with stage dots and "Add set to study". */
@@ -22,7 +23,8 @@ export default function SetScreen() {
     orpc.collections.study.mutationOptions({
       onError: (error) =>
         toast.show({ label: error.message, variant: "danger" }),
-      onSuccess: async ({ queued }) => {
+      onSuccess: async ({ queued }, input) => {
+        analytics.track("set_queued", { queued, set: input.slug });
         toast.show({
           label:
             queued === 1

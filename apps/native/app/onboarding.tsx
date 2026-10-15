@@ -10,6 +10,7 @@ import { Container } from "@/components/container";
 import { OptionGroup } from "@/components/option-group";
 import type { Option } from "@/components/option-group";
 import { BigButton } from "@/components/ui/big-button";
+import { analytics } from "@/lib/analytics";
 import { newSessionId } from "@/lib/session-id";
 import { orpc, timeZone } from "@/utils/orpc";
 
@@ -75,12 +76,22 @@ export default function Onboarding() {
   };
   const onboard = useMutation(
     orpc.profile.onboard.mutationOptions({
-      onSuccess: (profile) => done(profile, profile.cyrillic),
+      onSuccess: (profile, input) => {
+        analytics.track("onboarding_completed", {
+          cyrillic: input.cyrillic,
+          daily_goal: input.dailyGoal,
+          starting_point: input.startingPoint,
+        });
+        done(profile, profile.cyrillic);
+      },
     })
   );
   const skip = useMutation(
     orpc.profile.skipOnboarding.mutationOptions({
-      onSuccess: (profile) => done(profile, null),
+      onSuccess: (profile) => {
+        analytics.track("onboarding_skipped");
+        done(profile, null);
+      },
     })
   );
   const busy = onboard.isPending || skip.isPending;

@@ -9,6 +9,7 @@ pnpm workspace orchestrated by Turborepo.
 - `apps/web`: TanStack Start learner app (and later `/admin`), deployed as a Cloudflare Worker.
 - `apps/native`: Expo Router app styled with Uniwind and HeroUI Native.
 - `apps/server`: Hono Worker. oRPC on `/rpc`, OpenAPI reference on `/api-reference`, Better Auth on `/api/auth/*`.
+- `packages/analytics`: typed PostHog event names and properties, shared by web and native. Off when no PostHog key is set.
 - `packages/api`: oRPC routers and procedure builders (`publicProcedure`, `protectedProcedure`, `adminProcedure`).
 - `packages/auth`: Better Auth config (email/password, anonymous, admin, Expo plugins).
 - `packages/content`: pure Russian text helpers (stress marks, ё/е, transliteration, search keys, labels), shared by the API, the seed and later the clients.
@@ -19,7 +20,7 @@ pnpm workspace orchestrated by Turborepo.
 - `packages/config`: shared tsconfig.
 - `seed`: content sources, pinned snapshot manifest, Python build scripts and `@rooted-ru/seed` (builds the D1 seed SQL). See `seed/README.md`.
 
-Packages planned in `docs/plan.md` (shared client, analytics) are added by the milestone that needs them.
+- `packages/client`: the shared oRPC client and the study and practice hooks web and native render on.
 
 ## Commands
 

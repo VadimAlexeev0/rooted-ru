@@ -10,6 +10,7 @@ import { Bookmark, BookmarkCheck } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { StageDot } from "@/components/stage-dot";
 import { WordLabels } from "@/components/word-labels";
+import { analytics } from "@/lib/analytics";
 import { orpc } from "@/utils/orpc";
 
 export const Route = createFileRoute("/_auth/words/$slug")({
@@ -46,7 +47,10 @@ function Progress({ wordId }: { wordId: number }) {
   const queue = useMutation(orpc.study.queue.mutationOptions({ onSuccess }));
   const save = useMutation(
     orpc.words.save.mutationOptions({
-      onSuccess: () => queryClient.invalidateQueries(),
+      onSuccess: (_, input) => {
+        analytics().track("word_saved", { saved: input.saved });
+        return queryClient.invalidateQueries();
+      },
     })
   );
   const unqueue = useMutation(

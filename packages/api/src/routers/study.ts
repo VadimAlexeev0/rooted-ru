@@ -24,6 +24,11 @@ const answer = z.discriminatedUnion("prompt", [
     prompt: z.literal("check"),
   }),
   z.object({ prompt: z.literal("recall"), remembered: z.boolean() }),
+  z.object({ prompt: z.literal("type"), typed: z.string().max(80) }),
+  z.object({
+    choice: z.number().int().min(0).max(9),
+    prompt: z.literal("listen"),
+  }),
 ]);
 
 export const studyRouter = {

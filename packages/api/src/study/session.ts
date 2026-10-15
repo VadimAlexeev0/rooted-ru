@@ -136,7 +136,7 @@ export async function startSession(
     throw conflict("nothing-to-study");
   }
   const checks = built.cards.flatMap((card, index) =>
-    card.prompt === "check"
+    card.prompt === "check" || card.prompt === "listen"
       ? [
           {
             key: `${input.sessionId}:${index + 1}`,

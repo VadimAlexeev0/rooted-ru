@@ -17,6 +17,7 @@ export type StateRow = typeof userWordState.$inferSelect;
 
 /** Settings for a learner who hasn't started a session yet. */
 export const defaultProfile = (userId: string): ProfileRow => ({
+  autoplay: true,
   commitDays: null,
   committedOn: null,
   createdAt: new Date(0),
@@ -24,12 +25,14 @@ export const defaultProfile = (userId: string): ProfileRow => ({
   dailyGoal: 1,
   levelSignals: 0,
   levelTheta: null,
+  listenCards: false,
   motivation: null,
   onboardedAt: null,
   sessionLength: "standard",
   startingPoint: null,
   targetRecall: 0.9,
   timeZone: "UTC",
+  typeAnswers: false,
   updatedAt: new Date(0),
   userId,
 });

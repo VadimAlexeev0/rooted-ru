@@ -204,7 +204,11 @@ export async function planSession(
   const built = buildSession({
     candidates,
     config,
-    constraints: { length: profile.sessionLength, recentRecall: recall },
+    constraints: {
+      length: profile.sessionLength,
+      recentRecall: recall,
+      variants: { listen: profile.listenCards, type: profile.typeAnswers },
+    },
     dueStates,
     levelEstimate: level,
     now,

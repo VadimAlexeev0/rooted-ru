@@ -31,6 +31,7 @@ export {
 } from "./review";
 export {
   type BuildSessionInput,
+  type CardVariants,
   type BuiltSession,
   buildSession,
   type DueWord,

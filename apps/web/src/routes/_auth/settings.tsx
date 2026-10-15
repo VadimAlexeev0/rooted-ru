@@ -18,6 +18,7 @@ import { Devices } from "@/components/devices";
 import { ListGroup, ListRow } from "@/components/list";
 import { PageHeader } from "@/components/page-header";
 import { PalettePicker } from "@/components/palette-picker";
+import { ToggleRow } from "@/components/toggle-row";
 import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { currentPalette, setPalette as savePalette } from "@/lib/palette";
@@ -216,25 +217,49 @@ function Study() {
     "Your level shows up after a round or two of new words."
   );
   return (
-    <ListGroup footer={footer} header="Study">
-      {STUDY_ROWS.map((key) => {
-        const option = STUDY_OPTIONS[key];
-        return (
-          <ListRow
-            key={key}
-            label={option.title}
-            value={
-              <SelectValue
-                choices={option.choices}
-                label={option.title}
-                onChange={(value) => update.mutate(option.write(value))}
-                value={option.read(shown)}
-              />
-            }
-          />
-        );
-      })}
-    </ListGroup>
+    <>
+      <ListGroup footer={footer} header="Study">
+        {STUDY_ROWS.map((key) => {
+          const option = STUDY_OPTIONS[key];
+          return (
+            <ListRow
+              key={key}
+              label={option.title}
+              value={
+                <SelectValue
+                  choices={option.choices}
+                  label={option.title}
+                  onChange={(value) => update.mutate(option.write(value))}
+                  value={option.read(shown)}
+                />
+              }
+            />
+          );
+        })}
+      </ListGroup>
+      <ListGroup
+        footer="Type and Listen cards mix into reviews of words you know well. Typing takes Latin letters too."
+        header="Cards"
+      >
+        <ToggleRow
+          checked={shown.autoplay}
+          label="Play audio automatically"
+          onChange={(autoplay) => update.mutate({ autoplay })}
+        />
+        <ToggleRow
+          checked={shown.typeAnswers}
+          detail="See the meaning, type the Russian"
+          label="Type answers"
+          onChange={(typeAnswers) => update.mutate({ typeAnswers })}
+        />
+        <ToggleRow
+          checked={shown.listenCards}
+          detail="Hear the word, pick its meaning"
+          label="Listen cards"
+          onChange={(listenCards) => update.mutate({ listenCards })}
+        />
+      </ListGroup>
+    </>
   );
 }
 

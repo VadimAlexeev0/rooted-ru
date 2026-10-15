@@ -1,5 +1,7 @@
+import { gradeTyped } from "@rooted-ru/content";
+import type { TypedResult } from "@rooted-ru/content";
 import type { Database } from "@rooted-ru/db";
-import { word } from "@rooted-ru/db/schema/content";
+import { word, wordForm } from "@rooted-ru/db/schema/content";
 import {
   learnerProfile,
   reviewLog,
@@ -54,7 +56,9 @@ import type { CardRow, CardView, SessionRow, SessionView } from "./view";
 export type CardAnswer =
   | { prompt: "intro"; choice: "learn" | "know" }
   | { prompt: "check"; choice: number }
-  | { prompt: "recall"; remembered: boolean };
+  | { prompt: "recall"; remembered: boolean }
+  | { prompt: "type"; typed: string }
+  | { prompt: "listen"; choice: number };
 
 export interface AnswerInput {
   sessionId: string;
@@ -72,6 +76,8 @@ export interface AnswerResult {
   /** Check cards: whether the pick was right, and which option was. */
   correct: boolean | null;
   correctOption: number | null;
+  /** Type cards: how the typed answer compared to the word. */
+  typed: TypedResult | null;
   /** The word's stage after the answer, for "Back to Learning" and the like. */
   stage: Stage;
   /** Its stage before, so the round's end can show which way it moved. */
@@ -102,7 +108,46 @@ const appliedByDelete = (userId: string, wordId: number) =>
 const correctIndex = (card: CardRow) =>
   card.options ? card.options.indexOf(card.wordId) : -1;
 
-function toEngineAnswer(card: CardRow, answer: CardAnswer): Answer {
+const pickedRight = (card: CardRow, choice: number) => {
+  const options = card.options ?? [];
+  if (choice < 0 || choice >= options.length) {
+    throw badRequest("no such option");
+  }
+  return options[choice] === card.wordId;
+};
+
+/** Grades a typed answer against the card's word and its forms. */
+async function gradeTypedAnswer(
+  db: Database,
+  card: CardRow,
+  typed: string
+): Promise<TypedResult> {
+  const [[target], forms] = await db.batch([
+    db
+      .select({ lemma: word.lemma })
+      .from(word)
+      .where(eq(word.id, card.wordId))
+      .limit(1),
+    db
+      .select({ form: wordForm.form })
+      .from(wordForm)
+      .where(eq(wordForm.wordId, card.wordId)),
+  ]);
+  if (!target) {
+    throw notFound();
+  }
+  return gradeTyped(
+    typed,
+    target.lemma,
+    forms.map((row) => row.form)
+  );
+}
+
+function toEngineAnswer(
+  card: CardRow,
+  answer: CardAnswer,
+  typed: TypedResult | null
+): Answer {
   if (answer.prompt !== card.prompt) {
     throw badRequest(`card ${card.seq} is a ${card.prompt} card`);
   }
@@ -111,24 +156,35 @@ function toEngineAnswer(card: CardRow, answer: CardAnswer): Answer {
       return { choice: answer.choice, prompt: "intro" };
     }
     case "check": {
-      const options = card.options ?? [];
-      if (answer.choice < 0 || answer.choice >= options.length) {
-        throw badRequest("no such option");
-      }
       return {
         claimedKnown: card.claimedKnown,
-        correct: options[answer.choice] === card.wordId,
+        correct: pickedRight(card, answer.choice),
         prompt: "check",
       };
     }
     case "recall": {
       return { prompt: "recall", remembered: answer.remembered };
     }
+    case "type": {
+      return { prompt: "type", result: typed ?? "wrong" };
+    }
+    case "listen": {
+      return { correct: pickedRight(card, answer.choice), prompt: "listen" };
+    }
     default: {
       const unknown: never = answer;
       throw badRequest(`unknown answer ${JSON.stringify(unknown)}`);
     }
   }
+}
+
+/** The engine's view of an answer, grading a typed one first. */
+async function gradeAnswer(db: Database, card: CardRow, answer: CardAnswer) {
+  const typed =
+    answer.prompt === "type" && card.prompt === "type"
+      ? await gradeTypedAnswer(db, card, answer.typed)
+      : null;
+  return { engineAnswer: toEngineAnswer(card, answer, typed), typed };
 }
 
 /** Where a repeat shown after `afterCards` more cards sorts. */
@@ -184,8 +240,12 @@ async function replayAnswer(
     (await loadProfile(db, session.userId)) ?? defaultProfile(session.userId);
   const state = logged.state ? loadWordState(logged.state) : null;
   const answer = logged.answer as CardAnswer | null;
-  const isCheck = answer?.prompt === "check";
+  const isCheck = answer?.prompt === "check" || answer?.prompt === "listen";
   const glosses = added ? await glossesFor(db, added.options ?? []) : new Map();
+  const typed =
+    answer?.prompt === "type"
+      ? await gradeTypedAnswer(db, card, answer.typed)
+      : null;
   return {
     addedCard: added ? cardView(added, glosses) : null,
     attempt,
@@ -199,6 +259,7 @@ async function replayAnswer(
     replayed: true,
     seq: card.seq,
     stage: deriveStage(state, configFor(profile)),
+    typed,
   };
 }
 
@@ -461,7 +522,7 @@ export async function answerCard(
     input.attempt
   );
 
-  const engineAnswer = toEngineAnswer(card, input.answer);
+  const { engineAnswer, typed } = await gradeAnswer(db, card, input.answer);
   const profile = (await loadProfile(db, userId)) ?? defaultProfile(userId);
   const config = configFor(profile);
   const [[stateRow], [target]] = await db.batch([
@@ -530,7 +591,10 @@ export async function answerCard(
   }
 
   const glosses = await glossesFor(db, added?.options ?? []);
-  const correct = engineAnswer.prompt === "check" ? engineAnswer.correct : null;
+  const correct =
+    engineAnswer.prompt === "check" || engineAnswer.prompt === "listen"
+      ? engineAnswer.correct
+      : null;
   return {
     addedCard: added ? cardView(newCardRow(added), glosses) : null,
     attempt: input.attempt,
@@ -543,6 +607,7 @@ export async function answerCard(
     replayed: false,
     seq: card.seq,
     stage: deriveStage(result.state, config),
+    typed,
   };
 }
 

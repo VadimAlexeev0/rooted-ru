@@ -6,9 +6,17 @@ import {
   useStudySession,
 } from "@rooted-ru/client/study/use-study-session";
 import { Button } from "@rooted-ru/ui/components/button";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CirclePlus, ListChecks, Loader2, Repeat, X } from "lucide-react";
+import {
+  CirclePlus,
+  Ear,
+  Keyboard,
+  ListChecks,
+  Loader2,
+  Repeat,
+  X,
+} from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -20,11 +28,14 @@ import {
 import { toast } from "sonner";
 
 import { SpeakButton } from "@/components/speak-button";
+import { say } from "@/lib/speech";
 import { client, orpc, timeZone } from "@/utils/orpc";
 
 import { ChoiceList } from "./choice-list";
+import { ListenCard } from "./listen-card";
 import { SessionEnd } from "./session-end";
 import { SessionProgress } from "./session-progress";
+import { TypeCard } from "./type-card";
 import { Headword, WordMeaning } from "./word-face";
 
 /** How long Check feedback stays before moving on (product spec §7.3). */
@@ -32,6 +43,16 @@ const FEEDBACK_RIGHT_MS = 1200;
 const FEEDBACK_WRONG_MS = 2600;
 
 type Actions = ReturnType<typeof useStudySession>;
+
+/** 1–4 picks an option on Check and Listen cards. */
+function pickKey(key: string, actions: Actions, card: StudyCard): boolean {
+  const index = Number(key) - 1;
+  const valid = index >= 0 && index < (card.options?.length ?? 0);
+  if (valid && (card.prompt === "check" || card.prompt === "listen")) {
+    actions.answer({ choice: index, prompt: card.prompt });
+  }
+  return valid;
+}
 
 /** Handles a key on the current card; true if it was used. */
 function cardKey(
@@ -42,19 +63,24 @@ function cardKey(
 ): boolean {
   const first = key === "1" || key === "arrowleft";
   const second = key === "2" || key === "arrowright";
-  if (card.prompt === "intro") {
-    if (first || second) {
-      actions.answer({ choice: first ? "learn" : "know", prompt: "intro" });
+  switch (card.prompt) {
+    case "intro": {
+      if (first || second) {
+        actions.answer({ choice: first ? "learn" : "know", prompt: "intro" });
+      }
+      return first || second;
     }
-    return first || second;
-  }
-  if (card.prompt === "check") {
-    const index = Number(key) - 1;
-    const valid = index >= 0 && index < (card.options?.length ?? 0);
-    if (valid) {
-      actions.answer({ choice: index, prompt: "check" });
+    case "check":
+    case "listen": {
+      return pickKey(key, actions, card);
     }
-    return valid;
+    case "type": {
+      // The answer field has the keyboard.
+      return false;
+    }
+    default: {
+      break;
+    }
   }
   if (!state.revealed) {
     const show = key === " " || key === "enter";
@@ -69,15 +95,23 @@ function cardKey(
   return first || second;
 }
 
-/** Keyboard: Space shows, 1/← and 2/→ answer, 1–4 pick, Z undoes (§4.5). */
+/** Whether the word may be heard yet: Type cards hide it until answered. */
+const audible = (card: StudyCard, state: StudyState) =>
+  card.prompt !== "type" || state.feedback?.seq === card.seq;
+
+/**
+ * Keyboard (§4.5): Space shows, 1/← and 2/→ answer, 1–4 pick, A plays the
+ * word (Shift+A slowly), Z undoes.
+ */
 function useStudyKeys(
   state: StudyState,
   actions: Actions,
-  card: StudyCard | null
+  card: StudyCard | null,
+  word: CardWord | undefined
 ) {
-  const latest = useRef({ actions, card, state });
+  const latest = useRef({ actions, card, state, word });
   useLayoutEffect(() => {
-    latest.current = { actions, card, state };
+    latest.current = { actions, card, state, word };
   });
 
   useEffect(() => {
@@ -91,10 +125,13 @@ function useStudyKeys(
       ) {
         return;
       }
-      const { actions: a, card: c, state: s } = latest.current;
+      const { actions: a, card: c, state: s, word: w } = latest.current;
       const key = event.key.toLowerCase();
       let used = false;
-      if (key === "z" && s.undo) {
+      if (key === "a" && c && w && audible(c, s)) {
+        void say(w.lemma, { rate: event.shiftKey ? 0.5 : undefined });
+        used = true;
+      } else if (key === "z" && s.undo) {
         void a.undo();
         used = true;
       } else if (!c || s.pending) {
@@ -119,7 +156,9 @@ function useStudyKeys(
 const KIND = {
   check: { icon: ListChecks, label: "Quick check", tone: "text-primary" },
   intro: { icon: CirclePlus, label: "New word", tone: "text-stress" },
+  listen: { icon: Ear, label: "Listen", tone: "text-primary" },
   recall: { icon: Repeat, label: "Review", tone: "text-primary" },
+  type: { icon: Keyboard, label: "Type it", tone: "text-primary" },
 } as const;
 
 /** "New word", "Review" or "Quick check", above the headword. */
@@ -136,7 +175,8 @@ function CardKind({ prompt }: { prompt: StudyCard["prompt"] }) {
   );
 }
 
-function CardBody({
+/** Intro and Recall cards: the learner says what they know. */
+function SelfGraded({
   actions,
   card,
   state,
@@ -148,40 +188,6 @@ function CardBody({
   word: CardWord;
 }) {
   const busy = state.pending !== null;
-  const feedback = state.feedback?.seq === card.seq ? state.feedback : null;
-
-  if (card.prompt === "check") {
-    return (
-      <>
-        <Headword word={word} />
-        <div className="mt-auto grid gap-3">
-          <p className="text-muted-foreground text-center text-[15px]">
-            {feedback?.result.correct === false
-              ? "Not quite. It’ll come round again in a moment."
-              : "Which meaning is it?"}
-          </p>
-          <ChoiceList
-            correctOption={feedback?.result.correctOption ?? null}
-            disabled={busy}
-            onPick={(choice) => actions.answer({ choice, prompt: "check" })}
-            options={card.options ?? []}
-            picked={feedback?.choice ?? null}
-          />
-          {feedback ? (
-            <Button
-              className="w-full"
-              onClick={() => actions.advance()}
-              size="lg"
-              variant="ghost"
-            >
-              Continue
-            </Button>
-          ) : null}
-        </div>
-      </>
-    );
-  }
-
   const showMeaning = card.prompt === "intro" || state.revealed;
   return (
     <>
@@ -252,6 +258,80 @@ function CardBody({
   );
 }
 
+function CardBody({
+  actions,
+  card,
+  state,
+  word,
+}: {
+  actions: Actions;
+  card: StudyCard;
+  state: StudyState;
+  word: CardWord;
+}) {
+  const busy = state.pending !== null;
+  const feedback = state.feedback?.seq === card.seq ? state.feedback : null;
+
+  if (card.prompt === "type") {
+    return (
+      <TypeCard
+        busy={busy}
+        feedback={feedback}
+        onAdvance={() => actions.advance()}
+        onSubmit={(typed) => actions.answer({ prompt: "type", typed })}
+        word={word}
+      />
+    );
+  }
+
+  if (card.prompt === "listen") {
+    return (
+      <ListenCard
+        busy={busy}
+        feedback={feedback}
+        onAdvance={() => actions.advance()}
+        onPick={(choice) => actions.answer({ choice, prompt: "listen" })}
+        options={card.options ?? []}
+        word={word}
+      />
+    );
+  }
+
+  if (card.prompt === "check") {
+    return (
+      <>
+        <Headword word={word} />
+        <div className="mt-auto grid gap-3">
+          <p className="text-muted-foreground text-center text-[15px]">
+            {feedback?.result.correct === false
+              ? "Not quite. It’ll come round again in a moment."
+              : "Which meaning is it?"}
+          </p>
+          <ChoiceList
+            correctOption={feedback?.result.correctOption ?? null}
+            disabled={busy}
+            onPick={(choice) => actions.answer({ choice, prompt: "check" })}
+            options={card.options ?? []}
+            picked={feedback?.choice ?? null}
+          />
+          {feedback ? (
+            <Button
+              className="w-full"
+              onClick={() => actions.advance()}
+              size="lg"
+              variant="ghost"
+            >
+              Continue
+            </Button>
+          ) : null}
+        </div>
+      </>
+    );
+  }
+
+  return <SelfGraded actions={actions} card={card} state={state} word={word} />;
+}
+
 /** "Leave? Your answers so far are saved." Asked once per session. */
 function LeaveDialog({ onCancel }: { onCancel: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -311,11 +391,40 @@ export function StudySession({ sessionId }: { sessionId: string }) {
   const card = currentCard(state);
   const word = card ? state.words[card.wordId] : undefined;
   const { done, total } = progress(state);
-  useStudyKeys(state, actions, card);
+  useStudyKeys(state, actions, card, word);
+  const profile = useQuery(orpc.profile.get.queryOptions());
+  const autoplay = profile.data?.autoplay ?? true;
 
-  // Check feedback moves on by itself; a wrong pick stays up longer.
+  // Audio plays by itself on new words, on reveal and on Listen cards (§4.6).
+  const sound =
+    card && word
+      ? `${card.seq}:${card.prompt}:${state.revealed ? "shown" : "hidden"}`
+      : null;
+  const heard = useRef({ card, revealed: state.revealed, word });
+  useLayoutEffect(() => {
+    heard.current = { card, revealed: state.revealed, word };
+  });
+  // Keyed on `sound`, so each card and each reveal plays once.
+  useEffect(() => {
+    const { card: c, revealed, word: w } = heard.current;
+    if (!(sound && w && c)) {
+      return;
+    }
+    const plays =
+      c.prompt === "listen" || (autoplay && (c.prompt === "intro" || revealed));
+    if (plays) {
+      void say(w.lemma);
+    }
+  }, [sound, autoplay]);
+
+  // Check feedback moves on by itself; a wrong pick stays up longer, and a
+  // typed answer that wasn't exact waits for the learner.
   useEffect(() => {
     if (!state.feedback) {
+      return;
+    }
+    const { typed } = state.feedback.result;
+    if (typed && typed !== "exact") {
       return;
     }
     const wrong = state.feedback.result.correct === false;
@@ -432,7 +541,9 @@ export function StudySession({ sessionId }: { sessionId: string }) {
           >
             <div className="flex items-start justify-between">
               <CardKind prompt={card.prompt} />
-              <SpeakButton className="-mt-2 -mr-2" text={word.lemma} />
+              {card.prompt === "listen" || !audible(card, state) ? null : (
+                <SpeakButton className="-mt-2 -mr-2" text={word.lemma} />
+              )}
             </div>
             <CardBody actions={actions} card={card} state={state} word={word} />
           </section>

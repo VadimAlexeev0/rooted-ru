@@ -107,6 +107,42 @@ describe("buildSession", () => {
     ]);
   });
 
+  it("rotates review cards through the card types the learner turned on", () => {
+    const dueStates: DueWord[] = [
+      { state: state({ stability: 3 }), wordId: "growing-a" },
+      { state: state({ stability: 3.1 }), wordId: "growing-b" },
+      { state: state({ stability: 30 }), wordId: "solid-a" },
+      { state: state({ stability: 31 }), wordId: "solid-b" },
+      { state: state({ stability: 32 }), wordId: "solid-c" },
+      { state: state({ phase: "learning", stability: 1 }), wordId: "learning" },
+    ];
+    const prompts = (variants?: { type: boolean; listen: boolean }) =>
+      Object.fromEntries(
+        buildSession(
+          input({
+            candidates: [],
+            constraints: { length: "standard", recentRecall: null, variants },
+            dueStates,
+          })
+        ).cards.map((c) => [c.wordId, c.prompt])
+      );
+    expect(Object.values(prompts())).not.toContain("type");
+    const both = prompts({ listen: true, type: true });
+    expect(both.learning).toBe("check");
+    expect([both["growing-a"], both["growing-b"]].toSorted()).toEqual([
+      "recall",
+      "type",
+    ]);
+    expect(
+      [both["solid-a"], both["solid-b"], both["solid-c"]].toSorted()
+    ).toEqual(["listen", "recall", "type"]);
+    // Listen only reaches words at Solid and above.
+    const listenOnly = prompts({ listen: true, type: false });
+    expect(listenOnly["growing-a"]).toBe("recall");
+    expect(listenOnly["growing-b"]).toBe("recall");
+    expect(Object.values(listenOnly)).toContain("listen");
+  });
+
   it("leaves out words that are not due yet, but learns ahead in steps", () => {
     const dueStates: DueWord[] = [
       {

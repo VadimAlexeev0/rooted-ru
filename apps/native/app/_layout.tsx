@@ -27,6 +27,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useCSSVariable, useUniwind } from "uniwind";
 
+import { analytics } from "@/lib/analytics";
 import { isDarkTheme, restoreAppearance } from "@/lib/appearance";
 import { authClient } from "@/lib/auth-client";
 import { queryClient } from "@/utils/orpc";
@@ -91,6 +92,17 @@ function Screens() {
       void SplashScreen.hideAsync();
     }
   }, [ready]);
+
+  // Ties analytics to the learner, and forgets them on sign-out.
+  const userId = session?.user.id;
+  const anonymous = session?.user.isAnonymous === true;
+  useEffect(() => {
+    if (userId) {
+      analytics.identify(userId, { anonymous });
+    } else if (!isPending) {
+      analytics.reset();
+    }
+  }, [anonymous, isPending, userId]);
 
   if (!ready) {
     return null;

@@ -10,6 +10,7 @@ import { Text, View } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
+import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { newSessionId } from "@/lib/session-id";
 import { orpc, timeZone } from "@/utils/orpc";
@@ -104,7 +105,13 @@ export function SessionEnd({
 
   useEffect(() => {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  }, []);
+    analytics.track("study_round_completed", {
+      answered,
+      new_words: newWords.length,
+      remembered_share: rememberedShare ?? 0,
+    });
+    // The tallies are final once the round is complete, so this runs once.
+  }, [answered, newWords.length, rememberedShare]);
 
   return (
     <Container safeTop>

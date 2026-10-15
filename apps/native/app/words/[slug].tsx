@@ -13,6 +13,7 @@ import { Stressed } from "@/components/stressed";
 import { BigButton } from "@/components/ui/big-button";
 import { SectionLabel } from "@/components/ui/screen-title";
 import { WordLabels } from "@/components/word-labels";
+import { analytics } from "@/lib/analytics";
 import { orpc } from "@/utils/orpc";
 
 const DUE = new Intl.DateTimeFormat("en-GB", {
@@ -47,7 +48,10 @@ function SaveButton({ wordId }: { wordId: number }) {
   );
   const save = useMutation(
     orpc.words.save.mutationOptions({
-      onSuccess: () => queryClient.invalidateQueries(),
+      onSuccess: (_, input) => {
+        analytics.track("word_saved", { saved: input.saved });
+        return queryClient.invalidateQueries();
+      },
     })
   );
   if (!data) {

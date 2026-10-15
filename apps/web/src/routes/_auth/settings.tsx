@@ -12,6 +12,7 @@ import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
 import { OptionGroup } from "@/components/option-group";
+import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { orpc } from "@/utils/orpc";
 
@@ -86,6 +87,7 @@ function Account() {
         className="justify-self-start"
         onClick={async () => {
           await authClient.signOut();
+          analytics().reset();
           await navigate({ to: "/" });
         }}
         variant="outline"
@@ -108,6 +110,7 @@ function DeleteAccount() {
       onError: (error) => toast.error(error.message),
       onSuccess: async () => {
         await authClient.signOut().catch(() => null);
+        analytics().reset();
         queryClient.clear();
         await navigate({ replace: true, to: "/" });
       },

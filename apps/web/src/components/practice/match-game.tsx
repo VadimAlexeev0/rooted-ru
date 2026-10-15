@@ -1,4 +1,8 @@
-import { clock, firstTry } from "@rooted-ru/client/practice/match";
+import {
+  clock,
+  firstTry,
+  practiceProps,
+} from "@rooted-ru/client/practice/match";
 import type { MatchSide, MatchState } from "@rooted-ru/client/practice/match";
 import { useMatchRound } from "@rooted-ru/client/practice/use-match-round";
 import { Button } from "@rooted-ru/ui/components/button";
@@ -9,6 +13,7 @@ import { Check, Loader2, Shuffle, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
+import { analytics } from "@/lib/analytics";
 import { client } from "@/utils/orpc";
 
 type Tone = "idle" | "selected" | "wrong" | "matched";
@@ -169,7 +174,11 @@ function Notice({
 
 /** Match (product spec §7.10): pair words with meanings, logged as practice. */
 export function MatchGame() {
-  const { again, game, load, pick } = useMatchRound({ client });
+  const { again, game, load, pick } = useMatchRound({
+    client,
+    onFinished: (finished) =>
+      analytics().track("practice_round_finished", practiceProps(finished)),
+  });
   const total = game.words.length;
   const done = game.matched.length;
 

@@ -124,3 +124,13 @@ export function clock(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
+
+/** A finished round's analytics properties (packages/analytics). */
+export function practiceProps(state: MatchState) {
+  return {
+    duration_ms: (state.finishedAt ?? state.startedAt) - state.startedAt,
+    first_try: firstTry(state),
+    mode: "match" as const,
+    pairs: state.words.length,
+  };
+}

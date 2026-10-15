@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
 import { WordRow } from "@/components/word-row";
+import { analytics } from "@/lib/analytics";
 import { orpc } from "@/utils/orpc";
 
 export const Route = createFileRoute("/_auth/sets/$slug")({
@@ -23,7 +24,8 @@ function SetPage() {
   const study = useMutation(
     orpc.collections.study.mutationOptions({
       onError: (error) => toast.error(error.message),
-      onSuccess: async ({ queued }) => {
+      onSuccess: async ({ queued }, input) => {
+        analytics().track("set_queued", { queued, set: input.slug });
         toast.success(
           queued === 1
             ? "1 word will come next in your rounds"

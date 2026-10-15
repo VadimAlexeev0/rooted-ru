@@ -5,8 +5,9 @@ import { Button } from "@rooted-ru/ui/components/button";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { orpc, timeZone } from "@/utils/orpc";
 
@@ -54,6 +55,14 @@ export function SessionEnd({
   );
   const { answered, newWords, rememberedShare } = summary(state);
   const after: TodayView | undefined = today.data;
+  useEffect(() => {
+    analytics().track("study_round_completed", {
+      answered,
+      new_words: newWords.length,
+      remembered_share: rememberedShare ?? 0,
+    });
+    // The tallies are final once the round is complete, so this runs once.
+  }, [answered, newWords.length, rememberedShare]);
 
   return (
     <div className="mx-auto grid min-h-svh max-w-xl content-center gap-8 px-4 py-10 sm:px-6">

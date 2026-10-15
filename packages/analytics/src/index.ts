@@ -1,0 +1,70 @@
+// Product analytics shared by web and native (plan §3). One typed list of
+// PostHog events, so both apps send the same names and properties. Events
+// carry counts and choices, never word text or anything a learner typed.
+
+export interface AnalyticsEvents {
+  onboarding_completed: {
+    cyrillic: "yes" | "little" | "no";
+    starting_point: "none" | "basics" | "conversational";
+    daily_goal: number;
+  };
+  onboarding_skipped: Record<string, never>;
+  study_round_completed: {
+    answered: number;
+    new_words: number;
+    remembered_share: number;
+  };
+  practice_round_finished: {
+    mode: "match";
+    pairs: number;
+    first_try: number;
+    duration_ms: number;
+  };
+  word_saved: { saved: boolean };
+  set_queued: { set: string; queued: number };
+}
+
+export type AnalyticsEvent = keyof AnalyticsEvents;
+
+/** What each platform's PostHog client is adapted to. */
+export interface AnalyticsSink {
+  capture: (event: string, properties: Record<string, unknown>) => void;
+  identify: (id: string, properties?: Record<string, unknown>) => void;
+  reset: () => void;
+}
+
+export interface Analytics {
+  track: <E extends AnalyticsEvent>(
+    event: E,
+    ...properties: AnalyticsEvents[E] extends Record<string, never>
+      ? []
+      : [AnalyticsEvents[E]]
+  ) => void;
+  /** Ties events to the learner's user id (anonymous learners included). */
+  identify: (userId: string, traits?: { anonymous: boolean }) => void;
+  reset: () => void;
+}
+
+/** Wraps a sink so analytics can never break the app. */
+export function createAnalytics(sink: AnalyticsSink | null): Analytics {
+  const safely = (run: (target: AnalyticsSink) => void) => {
+    if (!sink) {
+      return;
+    }
+    try {
+      run(sink);
+    } catch {
+      // Analytics is best effort.
+    }
+  };
+  return {
+    identify: (userId, traits) =>
+      safely((target) => target.identify(userId, traits)),
+    reset: () => safely((target) => target.reset()),
+    track: (event, ...properties) =>
+      safely((target) => target.capture(event, properties[0] ?? {})),
+  };
+}
+
+/** For builds without a PostHog key, and for tests. */
+export const noAnalytics: Analytics = createAnalytics(null);

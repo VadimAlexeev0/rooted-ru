@@ -2,6 +2,7 @@ import {
   clock,
   firstTry,
   matchReducer,
+  practiceProps,
 } from "@rooted-ru/client/practice/match";
 import type { MatchSide, MatchState } from "@rooted-ru/client/practice/match";
 import { useMatchRound } from "@rooted-ru/client/practice/use-match-round";
@@ -24,6 +25,7 @@ import { useCSSVariable } from "uniwind";
 
 import { Stressed } from "@/components/stressed";
 import { BigButton } from "@/components/ui/big-button";
+import { analytics } from "@/lib/analytics";
 import { client } from "@/utils/orpc";
 
 type Tone = "idle" | "selected" | "wrong" | "matched";
@@ -250,8 +252,9 @@ export function MatchGame() {
   const foreground = useCSSVariable("--foreground");
   const { again, game, load, pick } = useMatchRound({
     client,
-    onFinished: () => {
+    onFinished: (finished) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      analytics.track("practice_round_finished", practiceProps(finished));
     },
   });
 

@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 
 import { Container } from "@/components/container";
+import { Devices } from "@/components/devices";
 import { PalettePicker } from "@/components/palette-picker";
 import { SectionLabel } from "@/components/ui/screen-title";
 import { Segmented } from "@/components/ui/segmented";
@@ -111,21 +112,26 @@ function Account() {
     );
   }
   return (
-    <Section title="Account">
-      <Text className="text-foreground font-sans text-base">
-        Signed in as {session.user.email}
-      </Text>
-      <Button
-        className="self-start"
-        onPress={async () => {
-          await authClient.signOut();
-          queryClient.clear();
-        }}
-        variant="outline"
-      >
-        <Button.Label>Sign out</Button.Label>
-      </Button>
-    </Section>
+    <>
+      <Section title="Account">
+        <Text className="text-foreground font-sans text-base">
+          Signed in as {session.user.email}
+        </Text>
+        <Button
+          className="self-start"
+          onPress={async () => {
+            await authClient.signOut();
+            queryClient.clear();
+          }}
+          variant="outline"
+        >
+          <Button.Label>Sign out</Button.Label>
+        </Button>
+      </Section>
+      <Section title="Devices">
+        <Devices />
+      </Section>
+    </>
   );
 }
 

@@ -164,8 +164,8 @@ function Screens() {
             options={{ headerShown: false, presentation: "fullScreenModal" }}
           />
           <Stack.Screen name="words/[slug]" options={{ headerShown: false }} />
-          <Stack.Screen name="stage/[stage]" options={{ title: "" }} />
-          <Stack.Screen name="sets/[slug]" options={{ title: "" }} />
+          <Stack.Screen name="stage/[stage]" options={{ headerShown: false }} />
+          <Stack.Screen name="sets/[slug]" options={{ headerShown: false }} />
           <Stack.Screen name="settings" options={{ title: "Settings" }} />
           <Stack.Screen name="alphabet" options={{ title: "The alphabet" }} />
         </Stack.Protected>

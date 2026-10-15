@@ -55,7 +55,12 @@ export async function canSpeakRussian(): Promise<boolean> {
  */
 export async function say(
   text: string,
-  events: { onStart?: () => void; onDone?: () => void } = {}
+  events: {
+    onStart?: () => void;
+    onDone?: () => void;
+    /** 1 is the engine's normal pace; "Slowly" asks for about half. */
+    rate?: number;
+  } = {}
 ): Promise<void> {
   await Speech.stop();
   const { identifier } = await russianVoice();
@@ -65,7 +70,7 @@ export async function say(
     onError: events.onDone,
     onStart: events.onStart,
     onStopped: events.onDone,
-    rate: 0.85,
+    rate: events.rate ?? 0.85,
     voice: identifier,
   });
 }

@@ -31,8 +31,9 @@ describe("literal", () => {
 
 describe("assignSlugs", () => {
   it("gives homographs readable, distinct slugs", () => {
-    const slugs = assignSlugs(fixtureContent().words);
-    expect([...slugs.values()]).toEqual([
+    const { words } = fixtureContent();
+    const slugs = assignSlugs(words);
+    expect(words.map((w) => slugs.get(w.key))).toEqual([
       "kniga",
       "moskva",
       "chitat",
@@ -42,6 +43,18 @@ describe("assignSlugs", () => {
       "zamok",
       "zamok-2",
     ]);
+  });
+
+  it("gives the bare slug to the commonest homograph", () => {
+    const [castle, lock] = fixtureContent().words.filter((w) =>
+      w.bare.startsWith("замок")
+    );
+    if (!(castle && lock)) {
+      throw new Error("fixture lost its homographs");
+    }
+    const slugs = assignSlugs([castle, { ...lock, frequencyRank: 900 }]);
+    expect(slugs.get(lock.key)).toBe("zamok");
+    expect(slugs.get(castle.key)).toBe("zamok-2");
   });
 });
 

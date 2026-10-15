@@ -89,7 +89,12 @@ export function assignSlugs(words: SeedWord[]): Map<string, string> {
   const slugs = new Map<string, string>();
   // Slug → part of speech of the word that took it.
   const taken = new Map<string, string>();
-  for (const word of words) {
+  // The commonest word claims the bare slug, so /words/voda is вода́ (water)
+  // and not во́да (a homograph from children's games). Ties keep input order.
+  const byFrequency = words.toSorted(
+    (a, b) => a.frequencyRank - b.frequencyRank
+  );
+  for (const word of byFrequency) {
     const base = slugify(word.bare) || "word";
     let slug = base;
     const clash = taken.get(base);

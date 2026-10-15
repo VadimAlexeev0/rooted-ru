@@ -1,0 +1,30 @@
+{
+  "name": "@rooted-ru/client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "check-types": "tsc -b",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@orpc/client": "catalog:",
+    "@orpc/tanstack-query": "catalog:"
+  },
+  "devDependencies": {
+    "@orpc/server": "catalog:",
+    "@rooted-ru/api": "workspace:*",
+    "@rooted-ru/config": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@types/react": "^19.2.18",
+    "react": "^19.2.8",
+    "typescript": "^6.0.3",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "catalog:",
+    "react": "^19.2.8"
+  }
+}

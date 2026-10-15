@@ -1,0 +1,15 @@
+{
+  "extends": "@rooted-ru/config/tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "declaration": true,
+    "declarationMap": true,
+    "emitDeclarationOnly": true,
+    "jsx": "react-jsx",
+    "lib": ["ESNext", "DOM"],
+    "outDir": "dist",
+    "types": []
+  },
+  "include": ["src/**/*.ts"],
+  "references": [{ "path": "../api" }]
+}

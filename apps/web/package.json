@@ -14,6 +14,8 @@
     "@orpc/server": "catalog:",
     "@orpc/tanstack-query": "catalog:",
     "@rooted-ru/api": "workspace:*",
+    "@rooted-ru/client": "workspace:*",
+    "@rooted-ru/content": "workspace:*",
     "@rooted-ru/ui": "workspace:*",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/react-form": "catalog:",

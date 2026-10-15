@@ -27,6 +27,8 @@ export interface CardOption {
 
 export interface CardView {
   seq: number;
+  /** Display order; a repeat added mid-session slots in by this. */
+  sortKey: number;
   prompt: CardRow["prompt"];
   source: CardRow["source"];
   wordId: number;
@@ -101,6 +103,7 @@ export function cardView(
       })) ?? null,
     prompt: card.prompt,
     seq: card.seq,
+    sortKey: card.sortKey,
     source: card.source,
     wordId: card.wordId,
   };

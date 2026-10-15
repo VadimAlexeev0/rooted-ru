@@ -1,0 +1,102 @@
+import type { TodayView } from "@rooted-ru/client/api";
+import { summary } from "@rooted-ru/client/study/state";
+import type { StudyState } from "@rooted-ru/client/study/state";
+import { Button } from "@rooted-ru/ui/components/button";
+import { Stressed } from "@rooted-ru/ui/components/stressed";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+
+import { orpc, timeZone } from "@/utils/orpc";
+
+import { StreakDots } from "../streak-dots";
+
+/** The only place the app celebrates (product spec §7.4). */
+export function SessionEnd({
+  recallBefore,
+  state,
+}: {
+  state: StudyState;
+  recallBefore: number | null;
+}) {
+  const navigate = useNavigate();
+  const today = useQuery(
+    orpc.study.today.queryOptions({ input: { timeZone: timeZone() } })
+  );
+  const { answered, newWords, rememberedShare } = summary(state);
+  const after: TodayView | undefined = today.data;
+
+  return (
+    <div className="mx-auto grid min-h-svh max-w-xl content-center gap-8 px-4 py-10 sm:px-6">
+      <header className="grid gap-2 text-center">
+        <h1 className="font-headword text-4xl font-semibold">Round done.</h1>
+        <p className="text-muted-foreground">
+          {answered} cards
+          {rememberedShare === null
+            ? ""
+            : ` · ${Math.round(rememberedShare * 100)}% remembered`}
+        </p>
+      </header>
+
+      {newWords.length > 0 ? (
+        <section className="grid gap-3">
+          <h2 className="text-sm font-medium">New words</h2>
+          <ul className="flex flex-wrap gap-2">
+            {newWords.map((word) => (
+              <li key={word.id}>
+                <Link
+                  className="bg-card hover:bg-muted inline-flex rounded-md border px-3 py-1.5"
+                  params={{ slug: word.slug }}
+                  to="/words/$slug"
+                >
+                  <Stressed className="font-headword" text={word.lemma} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {after ? (
+        <section className="bg-card grid gap-4 rounded-lg border p-5">
+          <div className="grid gap-1">
+            <h2 className="text-muted-foreground text-sm">Recall today</h2>
+            <p className="font-headword text-[40px]/[44px] font-semibold">
+              {recallBefore !== null && recallBefore !== after.recallToday ? (
+                <>
+                  <span className="text-muted-foreground text-2xl">
+                    {recallBefore} →{" "}
+                  </span>
+                  {after.recallToday}
+                </>
+              ) : (
+                after.recallToday
+              )}
+            </p>
+            <p className="text-muted-foreground text-sm">
+              You’d likely recall {after.recallToday} words today.
+            </p>
+          </div>
+          <StreakDots week={after.week} />
+        </section>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-3">
+        <Button
+          onClick={() => {
+            void navigate({
+              search: { id: crypto.randomUUID() },
+              to: "/study",
+            });
+          }}
+          size="xl"
+          variant="secondary"
+        >
+          Another round
+        </Button>
+        <Button nativeButton={false} render={<Link to="/today" />} size="xl">
+          Done
+        </Button>
+      </div>
+    </div>
+  );
+}

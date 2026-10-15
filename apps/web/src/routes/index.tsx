@@ -1,57 +1,61 @@
 import { Button } from "@rooted-ru/ui/components/button";
-import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  Link,
+  createFileRoute,
+  redirect,
+  useNavigate,
+} from "@tanstack/react-router";
+import { useState } from "react";
 
+import { Wordmark } from "@/components/wordmark";
 import { authClient } from "@/lib/auth-client";
-import { orpc } from "@/utils/orpc";
 
 export const Route = createFileRoute("/")({
-  component: HomeComponent,
+  beforeLoad: async () => {
+    const session = await authClient.getSession();
+    if (session.data) {
+      throw redirect({ to: "/today" });
+    }
+  },
+  component: Welcome,
+  ssr: false,
 });
 
-function getApiStatus(isLoading: boolean, isConnected: boolean): string {
-  if (isLoading) {
-    return "Checking…";
-  }
-  return isConnected ? "Connected" : "Unreachable";
-}
-
-// Scaffold page only: proves the API and auth work end to end. The real home
-// and onboarding come from the product and design spec.
-function HomeComponent() {
+/** Welcome: studying within a minute, no account needed (product spec §7.1). */
+function Welcome() {
   const navigate = useNavigate();
-  const healthCheck = useQuery(orpc.healthCheck.queryOptions());
-  const { data: session, isPending } = authClient.useSession();
-  const isConnected = healthCheck.data === "OK";
+  const [starting, setStarting] = useState(false);
 
-  const continueAnonymously = async () => {
-    await authClient.signIn.anonymous();
-    await navigate({ to: "/dashboard" });
+  const start = async () => {
+    setStarting(true);
+    const result = await authClient.signIn.anonymous();
+    if (result.error) {
+      setStarting(false);
+      return;
+    }
+    await navigate({ to: "/today" });
   };
 
   return (
-    <div className="container mx-auto grid max-w-3xl gap-6 px-4 py-6">
-      <h1 className="text-2xl font-semibold">Rooted Russian</h1>
-      <section className="rounded-lg border p-4">
-        <h2 className="mb-2 font-medium">API</h2>
-        <div className="flex items-center gap-2">
-          <div
-            className={`h-2 w-2 rounded-full ${isConnected ? "bg-green-500" : "bg-red-500"}`}
-          />
-          <span className="text-muted-foreground text-sm">
-            {getApiStatus(healthCheck.isLoading, isConnected)}
-          </span>
-        </div>
-      </section>
-      {!isPending && !session ? (
-        <Button
-          className="justify-self-start"
-          variant="outline"
-          onClick={continueAnonymously}
-        >
-          Continue without an account
+    <main className="mx-auto grid min-h-svh max-w-md content-center gap-10 px-6 py-12 text-center">
+      <div className="grid justify-items-center gap-4">
+        <Wordmark className="scale-150" />
+        <p className="font-headword text-2xl/9">
+          A few minutes a day, and the words stay.
+        </p>
+      </div>
+      <div className="grid gap-3">
+        <Button disabled={starting} onClick={start} size="xl">
+          Start learning
         </Button>
-      ) : null}
-    </div>
+        <Button
+          nativeButton={false}
+          render={<Link to="/login" />}
+          variant="link"
+        >
+          I have an account
+        </Button>
+      </div>
+    </main>
   );
 }

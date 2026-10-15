@@ -1,0 +1,394 @@
+import type { CardWord, StudyCard } from "@rooted-ru/client/api";
+import { currentCard, progress } from "@rooted-ru/client/study/state";
+import type { StudyState } from "@rooted-ru/client/study/state";
+import {
+  UNDO_MS,
+  useStudySession,
+} from "@rooted-ru/client/study/use-study-session";
+import { Button } from "@rooted-ru/ui/components/button";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Loader2, X } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { toast } from "sonner";
+
+import { client, orpc, timeZone } from "@/utils/orpc";
+
+import { ChoiceList } from "./choice-list";
+import { SessionEnd } from "./session-end";
+import { SessionProgress } from "./session-progress";
+import { Headword, WordMeaning } from "./word-face";
+
+/** How long Check feedback stays before moving on (product spec §7.3). */
+const FEEDBACK_RIGHT_MS = 1200;
+const FEEDBACK_WRONG_MS = 2600;
+
+type Actions = ReturnType<typeof useStudySession>;
+
+/** Handles a key on the current card; true if it was used. */
+function cardKey(
+  key: string,
+  actions: Actions,
+  card: StudyCard,
+  state: StudyState
+): boolean {
+  const first = key === "1" || key === "arrowleft";
+  const second = key === "2" || key === "arrowright";
+  if (card.prompt === "intro") {
+    if (first || second) {
+      actions.answer({ choice: first ? "learn" : "know", prompt: "intro" });
+    }
+    return first || second;
+  }
+  if (card.prompt === "check") {
+    const index = Number(key) - 1;
+    const valid = index >= 0 && index < (card.options?.length ?? 0);
+    if (valid) {
+      actions.answer({ choice: index, prompt: "check" });
+    }
+    return valid;
+  }
+  if (!state.revealed) {
+    const show = key === " " || key === "enter";
+    if (show) {
+      actions.reveal();
+    }
+    return show;
+  }
+  if (first || second) {
+    actions.answer({ prompt: "recall", remembered: second });
+  }
+  return first || second;
+}
+
+/** Keyboard: Space shows, 1/← and 2/→ answer, 1–4 pick, Z undoes (§4.5). */
+function useStudyKeys(
+  state: StudyState,
+  actions: Actions,
+  card: StudyCard | null
+) {
+  const latest = useRef({ actions, card, state });
+  useLayoutEffect(() => {
+    latest.current = { actions, card, state };
+  });
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        target?.closest("input, textarea, [contenteditable]")
+      ) {
+        return;
+      }
+      const { actions: a, card: c, state: s } = latest.current;
+      const key = event.key.toLowerCase();
+      let used = false;
+      if (key === "z" && s.undo) {
+        void a.undo();
+        used = true;
+      } else if (!c || s.pending) {
+        used = false;
+      } else if (s.feedback) {
+        used = key === " " || key === "enter";
+        if (used) {
+          a.advance();
+        }
+      } else {
+        used = cardKey(key, a, c, s);
+      }
+      if (used) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
+
+function CardBody({
+  actions,
+  card,
+  state,
+  word,
+}: {
+  actions: Actions;
+  card: StudyCard;
+  state: StudyState;
+  word: CardWord;
+}) {
+  const busy = state.pending !== null;
+  const feedback = state.feedback?.seq === card.seq ? state.feedback : null;
+
+  if (card.prompt === "check") {
+    return (
+      <>
+        <Headword word={word} />
+        <div className="mt-auto grid gap-3">
+          <p className="text-muted-foreground text-center text-sm">
+            {feedback?.result.correct === false
+              ? "Not quite. It'll come round again in a moment."
+              : "What does it mean?"}
+          </p>
+          <ChoiceList
+            correctOption={feedback?.result.correctOption ?? null}
+            disabled={busy}
+            onPick={(choice) => actions.answer({ choice, prompt: "check" })}
+            options={card.options ?? []}
+            picked={feedback?.choice ?? null}
+          />
+          {feedback ? (
+            <Button
+              className="w-full"
+              onClick={() => actions.advance()}
+              size="lg"
+              variant="ghost"
+            >
+              Continue
+            </Button>
+          ) : null}
+        </div>
+      </>
+    );
+  }
+
+  const showMeaning = card.prompt === "intro" || state.revealed;
+  return (
+    <>
+      <Headword word={word} />
+      {showMeaning ? <WordMeaning word={word} /> : null}
+      <div className="mt-auto grid grid-cols-2 gap-3">
+        {card.prompt === "intro" ? (
+          <>
+            <Button
+              disabled={busy}
+              onClick={() =>
+                actions.answer({ choice: "learn", prompt: "intro" })
+              }
+              size="xl"
+            >
+              Learn it
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() =>
+                actions.answer({ choice: "know", prompt: "intro" })
+              }
+              size="xl"
+              variant="outline"
+            >
+              I know this
+            </Button>
+          </>
+        ) : null}
+        {card.prompt === "recall" && !state.revealed ? (
+          <Button
+            className="col-span-2"
+            onClick={() => actions.reveal()}
+            size="xl"
+            variant="secondary"
+          >
+            Show
+          </Button>
+        ) : null}
+        {card.prompt === "recall" && state.revealed ? (
+          <>
+            <Button
+              disabled={busy}
+              onClick={() =>
+                actions.answer({ prompt: "recall", remembered: false })
+              }
+              size="xl"
+              variant="forgot"
+            >
+              Forgot
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() =>
+                actions.answer({ prompt: "recall", remembered: true })
+              }
+              size="xl"
+            >
+              Remembered
+            </Button>
+          </>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+/** "Leave? Your answers so far are saved." Asked once per session. */
+function LeaveDialog({ onCancel }: { onCancel: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      aria-labelledby="leave-title"
+      className="bg-card text-foreground shadow-raised backdrop:bg-background/80 m-auto grid w-[calc(100%-2rem)] max-w-sm gap-4 rounded-xl border p-6 backdrop:backdrop-blur-sm"
+      onCancel={onCancel}
+      ref={ref}
+    >
+      <h2 className="text-xl font-semibold" id="leave-title">
+        Leave?
+      </h2>
+      <p className="text-muted-foreground">
+        Your answers so far are saved. You can pick this round up again today.
+      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <Button onClick={onCancel} size="lg" variant="outline">
+          Keep going
+        </Button>
+        <Button nativeButton={false} render={<Link to="/today" />} size="lg">
+          Leave
+        </Button>
+      </div>
+    </dialog>
+  );
+}
+
+/** A full-screen study session: no rail, no tab bar, one close button. */
+export function StudySession({ sessionId }: { sessionId: string }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [leaving, setLeaving] = useState(false);
+  const zone = useMemo(() => timeZone(), []);
+  // "Recall today, before → after" on the end screen: read once, before the
+  // session's answers refresh the cached Today.
+  const recallBefore = useMemo(
+    () =>
+      queryClient.getQueryData(
+        orpc.study.today.queryKey({ input: { timeZone: zone } })
+      )?.recallToday ?? null,
+    [queryClient, zone]
+  );
+  const onSaved = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: orpc.study.key() });
+  }, [queryClient]);
+  const actions = useStudySession({
+    client,
+    onSaved,
+    sessionId,
+    timeZone: zone,
+  });
+  const { advance, state, undo } = actions;
+  const card = currentCard(state);
+  const word = card ? state.words[card.wordId] : undefined;
+  const { done, total } = progress(state);
+  useStudyKeys(state, actions, card);
+
+  // Check feedback moves on by itself; a wrong pick stays up longer.
+  useEffect(() => {
+    if (!state.feedback) {
+      return;
+    }
+    const wrong = state.feedback.result.correct === false;
+    const timer = setTimeout(
+      advance,
+      wrong ? FEEDBACK_WRONG_MS : FEEDBACK_RIGHT_MS
+    );
+    return () => clearTimeout(timer);
+  }, [state.feedback, advance]);
+
+  // Undo toast after each answer that can still be undone.
+  // Keyed on the answer time too, so a re-answered card shows it again.
+  const undoKey = state.undo ? `${state.undo.seq}:${state.undo.at}` : null;
+  const studying = state.status === "studying";
+  useEffect(() => {
+    if (undoKey === null || !studying) {
+      return;
+    }
+    const id = toast("Answer saved", {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          void undo();
+        },
+      },
+      duration: UNDO_MS,
+      id: "undo",
+    });
+    return () => {
+      toast.dismiss(id);
+    };
+  }, [undoKey, studying, undo]);
+
+  if (state.status === "complete") {
+    return <SessionEnd recallBefore={recallBefore} state={state} />;
+  }
+
+  const close = () => {
+    if (done > 0 && state.status === "studying") {
+      setLeaving(true);
+    } else {
+      void navigate({ to: "/today" });
+    }
+  };
+
+  return (
+    <div className="mx-auto flex min-h-svh max-w-xl flex-col px-4 pt-3 pb-6 sm:px-6">
+      <div className="flex items-center gap-3">
+        <SessionProgress done={done} total={total} />
+        <Button aria-label="Close" onClick={close} size="icon" variant="ghost">
+          <X />
+        </Button>
+      </div>
+      <div
+        aria-live="polite"
+        className="text-muted-foreground min-h-6 text-center text-sm"
+      >
+        {state.save === "retrying" ? "Couldn't save, retrying…" : null}
+      </div>
+      {state.status === "loading" ? (
+        <div className="grid flex-1 place-items-center">
+          <Loader2
+            aria-label="Loading"
+            className="text-muted-foreground size-6 animate-spin"
+          />
+        </div>
+      ) : null}
+      {state.status === "expired" ? (
+        <div className="grid flex-1 place-content-center gap-4 text-center">
+          <p className="text-lg">This round ended with the day.</p>
+          <p className="text-muted-foreground">
+            Unanswered words are waiting for the next one.
+          </p>
+          <Button nativeButton={false} render={<Link to="/today" />} size="lg">
+            Back to Today
+          </Button>
+        </div>
+      ) : null}
+      {state.status === "error" ? (
+        <div className="grid flex-1 place-content-center gap-4 text-center">
+          <p className="text-lg">Something went wrong.</p>
+          <p className="text-muted-foreground text-sm">{state.error}</p>
+          <Button nativeButton={false} render={<Link to="/today" />} size="lg">
+            Back to Today
+          </Button>
+        </div>
+      ) : null}
+      {state.status === "studying" && card && word ? (
+        <section
+          aria-label="Card"
+          className="bg-card shadow-raised mt-4 flex flex-1 flex-col gap-8 rounded-xl border px-5 pt-10 pb-5 sm:px-8"
+          key={card.seq}
+        >
+          <CardBody actions={actions} card={card} state={state} word={word} />
+        </section>
+      ) : null}
+      {leaving ? <LeaveDialog onCancel={() => setLeaving(false)} /> : null}
+    </div>
+  );
+}

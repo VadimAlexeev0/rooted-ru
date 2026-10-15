@@ -355,17 +355,20 @@ function FirstDeck({ built }: { built: Extract<Built, { status: "ready" }> }) {
       </View>
       <View className="flex-row flex-wrap items-baseline gap-x-4">
         {shown.map((item, index) => (
+          // Fading by position sits on an inner view: the entering
+          // animation owns the outer one's opacity.
           <Animated.View
             entering={FadeInDown.delay(220 + index * 140)
               .springify()
               .damping(15)}
             key={item.lemma}
-            style={{ opacity: 1 - index * 0.13 }}
           >
-            <Stressed
-              className="font-headword text-[30px] leading-[42px]"
-              text={item.lemma}
-            />
+            <View style={{ opacity: 1 - index * 0.13 }}>
+              <Stressed
+                className="font-headword text-[30px] leading-[42px]"
+                text={item.lemma}
+              />
+            </View>
           </Animated.View>
         ))}
         {built.words > shown.length ? (
@@ -771,7 +774,7 @@ function buildStep(
   }
   return {
     body: (
-      <View className="flex-1 items-center justify-center gap-3 pt-24">
+      <View className="flex-1 justify-center gap-5 pt-24">
         {built.status === "failed" ? (
           <>
             <Heading
@@ -782,7 +785,7 @@ function buildStep(
           </>
         ) : (
           <Animated.Text
-            className="text-muted-foreground font-sans-medium text-[17px]"
+            className="text-muted-foreground font-sans-medium text-center text-[17px]"
             entering={FadeIn.duration(300)}
           >
             Building your first round…

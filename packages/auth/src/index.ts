@@ -1,6 +1,7 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { expo } from "@better-auth/expo";
 import type { Database } from "@rooted-ru/db";
+import { moveLearnerData } from "@rooted-ru/db/learner";
 import * as schema from "@rooted-ru/db/schema/auth";
 import { betterAuth } from "better-auth";
 import { admin, anonymous } from "better-auth/plugins";
@@ -38,10 +39,18 @@ export function createAuth(env: AuthConfig, database: Database) {
     emailAndPassword: { enabled: true },
     plugins: [
       expo(),
-      // Learners can start without an account. When they sign up, Better Auth
-      // links the anonymous user to the new one; the study API must move
-      // learning data across in `onLinkAccount` once it exists.
-      anonymous(),
+      // Learners can start without an account. When they sign up or sign in,
+      // Better Auth links the anonymous user to the account and then deletes
+      // it, so its learning data is moved across first.
+      anonymous({
+        onLinkAccount: async ({ anonymousUser, newUser }) => {
+          await moveLearnerData(
+            database,
+            anonymousUser.user.id,
+            newUser.user.id
+          );
+        },
+      }),
       admin(),
     ],
     secret: env.BETTER_AUTH_SECRET,

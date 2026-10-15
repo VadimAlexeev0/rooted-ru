@@ -17,6 +17,7 @@ import { and, asc, eq, gte, lt, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
+import { glossOf } from "../gloss";
 import { protectedProcedure } from "../index";
 
 // Learners only ever see approved content: every query below filters on
@@ -31,10 +32,7 @@ const PREFIX_END = "￿";
 
 const approved = eq(word.review, "approved");
 
-/** The first sense's gloss, for result lists. */
-const firstGloss = sql<
-  string | null
->`(select ${sense.gloss} from ${sense} where ${sense.wordId} = ${word.id} order by ${sense.position} limit 1)`;
+const firstGloss = glossOf(word);
 
 const wordSummary = {
   gloss: firstGloss,
@@ -82,9 +80,7 @@ export async function getWord(db: Database, slug: string) {
       .orderBy(asc(wordForm.position)),
     db
       .select({
-        gloss: sql<
-          string | null
-        >`(select ${sense.gloss} from ${sense} where ${sense.wordId} = ${related.id} order by ${sense.position} limit 1)`,
+        gloss: glossOf(related),
         id: related.id,
         kind: wordRelation.kind,
         lemma: related.lemma,
@@ -104,9 +100,7 @@ export async function getWord(db: Database, slug: string) {
     db
       .select({
         alternants: root.alternants,
-        familyGloss: sql<
-          string | null
-        >`(select ${sense.gloss} from ${sense} where ${sense.wordId} = ${familyWord.id} order by ${sense.position} limit 1)`,
+        familyGloss: glossOf(familyWord),
         familyId: familyWord.id,
         familyLemma: familyWord.lemma,
         familySlug: familyWord.slug,

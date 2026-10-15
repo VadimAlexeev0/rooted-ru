@@ -18,6 +18,7 @@
     "@rooted-ru/auth": "workspace:*",
     "@rooted-ru/content": "workspace:*",
     "@rooted-ru/db": "workspace:*",
+    "@rooted-ru/study-engine": "workspace:*",
     "drizzle-orm": "catalog:",
     "zod": "catalog:"
   },

@@ -1,6 +1,6 @@
 # Rooted RU: reimplementation plan
 
-Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: Vadim gave the go-ahead for P0, M0 and M1a on 10 Oct 2026; the P0 spec is agreed. M0 (scaffold) is merged and the dev stage is live. M1 (content and seed) and M2 (study engine) started on 10 Oct 2026.
+Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: Vadim gave the go-ahead for P0, M0 and M1a on 10 Oct 2026; the P0 spec is agreed. M0 (scaffold), M1 (content and seed) and M2 (study engine) are merged and the dev stage is live and seeded. M3 (study API) was built on 15 Oct 2026.
 
 **Nothing is carried over from the old product.** The old repo (`VadimAlexeev0/Rooted-Russian-Mono`) only tells us what the product is for: learning Russian vocabulary with spaced repetition, on web and mobile, with an admin content pipeline. The UX, visual design, data model, study engine, content and copy are all designed fresh. The 10 Oct review of the old code (`reviews/rooted-russian-review-2026-10-10.md`) is used only as a list of pitfalls to avoid.
 
@@ -173,18 +173,27 @@ deriveStage(state, config) -> Stage
 - **In-session repeat:** a missed word comes back a few cards later as a short-term step. Card state is keyed by card instance, not word id.
 - **Level estimate:** updated by a pure function from answers on new words, persisted per learner, and resettable.
 
-### Persistence
+### Persistence (built in M3)
+
+Schema in `packages/db/src/schema/study.ts`; procedures in `packages/api/src/routers/study.ts` (`study.start`, `session`, `answer`, `undo`, `today`, `queue`, `unqueue`).
 
 | Table | Purpose |
 |---|---|
-| `user_word_state` | FSRS fields (stability, difficulty, due, reps, lapses, state, last_review), `engine_version`, `row_version` for optimistic concurrency. Created on **first answer** only. |
-| `study_session` | id (client-generated), user, kind, created/expires/completed. |
-| `study_session_card` | session, position, word, kind (new/review/repeat), served_at, answered_at, answer. Inserts chunked under the D1 parameter cap. |
-| `review_log` | Append-only: one row per answer, with idempotency key `(session_id, position)` unique, plus elapsed days, rating, before/after state. This is both analytics and FSRS optimiser input. |
+| `user_word_state` | FSRS fields (phase, stability, difficulty, due, last_review, scheduled_days, learning_step, reps, lapses), `engine_version`, `row_version` for optimistic concurrency, and `write_key` (the review that last wrote it). Created on **first rating** only; deleted again if that rating is undone. |
+| `study_session` | id (client-generated), user, status (active/completed/expired), the learner's `local_date`, `expires_at` (end of their day), planned cards and repeat budget. A partial unique index allows one active session per learner. |
+| `study_session_card` | (session, `seq`) is the card instance; `sort_key` orders cards so a repeat can be slotted in; prompt, source (due/new/repeat), Check `options` (word ids), `added_by` for repeats. Inserts chunked under D1's 100-parameter cap. |
+| `review_log` | Append-only. One row per answer or undo, keyed `(session_id, seq, attempt, kind)`: attempt 0 can be undone once, then answered as attempt 1. Holds the answer, rating, before/after state, elapsed days, duration and the level estimate before the answer. Analytics and FSRS optimiser input (drop answers that have an undo row). |
+| `learner_profile` | Level estimate, time zone, session length, daily goal, target recall, onboarding starting point. Replaces the planned `learner_level`. |
+| `study_queue` | Words the learner asked to study next ("Study this word", Explore sets). Cleared for a word once it is rated. |
 | `practice_log` | Matching game and other practice results. Never read by the scheduler. |
-| `learner_level` | Persisted level estimate. |
 
-**Answer flow:** one `db.batch` does three things. It inserts into `review_log` (the unique key makes a retry a no-op), upserts `user_word_state` guarded by `row_version`, and marks the session card answered. Unanswered cards in an expired or completed session simply leave the words in their previous state: new words stay new, due words stay due.
+**Answer flow:** the server grades Checks (the client only gets option meanings), runs `reviewWord`, then one `db.batch` (a D1 transaction) writes the `user_word_state` change guarded by `row_version`, the `review_log` row, the card, any in-session repeat, the session (completed when no cards are left) and the level estimate. The log row reads `state_applied` back from `user_word_state` by write key into a NOT NULL column, so a guarded write that matched no row fails the whole batch instead of passing silently. A retried submit hits the log's unique key and gets the saved result back. Cards must be answered in order.
+
+**Undo:** only the session's latest answer, once. It restores the `before` state (or deletes the state the answer created), removes the repeat it added, restores the level estimate, reopens the card and logs an undo row. The 5-second window is the client's job.
+
+**Expiry:** a session expires at the end of the learner's local day; unanswered cards are dropped, so new words stay new and due words stay due.
+
+**Accounts:** when an anonymous learner signs up or signs in, `moveLearnerData` (`packages/db/src/learner.ts`, called from Better Auth's `onLinkAccount`) moves their study data to the account before the anonymous user is deleted. For a word both have studied, the more recently reviewed state wins. The "merge?" prompt in product spec §7.9 is a client decision for M6; the server always merges.
 
 ### Testing
 

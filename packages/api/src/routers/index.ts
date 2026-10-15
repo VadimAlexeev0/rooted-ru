@@ -3,6 +3,7 @@ import type { RouterClient } from "@orpc/server";
 import { protectedProcedure, publicProcedure } from "../index";
 import { collectionsRouter } from "./collections";
 import { sourcesRouter } from "./sources";
+import { studyRouter } from "./study";
 import { wordsRouter } from "./words";
 
 export const appRouter = {
@@ -15,6 +16,7 @@ export const appRouter = {
     name: context.session.user.name,
   })),
   sources: sourcesRouter,
+  study: studyRouter,
   words: wordsRouter,
 };
 

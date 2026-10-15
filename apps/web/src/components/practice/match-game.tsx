@@ -19,7 +19,7 @@ import { client } from "@/utils/orpc";
 type Tone = "idle" | "selected" | "wrong" | "matched";
 
 const TILE: Record<Tone, string> = {
-  idle: "bg-card border-border hover:border-primary/50",
+  idle: "bg-card border-transparent hover:border-primary/40",
   matched: "bg-primary/8 border-transparent opacity-40",
   selected: "bg-primary/12 border-primary",
   wrong: "bg-forgot/10 border-forgot",

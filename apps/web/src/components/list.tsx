@@ -47,7 +47,7 @@ const TONE: Record<Tone, string> = {
 };
 
 const ROW =
-  "flex min-h-[52px] w-full items-center gap-3 px-4 py-2.5 text-left outline-none";
+  "relative flex min-h-[52px] w-full items-center gap-3 px-4 py-2.5 text-left outline-none";
 const PRESSABLE =
   "hover:bg-foreground/[0.03] active:bg-foreground/5 focus-visible:bg-foreground/5 focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:ring-inset transition-colors";
 

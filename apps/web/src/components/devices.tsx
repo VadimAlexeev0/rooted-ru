@@ -1,11 +1,12 @@
 import { describeDevice, lastActive } from "@rooted-ru/client/account/devices";
-import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Laptop, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 
 import { authClient } from "@/lib/auth-client";
+
+import { ListGroup, ListRow } from "./list";
 
 const SESSIONS = ["auth", "sessions"] as const;
 
@@ -48,53 +49,58 @@ export function Devices() {
   );
   const others = items.filter((item) => item.id !== session?.session.id);
 
+  if (sessions.isPending) {
+    return <Skeleton className="h-[120px] w-full rounded-2xl" />;
+  }
   return (
-    <div className="grid gap-3">
-      {sessions.isPending ? <Skeleton className="h-24 w-full" /> : null}
-      {items.length > 0 ? (
-        <ul className="divide-y rounded-xl border">
-          {items.map((item) => {
-            const name = describeDevice(item.userAgent);
-            const current = item.id === session?.session.id;
-            const Icon = /app|iOS|Android/u.test(name) ? Smartphone : Laptop;
-            return (
-              <li className="flex items-center gap-3 px-4 py-3" key={item.id}>
-                <Icon
-                  aria-hidden
-                  className="text-muted-foreground size-5 shrink-0"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{name}</span>
-                  <span className="text-muted-foreground block text-sm">
-                    {current ? "This device" : lastActive(item.updatedAt, now)}
-                  </span>
-                </span>
-                {current ? null : (
-                  <Button
-                    aria-label={`Sign out on ${name}`}
-                    disabled={revoke.isPending}
-                    onClick={() => revoke.mutate(item.token)}
-                    size="sm"
-                    variant="ghost"
-                  >
-                    Sign out
-                  </Button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-      {others.length > 1 ? (
-        <Button
-          className="justify-self-start"
-          disabled={revokeOthers.isPending}
-          onClick={() => revokeOthers.mutate()}
-          variant="outline"
-        >
-          Sign out everywhere else
-        </Button>
-      ) : null}
-    </div>
+    <ListGroup
+      footer={
+        others.length > 1 ? (
+          <button
+            className="text-primary font-medium hover:underline disabled:opacity-50"
+            disabled={revokeOthers.isPending}
+            onClick={() => revokeOthers.mutate()}
+            type="button"
+          >
+            Sign out everywhere else
+          </button>
+        ) : (
+          "Everywhere you’re signed in to this account."
+        )
+      }
+      header="Devices"
+    >
+      {items.map((item) => {
+        const name = describeDevice(item.userAgent);
+        const current = item.id === session?.session.id;
+        const Icon = /app|iOS|Android/u.test(name) ? Smartphone : Laptop;
+        return (
+          <ListRow
+            accessory={
+              current ? null : (
+                <button
+                  aria-label={`Sign out on ${name}`}
+                  className="text-primary hover:bg-primary/10 focus-visible:ring-ring/50 rounded-full px-3 py-1.5 text-[15px] font-medium outline-none focus-visible:ring-2 disabled:opacity-50"
+                  disabled={revoke.isPending}
+                  onClick={() => revoke.mutate(item.token)}
+                  type="button"
+                >
+                  Sign out
+                </button>
+              )
+            }
+            detail={current ? "This device" : lastActive(item.updatedAt, now)}
+            key={item.id}
+            label={name}
+            leading={
+              <Icon
+                aria-hidden
+                className="text-muted-foreground size-5 shrink-0"
+              />
+            }
+          />
+        );
+      })}
+    </ListGroup>
   );
 }

@@ -1,18 +1,21 @@
+import { STUDY_OPTIONS } from "@rooted-ru/client/account/study-options";
+import type { StudyOptionKey } from "@rooted-ru/client/account/study-options";
 import { roughRank } from "@rooted-ru/client/progress/charts";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Input } from "@rooted-ru/ui/components/input";
 import { Label } from "@rooted-ru/ui/components/label";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { ChevronsUpDown, Sparkles, User } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
 import { Devices } from "@/components/devices";
-import { OptionGroup } from "@/components/option-group";
+import { ListGroup, ListRow } from "@/components/list";
+import { PageHeader } from "@/components/page-header";
 import { PalettePicker } from "@/components/palette-picker";
 import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
@@ -25,184 +28,148 @@ export const Route = createFileRoute("/_auth/settings")({
   head: () => ({ meta: [{ title: "Settings · Rooted Russian" }] }),
 });
 
-const APPEARANCE = [
+const MODES = [
   { label: "System", value: "system" },
   { label: "Light", value: "light" },
   { label: "Dark", value: "dark" },
 ] as const;
 
-const LENGTHS = [
-  { label: "Short · 10", value: "short" },
-  { label: "Standard · 20", value: "standard" },
-  { label: "Long · 40", value: "long" },
-] as const;
-
-const GOALS = [
-  { label: "1 round", value: "1" },
-  { label: "2", value: "2" },
-  { label: "3", value: "3" },
-] as const;
-
-const RECALL = [
-  { label: "80%", value: "0.8" },
-  { label: "85%", value: "0.85" },
-  { label: "90%", value: "0.9" },
-  { label: "95%", value: "0.95" },
-] as const;
-
-function Section({ children, title }: { title: string; children: ReactNode }) {
-  return (
-    <section className="bg-card grid gap-5 rounded-lg border p-5">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Account() {
-  const navigate = useNavigate();
-  const { data: session } = authClient.useSession();
-  if (!session) {
-    return null;
-  }
-  if (session.user.isAnonymous) {
-    return (
-      <Section title="Account">
-        <p className="text-muted-foreground">
-          You’re studying without an account. Your progress lives on this
-          device’s sign-in until you save it.
-        </p>
-        <Button
-          className="justify-self-start"
-          nativeButton={false}
-          render={<Link search={{ mode: "signup" }} to="/login" />}
-        >
-          Save your progress
-        </Button>
-      </Section>
-    );
-  }
+/**
+ * A row's value that opens the browser's own picker: the current label
+ * and an up-down chevron, with a transparent select over the whole row.
+ */
+function SelectValue({
+  choices,
+  label,
+  onChange,
+  value,
+}: {
+  label: string;
+  value: string;
+  choices: readonly { value: string; label: string; detail?: string }[];
+  onChange: (value: string) => void;
+}) {
+  const current = choices.find((choice) => choice.value === value);
   return (
     <>
-      <Section title="Account">
-        <p>
-          Signed in as <span className="font-medium">{session.user.email}</span>
-        </p>
-        <Button
-          className="justify-self-start"
-          onClick={async () => {
-            await authClient.signOut();
-            analytics().reset();
-            await navigate({ to: "/" });
-          }}
-          variant="outline"
-        >
-          Sign out
-        </Button>
-      </Section>
-      <Section title="Devices">
-        <p className="text-muted-foreground">
-          Everywhere you’re signed in to this account.
-        </p>
-        <Devices />
-      </Section>
+      <span className="text-muted-foreground text-[17px]">
+        {current?.label}
+      </span>
+      <ChevronsUpDown
+        aria-hidden
+        className="text-muted-foreground/70 size-4 shrink-0"
+      />
+      <select
+        aria-label={label}
+        className="focus-visible:ring-ring/50 absolute inset-0 cursor-pointer appearance-none bg-transparent text-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        onChange={(event) => onChange(event.target.value)}
+        value={value}
+      >
+        {choices.map((choice) => (
+          <option
+            className="bg-card text-foreground"
+            key={choice.value}
+            value={choice.value}
+          >
+            {choice.detail
+              ? `${choice.label} · ${choice.detail}`
+              : choice.label}
+          </option>
+        ))}
+      </select>
     </>
   );
 }
 
-/** Typing DELETE confirms; learning data is deleted too (§7.8). */
-function DeleteAccount() {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [typed, setTyped] = useState("");
-  const [open, setOpen] = useState(false);
-  const remove = useMutation(
-    orpc.profile.deleteAccount.mutationOptions({
-      onError: (error) => toast.error(error.message),
-      onSuccess: async () => {
-        await authClient.signOut().catch(() => null);
-        analytics().reset();
-        queryClient.clear();
-        await navigate({ replace: true, to: "/" });
-      },
-    })
-  );
-  useEffect(() => {
-    if (open) {
-      dialog.current?.showModal();
-    }
-  }, [open]);
-  const close = () => {
-    dialog.current?.close();
-    setOpen(false);
-    setTyped("");
-  };
+function Avatar({ name }: { name?: string | null }) {
+  const initial = name?.trim().charAt(0).toUpperCase();
   return (
-    <Section title="Delete account">
-      <p className="text-muted-foreground">
-        Deletes your account and everything you’ve learned here: words, reviews
-        and streaks. This can’t be undone.
-      </p>
-      <Button
-        className="justify-self-start"
-        onClick={() => setOpen(true)}
-        variant="destructive"
-      >
-        Delete account
-      </Button>
-      {open ? (
-        <dialog
-          aria-labelledby="delete-title"
-          className="bg-card text-foreground shadow-raised backdrop:bg-background/80 m-auto grid w-[calc(100%-2rem)] max-w-sm gap-4 rounded-xl border p-6 backdrop:backdrop-blur-sm"
-          onCancel={close}
-          ref={dialog}
-        >
-          <h2 className="text-xl font-semibold" id="delete-title">
-            Delete your account?
-          </h2>
-          <form
-            className="grid gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (typed === "DELETE") {
-                remove.mutate({ confirm: "DELETE" });
-              }
-            }}
-          >
-            <div className="grid gap-2">
-              <Label htmlFor="confirm-delete">Type DELETE to confirm</Label>
-              <Input
-                autoCapitalize="characters"
-                autoComplete="off"
-                id="confirm-delete"
-                onChange={(event) => setTyped(event.target.value)}
-                value={typed}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Button onClick={close} type="button" variant="outline">
-                Keep it
-              </Button>
-              <Button
-                disabled={typed !== "DELETE" || remove.isPending}
-                type="submit"
-                variant="destructive"
-              >
-                Delete
-              </Button>
-            </div>
-          </form>
-        </dialog>
-      ) : null}
-    </Section>
+    <span
+      aria-hidden
+      className="bg-primary text-primary-foreground my-1 grid size-[42px] shrink-0 place-items-center rounded-full text-[17px] font-semibold"
+    >
+      {initial || <User className="size-5" />}
+    </span>
   );
 }
 
-function SettingsPage() {
-  const queryClient = useQueryClient();
+/** Who's signed in, or the guest's way to keep their words. */
+function Profile() {
+  const { data: session } = authClient.useSession();
+  if (!session) {
+    return <Skeleton className="h-[68px] w-full rounded-2xl" />;
+  }
+  const { user } = session;
+  if (user.isAnonymous) {
+    return (
+      <ListGroup footer="A free account keeps your words on every device and in the app.">
+        <ListRow
+          chevron
+          detail="Studying as a guest"
+          label={user.name || "Save your progress"}
+          leading={<Avatar name={user.name} />}
+          search={{ mode: "signup" }}
+          to="/login"
+          value={<span className="text-primary font-medium">Save</span>}
+        />
+      </ListGroup>
+    );
+  }
+  return (
+    <ListGroup>
+      <ListRow
+        detail={user.email}
+        label={
+          <span className="truncate text-[17px] font-semibold">
+            {user.name || "Your account"}
+          </span>
+        }
+        leading={<Avatar name={user.name} />}
+      />
+    </ListGroup>
+  );
+}
+
+function Appearance() {
   const { setTheme, theme } = useTheme();
   const [palette, setPalette] = useState<Palette>(currentPalette);
+  return (
+    <ListGroup header="Appearance">
+      <ListRow
+        label="Palette"
+        value={
+          <PalettePicker
+            onChange={(next) => {
+              setPalette(next);
+              savePalette(next);
+            }}
+            value={palette}
+          />
+        }
+      />
+      <ListRow
+        label="Mode"
+        value={
+          <SelectValue
+            choices={MODES}
+            label="Mode"
+            onChange={setTheme}
+            value={theme ?? "system"}
+          />
+        }
+      />
+    </ListGroup>
+  );
+}
+
+const STUDY_ROWS: readonly StudyOptionKey[] = [
+  "round-length",
+  "daily-goal",
+  "target-recall",
+];
+
+function Study() {
+  const queryClient = useQueryClient();
   const { data: profile } = useQuery(orpc.profile.get.queryOptions());
   const onSuccess = (next: NonNullable<typeof profile>) => {
     queryClient.setQueryData(orpc.profile.get.queryKey(), next);
@@ -224,103 +191,189 @@ function SettingsPage() {
       },
     })
   );
-
+  if (!profile) {
+    return <Skeleton className="h-[200px] w-full rounded-2xl" />;
+  }
+  // Show the picked value straight away, before the server confirms it.
+  const shown = update.isPending
+    ? { ...profile, ...update.variables }
+    : profile;
+  const footer = profile.level ? (
+    <>
+      You know roughly the top {roughRank(profile.level.frontier)} words.{" "}
+      <button
+        className="text-primary font-medium hover:underline disabled:opacity-50"
+        disabled={reset.isPending}
+        onClick={() => reset.mutate({})}
+        type="button"
+      >
+        Reset estimate
+      </button>
+    </>
+  ) : (
+    "Your level shows up after a round or two of new words."
+  );
   return (
-    <AppShell>
-      <div className="grid gap-6 pt-4">
-        <h1 className="text-[22px]/7 font-semibold">Settings</h1>
-        <Account />
-        <Section title="Appearance">
-          <PalettePicker
-            onChange={(next) => {
-              setPalette(next);
-              savePalette(next);
-            }}
-            value={palette}
-          />
-          <OptionGroup
-            layout="segmented"
-            legend="Mode"
-            onChange={setTheme}
-            options={APPEARANCE}
+    <ListGroup footer={footer} header="Study">
+      {STUDY_ROWS.map((key) => {
+        const option = STUDY_OPTIONS[key];
+        return (
+          <ListRow
+            key={key}
+            label={option.title}
             value={
-              (theme as "system" | "light" | "dark" | undefined) ?? "system"
+              <SelectValue
+                choices={option.choices}
+                label={option.title}
+                onChange={(value) => update.mutate(option.write(value))}
+                value={option.read(shown)}
+              />
             }
           />
-        </Section>
-        {profile ? (
-          <Section title="Study">
-            <OptionGroup
-              layout="segmented"
-              legend="Round length"
-              onChange={(sessionLength) => update.mutate({ sessionLength })}
-              options={LENGTHS}
-              value={profile.sessionLength}
-            />
-            <OptionGroup
-              layout="segmented"
-              legend="Daily goal"
-              onChange={(goal) => update.mutate({ dailyGoal: Number(goal) })}
-              options={GOALS}
-              value={String(profile.dailyGoal) as "1" | "2" | "3"}
-            />
-            <div className="grid gap-1">
-              <OptionGroup
-                layout="segmented"
-                legend="Target recall"
-                onChange={(value) =>
-                  update.mutate({ targetRecall: Number(value) })
-                }
-                options={RECALL}
-                value={
-                  String(profile.targetRecall) as
-                    | "0.8"
-                    | "0.85"
-                    | "0.9"
-                    | "0.95"
-                }
-              />
-              <p className="text-muted-foreground text-sm">
-                Higher means more reviews and fewer forgotten words.
-              </p>
-            </div>
-          </Section>
-        ) : (
-          <Skeleton className="h-56 w-full" />
-        )}
-        {profile ? (
-          <Section title="Level">
-            <p className="text-muted-foreground">
-              {profile.level
-                ? `You know roughly the top ${roughRank(profile.level.frontier)} words. Resetting starts the estimate again from your answers.`
-                : "Your level shows up after a round or two of new words."}
-            </p>
-            {profile.level ? (
-              <Button
-                className="justify-self-start"
-                disabled={reset.isPending}
-                onClick={() => reset.mutate({})}
-                variant="outline"
-              >
-                Reset level estimate
-              </Button>
-            ) : null}
-          </Section>
-        ) : null}
-        <Section title="Alphabet">
-          <p className="text-muted-foreground">
-            All 33 letters in six short lessons, with a word for each.
-          </p>
-          <Button
-            className="justify-self-start"
-            nativeButton={false}
-            render={<Link to="/alphabet" />}
-            variant="outline"
-          >
-            Open the alphabet
+        );
+      })}
+    </ListGroup>
+  );
+}
+
+/** Typing DELETE confirms; learning data is deleted too (§7.8). */
+function DeleteDialog({ onClose }: { onClose: () => void }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [typed, setTyped] = useState("");
+  const remove = useMutation(
+    orpc.profile.deleteAccount.mutationOptions({
+      onError: (error) => toast.error(error.message),
+      onSuccess: async () => {
+        await authClient.signOut().catch(() => null);
+        analytics().reset();
+        queryClient.clear();
+        await navigate({ replace: true, to: "/" });
+      },
+    })
+  );
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  const close = () => {
+    dialog.current?.close();
+    onClose();
+  };
+  return (
+    <dialog
+      aria-labelledby="delete-title"
+      className="bg-card text-foreground shadow-raised backdrop:bg-background/80 m-auto grid w-[calc(100%-2rem)] max-w-sm gap-4 rounded-[24px] p-6 backdrop:backdrop-blur-sm"
+      onCancel={close}
+      ref={dialog}
+    >
+      <h2 className="text-xl font-semibold" id="delete-title">
+        Delete your account?
+      </h2>
+      <p className="text-muted-foreground">
+        This deletes your account and everything you’ve learned here: words,
+        reviews and streaks. It can’t be undone.
+      </p>
+      <form
+        className="grid gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (typed === "DELETE") {
+            remove.mutate({ confirm: "DELETE" });
+          }
+        }}
+      >
+        <div className="grid gap-2">
+          <Label htmlFor="confirm-delete">Type DELETE to confirm</Label>
+          <Input
+            autoCapitalize="characters"
+            autoComplete="off"
+            id="confirm-delete"
+            onChange={(event) => setTyped(event.target.value)}
+            value={typed}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Button onClick={close} type="button" variant="outline">
+            Keep it
           </Button>
-        </Section>
-        <DeleteAccount />
+          <Button
+            disabled={typed !== "DELETE" || remove.isPending}
+            type="submit"
+            variant="destructive"
+          >
+            Delete
+          </Button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+function AccountActions() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { data: session } = authClient.useSession();
+  const [deleting, setDeleting] = useState(false);
+  if (!session) {
+    return null;
+  }
+  return (
+    <>
+      <ListGroup>
+        {session.user.isAnonymous ? null : (
+          <ListRow
+            label="Sign out"
+            onClick={async () => {
+              await authClient.signOut();
+              analytics().reset();
+              queryClient.clear();
+              await navigate({ to: "/" });
+            }}
+            tone="primary"
+          />
+        )}
+        <ListRow
+          label="Delete account"
+          onClick={() => setDeleting(true)}
+          tone="danger"
+        />
+      </ListGroup>
+      {deleting ? <DeleteDialog onClose={() => setDeleting(false)} /> : null}
+    </>
+  );
+}
+
+/** Settings (spec §7.8, deck redesign): grouped rows, choices in place. */
+function SettingsPage() {
+  const { data: session } = authClient.useSession();
+  const signedIn = session && !session.user.isAnonymous;
+  return (
+    <AppShell>
+      <div className="mx-auto grid max-w-xl gap-[26px] pt-2 pb-10">
+        <PageHeader title="Settings" />
+        <Profile />
+        <ListGroup>
+          <ListRow
+            chevron
+            label="Rooted Premium"
+            leading={
+              <span className="bg-primary text-primary-foreground grid size-[30px] shrink-0 place-items-center rounded-[8px]">
+                <Sparkles aria-hidden className="size-[17px]" />
+              </span>
+            }
+            search={{ from: "settings" }}
+            to="/premium"
+            value="7 days free"
+          />
+        </ListGroup>
+        <Appearance />
+        <Study />
+        <ListGroup>
+          <ListRow chevron label="The alphabet" to="/alphabet" />
+        </ListGroup>
+        {signedIn ? <Devices /> : null}
+        <AccountActions />
       </div>
     </AppShell>
   );

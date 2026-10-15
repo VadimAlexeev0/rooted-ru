@@ -1,13 +1,15 @@
 import type { ApiOutputs } from "@rooted-ru/client/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Button, Spinner } from "heroui-native";
+import { cn } from "heroui-native";
+import { ArrowRight } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { Container } from "@/components/container";
 import { OptionGroup } from "@/components/option-group";
 import type { Option } from "@/components/option-group";
+import { BigButton } from "@/components/ui/big-button";
 import { newSessionId } from "@/lib/session-id";
 import { orpc, timeZone } from "@/utils/orpc";
 
@@ -106,10 +108,22 @@ export default function Onboarding() {
   return (
     <Container safeTop>
       <View className="flex-1 gap-8 px-5 pb-6">
-        <View className="flex-row items-center justify-between">
-          <Text className="text-muted-foreground font-sans text-sm">
-            {step + 1} of {STEPS.length}
-          </Text>
+        <View className="h-11 flex-row items-center gap-4">
+          <View
+            accessibilityLabel={`Step ${step + 1} of ${STEPS.length}`}
+            accessibilityRole="progressbar"
+            className="flex-1 flex-row gap-1.5"
+          >
+            {STEPS.map((_, index) => (
+              <View
+                className={cn(
+                  "h-1.5 flex-1 rounded-full",
+                  index <= step ? "bg-primary" : "bg-default"
+                )}
+                key={index}
+              />
+            ))}
+          </View>
           <Pressable
             accessibilityRole="button"
             disabled={busy}
@@ -124,7 +138,7 @@ export default function Onboarding() {
         <View className="gap-2">
           <Text
             accessibilityRole="header"
-            className="font-headword text-foreground text-[32px] leading-[38px]"
+            className="font-headword text-foreground text-[32px] leading-[48px]"
           >
             {current.title}
           </Text>
@@ -158,31 +172,22 @@ export default function Onboarding() {
         ) : null}
         <View className="mt-auto flex-row gap-3">
           {step > 0 ? (
-            <Button
+            <BigButton
               isDisabled={busy}
+              label="Back"
               onPress={() => setStep(step - 1)}
-              size="lg"
-              variant="ghost"
-            >
-              <Button.Label>Back</Button.Label>
-            </Button>
+              variant="secondary"
+            />
           ) : null}
-          <Button
+          <BigButton
             className="flex-1"
             isDisabled={!canContinue || busy}
+            label={
+              step === STEPS.length - 1 ? "Start my first round" : "Continue"
+            }
             onPress={next}
-            size="lg"
-          >
-            {busy ? (
-              <Spinner color="default" size="sm" />
-            ) : (
-              <Button.Label>
-                {step === STEPS.length - 1
-                  ? "Start my first round"
-                  : "Continue"}
-              </Button.Label>
-            )}
-          </Button>
+            trailingIcon={ArrowRight}
+          />
         </View>
       </View>
     </Container>

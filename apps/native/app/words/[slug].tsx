@@ -133,7 +133,10 @@ function WordChip({
       href={{ params: { slug: word.slug }, pathname: "/words/[slug]" }}
     >
       <Text>
-        <Stressed className="font-headword text-base" text={word.lemma} />
+        <Stressed
+          className="font-headword text-base leading-[24px]"
+          text={word.lemma}
+        />
         {word.gloss ? (
           <Text className="text-muted-foreground font-sans text-sm">
             {" "}
@@ -207,7 +210,7 @@ function Forms({ word }: { word: WordDetail & object }) {
               {row.cells.map((cell, index) =>
                 cell ? (
                   <Stressed
-                    className="font-headword-regular flex-[1.4] text-base"
+                    className="font-headword-regular flex-[1.4] text-base leading-[24px]"
                     key={index}
                     text={cell}
                   />
@@ -270,7 +273,7 @@ export default function WordScreen() {
         <View className="gap-2">
           <View className="flex-row items-start justify-between gap-3">
             <Stressed
-              className="font-headword shrink text-[44px] leading-[52px]"
+              className="font-headword shrink text-[44px] leading-[66px]"
               text={word.lemma}
             />
             <SaveButton wordId={word.id} />
@@ -341,7 +344,7 @@ export default function WordScreen() {
               className="font-sans-medium text-foreground text-sm"
             >
               Root{" "}
-              <Text className="text-stress font-headword text-base">
+              <Text className="text-stress font-headword text-base leading-[24px]">
                 {wordRoot.root}
               </Text>
               {wordRoot.alternants.length > 0 ? (

@@ -1,4 +1,4 @@
-import { cn, PressableFeedback } from "heroui-native";
+import { cn, PressableFeedback, Spinner } from "heroui-native";
 import type { LucideIcon } from "lucide-react-native";
 import type { ComponentProps } from "react";
 import { Text } from "react-native";
@@ -35,6 +35,7 @@ export function BigButton({
   className,
   icon: Icon,
   isDisabled,
+  isLoading,
   label,
   trailingIcon: TrailingIcon,
   variant = "primary",
@@ -45,27 +46,31 @@ export function BigButton({
   icon?: LucideIcon;
   trailingIcon?: LucideIcon;
   isDisabled?: boolean;
+  isLoading?: boolean;
   className?: string;
 } & Omit<ComponentProps<typeof PressableFeedback>, "children" | "className">) {
   const color = String(useCSSVariable(ICON[variant]));
   return (
     <PressableFeedback
       accessibilityRole="button"
-      accessibilityState={{ disabled: isDisabled }}
+      accessibilityState={{ busy: isLoading, disabled: isDisabled }}
       className={cn(
         "h-14 flex-row items-center justify-center gap-2 rounded-[14px] px-5",
         ROOT[variant],
         isDisabled && "opacity-50",
         className
       )}
-      isDisabled={isDisabled}
+      isDisabled={isDisabled || isLoading}
       {...props}
     >
-      {Icon ? <Icon color={color} size={20} strokeWidth={2} /> : null}
+      {isLoading ? <Spinner color={color} size="sm" /> : null}
+      {Icon && !isLoading ? (
+        <Icon color={color} size={20} strokeWidth={2} />
+      ) : null}
       <Text className={cn("font-sans-semibold text-[17px]", LABEL[variant])}>
         {label}
       </Text>
-      {TrailingIcon ? (
+      {TrailingIcon && !isLoading ? (
         <TrailingIcon color={color} size={20} strokeWidth={2} />
       ) : null}
     </PressableFeedback>

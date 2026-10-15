@@ -1,10 +1,14 @@
 import { summary } from "@rooted-ru/client/study/state";
 import type { StudyState } from "@rooted-ru/client/study/state";
 import { useQuery } from "@tanstack/react-query";
+import * as Haptics from "expo-haptics";
 import { Link, router } from "expo-router";
 import { Button } from "heroui-native";
-import { useState } from "react";
+import { Sprout } from "lucide-react-native";
+import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
+import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
+import { useCSSVariable } from "uniwind";
 
 import { authClient } from "@/lib/auth-client";
 import { newSessionId } from "@/lib/session-id";
@@ -13,6 +17,8 @@ import { orpc, timeZone } from "@/utils/orpc";
 import { Container } from "../container";
 import { StreakDots } from "../streak-dots";
 import { Stressed } from "../stressed";
+import { BigButton } from "../ui/big-button";
+import { SectionLabel } from "../ui/screen-title";
 
 function RecallFigure({
   after,
@@ -23,19 +29,29 @@ function RecallFigure({
 }) {
   if (before === null || before === after) {
     return (
-      <Text className="font-headword-semibold text-foreground text-[40px] leading-[44px]">
+      <Text className="font-headword-semibold text-foreground text-[40px] leading-[60px]">
         {after}
       </Text>
     );
   }
+  // Sibling texts on one baseline: a smaller span nested in the big figure
+  // gets clipped on Android.
   return (
-    <Text
+    <View
       accessibilityLabel={`${before} before, ${after} now`}
-      className="font-headword-semibold text-foreground text-[40px] leading-[44px]"
+      accessible
+      className="flex-row items-baseline gap-2"
     >
-      <Text className="text-muted-foreground text-2xl">{before} → </Text>
-      {after}
-    </Text>
+      <Text className="font-headword-semibold text-muted-foreground text-2xl leading-[36px]">
+        {before}
+      </Text>
+      <Text className="text-muted-foreground font-sans text-xl leading-[30px]">
+        →
+      </Text>
+      <Text className="font-headword-semibold text-foreground text-[40px] leading-[60px]">
+        {after}
+      </Text>
+    </View>
   );
 }
 
@@ -47,7 +63,7 @@ function SaveProgress() {
     return null;
   }
   return (
-    <View className="bg-card border-primary/40 gap-3 rounded-lg border p-5">
+    <View className="bg-card border-primary/40 gap-3 rounded-[16px] border p-4">
       <Text className="font-sans-semibold text-foreground text-base">
         Save your progress
       </Text>
@@ -82,56 +98,45 @@ export function SessionEnd({
   const today = useQuery(
     orpc.study.today.queryOptions({ input: { timeZone: timeZone() } })
   );
+  const primary = useCSSVariable("--accent");
   const { answered, newWords, rememberedShare } = summary(state);
   const after = today.data;
 
+  useEffect(() => {
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  }, []);
+
   return (
-    <Container className="px-4">
-      <View className="flex-1 justify-center gap-8 py-10">
-        <View className="items-center gap-2">
+    <Container safeTop>
+      <View className="flex-1 gap-5 px-5 pt-4 pb-4">
+        <Animated.View
+          className="items-center gap-1"
+          entering={ZoomIn.duration(360).springify()}
+        >
+          <View className="bg-primary/12 mb-2 size-16 items-center justify-center rounded-full">
+            <Sprout color={String(primary)} size={30} strokeWidth={1.5} />
+          </View>
           <Text
             accessibilityRole="header"
-            className="font-headword-semibold text-foreground text-4xl"
+            className="font-headword-semibold text-foreground text-[40px] leading-[60px]"
           >
             Round done.
           </Text>
-          <Text className="text-muted-foreground font-sans">
+          <Text className="text-muted-foreground font-sans-medium text-[15px]">
             {answered} cards
             {rememberedShare === null
               ? ""
               : ` · ${Math.round(rememberedShare * 100)}% remembered`}
           </Text>
-        </View>
-
-        {newWords.length > 0 ? (
-          <View className="gap-3">
-            <Text className="text-foreground font-sans-medium text-sm">
-              New words
-            </Text>
-            <View className="flex-row flex-wrap gap-2">
-              {newWords.map((word) => (
-                <Link
-                  className="bg-card border-border rounded-md border px-3 py-1.5"
-                  href={{
-                    params: { slug: word.slug },
-                    pathname: "/words/[slug]",
-                  }}
-                  key={word.id}
-                >
-                  <Stressed
-                    className="font-headword text-base"
-                    text={word.lemma}
-                  />
-                </Link>
-              ))}
-            </View>
-          </View>
-        ) : null}
+        </Animated.View>
 
         {after ? (
-          <View className="bg-card border-border gap-4 rounded-lg border p-5">
+          <Animated.View
+            className="bg-card border-border gap-4 rounded-[24px] border p-5"
+            entering={FadeInDown.delay(120).duration(280)}
+          >
             <View className="gap-1">
-              <Text className="text-muted-foreground font-sans text-sm">
+              <Text className="text-muted-foreground font-sans-medium text-[13px]">
                 Recall today
               </Text>
               <RecallFigure after={after.recallToday} before={recallBefore} />
@@ -139,33 +144,56 @@ export function SessionEnd({
                 You’d likely recall {after.recallToday} words today.
               </Text>
             </View>
-            <StreakDots week={after.week} />
-          </View>
+            <View className="bg-border h-px" />
+            <View className="flex-row items-center justify-between">
+              <Text className="font-sans-semibold text-foreground text-[15px]">
+                {after.streak > 0 ? `${after.streak}-day streak` : "This week"}
+              </Text>
+              <StreakDots week={after.week} />
+            </View>
+          </Animated.View>
+        ) : null}
+
+        {newWords.length > 0 ? (
+          <Animated.View
+            className="gap-2"
+            entering={FadeInDown.delay(200).duration(280)}
+          >
+            <SectionLabel>New words</SectionLabel>
+            <View className="flex-row flex-wrap gap-2">
+              {newWords.map((word) => (
+                <Link
+                  className="bg-card border-border rounded-full border px-3.5 py-2"
+                  href={{
+                    params: { slug: word.slug },
+                    pathname: "/words/[slug]",
+                  }}
+                  key={word.id}
+                >
+                  <Stressed
+                    className="font-headword text-[17px] leading-[26px]"
+                    text={word.lemma}
+                  />
+                </Link>
+              ))}
+            </View>
+          </Animated.View>
         ) : null}
 
         <SaveProgress />
 
-        <View className="flex-row gap-3">
-          <Button
-            className="flex-1"
+        <View className="mt-auto gap-3">
+          <BigButton label="Done" onPress={() => router.dismissTo("/today")} />
+          <BigButton
+            label="Another round"
             onPress={() =>
               router.replace({
                 params: { id: newSessionId() },
                 pathname: "/study",
               })
             }
-            size="lg"
             variant="secondary"
-          >
-            <Button.Label>Another round</Button.Label>
-          </Button>
-          <Button
-            className="flex-1"
-            onPress={() => router.dismissTo("/today")}
-            size="lg"
-          >
-            <Button.Label>Done</Button.Label>
-          </Button>
+          />
         </View>
       </View>
     </Container>

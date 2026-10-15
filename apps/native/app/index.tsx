@@ -1,9 +1,10 @@
 import { Link } from "expo-router";
-import { Button, Spinner } from "heroui-native";
+import { ArrowRight } from "lucide-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
 
 import { Container } from "@/components/container";
+import { BigButton } from "@/components/ui/big-button";
 import { RootFamily } from "@/components/welcome/root-family";
 import { authClient } from "@/lib/auth-client";
 import { queryClient } from "@/utils/orpc";
@@ -33,7 +34,7 @@ export default function Welcome() {
         </Text>
         <Text
           accessibilityRole="header"
-          className="font-headword text-foreground text-[44px] leading-[46px] tracking-[-1px]"
+          className="font-headword text-foreground text-[44px] leading-[66px] tracking-[-1px]"
         >
           A few minutes a day, and the words stay.
         </Text>
@@ -41,13 +42,13 @@ export default function Welcome() {
           Each word comes back just before you’d forget it, next to the words it
           grows from.
         </Text>
-        <Button isDisabled={starting} onPress={start} size="lg">
-          {starting ? (
-            <Spinner color="default" size="sm" />
-          ) : (
-            <Button.Label>Start learning</Button.Label>
-          )}
-        </Button>
+        <BigButton
+          className="mt-2"
+          isLoading={starting}
+          label="Start learning"
+          onPress={start}
+          trailingIcon={ArrowRight}
+        />
         <View className="flex-row items-center justify-between">
           <Text className="text-muted-foreground font-sans text-sm">
             No account needed.

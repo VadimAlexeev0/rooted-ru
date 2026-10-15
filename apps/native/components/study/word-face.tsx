@@ -12,7 +12,7 @@ export function Headword({ word }: { word: CardWord }) {
     <View className="items-center gap-2">
       <Stressed
         adjustsFontSizeToFit
-        className="font-headword text-center text-[52px] leading-[64px]"
+        className="font-headword text-center text-[52px] leading-[78px]"
         numberOfLines={2}
         text={word.lemma}
       />

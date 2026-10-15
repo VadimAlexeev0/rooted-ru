@@ -1,4 +1,8 @@
-import { roughRank } from "@rooted-ru/client/progress/charts";
+import {
+  recentHistory,
+  roughRank,
+  studiedDays,
+} from "@rooted-ru/client/progress/charts";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Skeleton } from "heroui-native";
@@ -99,7 +103,7 @@ export default function Progress() {
                 <Text className="text-muted-foreground font-sans text-sm">
                   Recall today
                 </Text>
-                <Text className="font-headword-semibold text-foreground text-[52px] leading-[58px]">
+                <Text className="font-headword-semibold text-foreground text-[52px] leading-[78px]">
                   {data.recallToday}
                 </Text>
                 <Text className="text-muted-foreground font-sans text-sm">
@@ -107,7 +111,13 @@ export default function Progress() {
                   recall {data.recallToday} today.
                 </Text>
               </View>
-              <RecallChart history={data.recallHistory} />
+              {studiedDays(data.recallHistory) >= 3 ? (
+                <RecallChart history={recentHistory(data.recallHistory)} />
+              ) : (
+                <Text className="text-muted-foreground font-sans text-[13px]">
+                  The line fills in over your next few days of study.
+                </Text>
+              )}
             </View>
 
             <Panel title="Stages">
@@ -127,7 +137,7 @@ export default function Progress() {
             <Panel title="Level">
               {data.level ? (
                 <View className="gap-1">
-                  <Text className="font-headword text-foreground text-2xl">
+                  <Text className="font-headword text-foreground text-xl leading-[30px]">
                     You know roughly the top {roughRank(data.level.frontier)}{" "}
                     words.
                   </Text>

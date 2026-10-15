@@ -1,4 +1,8 @@
-import { roughRank } from "@rooted-ru/client/progress/charts";
+import {
+  recentHistory,
+  roughRank,
+  studiedDays,
+} from "@rooted-ru/client/progress/charts";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -61,7 +65,13 @@ function Progress() {
               recall {data.recallToday} today.
             </p>
           </div>
-          <RecallChart history={data.recallHistory} />
+          {studiedDays(data.recallHistory) >= 3 ? (
+            <RecallChart history={recentHistory(data.recallHistory)} />
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              The line fills in over your next few days of study.
+            </p>
+          )}
         </section>
 
         <Panel title="Stages">

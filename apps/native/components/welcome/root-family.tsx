@@ -73,7 +73,7 @@ export function RootFamily() {
         ))}
       </Svg>
       <Text
-        className="font-headword text-stress absolute text-[30px]"
+        className="font-headword text-stress absolute text-[30px] leading-[45px]"
         style={{
           left: "50%",
           top: `${((ROOT[1] - 44) / HEIGHT) * 100}%`,
@@ -95,7 +95,10 @@ export function RootFamily() {
               transform: [{ translateX: -64 }],
             }}
           >
-            <Stressed className="font-headword text-xl" text={member.lemma} />
+            <Stressed
+              className="font-headword text-xl leading-[30px]"
+              text={member.lemma}
+            />
             <Text className="text-muted-foreground font-sans text-xs">
               {member.gloss}
             </Text>

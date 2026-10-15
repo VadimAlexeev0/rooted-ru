@@ -21,7 +21,7 @@ export function ScreenTitle({
         ) : null}
         <Text
           accessibilityRole="header"
-          className="font-sans-semibold text-foreground text-[32px] leading-[38px] tracking-tight"
+          className="font-sans-semibold text-foreground text-[32px] leading-[40px] tracking-tight"
         >
           {title}
         </Text>

@@ -36,7 +36,7 @@ export default function Alphabet() {
                   className="bg-card border-border w-[48.5%] gap-1 rounded-lg border p-4"
                   key={letter.lower}
                 >
-                  <Text className="font-headword text-foreground text-[30px] leading-[36px]">
+                  <Text className="font-headword text-foreground text-[30px] leading-[45px]">
                     {letter.upper} {letter.lower}
                   </Text>
                   <Text className="text-muted-foreground font-sans text-sm">
@@ -44,7 +44,7 @@ export default function Alphabet() {
                   </Text>
                   <Text className="font-sans text-sm">
                     <Stressed
-                      className="font-headword text-base"
+                      className="font-headword text-base leading-[24px]"
                       text={letter.example.ru}
                     />
                     <Text className="text-muted-foreground">
@@ -61,7 +61,7 @@ export default function Alphabet() {
                 <Text key={word.ru}>
                   {i > 0 ? ", " : ""}
                   <Stressed
-                    className="font-headword text-base"
+                    className="font-headword text-base leading-[24px]"
                     text={word.ru}
                   />
                   <Text className="text-muted-foreground"> ({word.en})</Text>

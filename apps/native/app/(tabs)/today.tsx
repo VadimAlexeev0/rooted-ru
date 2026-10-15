@@ -82,7 +82,9 @@ function HeaderActions() {
 function Wordmark() {
   return (
     <Text accessibilityLabel="Rooted Russian" className="text-foreground">
-      <Text className="font-headword-semibold text-[22px]">rooted</Text>
+      <Text className="font-headword-semibold text-[22px] leading-[33px]">
+        rooted
+      </Text>
       <Text className="text-muted-foreground font-sans text-base">
         {" "}
         russian
@@ -132,7 +134,7 @@ function RoundCard({
         </Text>
         <Text
           className={cn(
-            "font-headword-semibold text-[64px] leading-[72px]",
+            "font-headword-semibold -my-3 text-[64px] leading-[96px]",
             quiet ? "text-foreground" : "text-hero-foreground"
           )}
         >
@@ -309,7 +311,7 @@ export default function Today() {
                   words you’ve studied.
                 </Text>
               </View>
-              <Text className="font-headword-semibold text-foreground text-[40px] leading-[44px]">
+              <Text className="font-headword-semibold text-foreground text-[40px] leading-[60px]">
                 {data.recallToday}
               </Text>
               <ChevronRight color={String(muted)} size={18} />
@@ -337,7 +339,7 @@ export default function Today() {
                     )}
                   >
                     <Stressed
-                      className="font-headword text-xl"
+                      className="font-headword text-xl leading-[30px]"
                       text={word.lemma}
                     />
                     <Text

@@ -72,7 +72,10 @@ export function WordRow({ first, word }: { word: MarkedWord; first: boolean }) {
         href={{ params: { slug: word.slug }, pathname: "/words/[slug]" }}
       >
         <PressableFeedback className="min-w-0 flex-1 gap-0.5 py-3 pl-4">
-          <Stressed className="font-headword text-xl" text={word.lemma} />
+          <Stressed
+            className="font-headword text-xl leading-[30px]"
+            text={word.lemma}
+          />
           {word.gloss ? (
             <Text
               className="text-muted-foreground font-sans text-[14px]"

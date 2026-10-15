@@ -269,12 +269,12 @@ function Today() {
                 chevron
                 key={word.slug}
                 label={
-                  <span className="flex items-baseline gap-3">
+                  <span className="flex min-w-0 items-baseline gap-3">
                     <Stressed
                       className="font-headword text-[21px]/[30px]"
                       text={word.lemma}
                     />
-                    <span className="text-muted-foreground flex-1 truncate text-[15px]">
+                    <span className="text-muted-foreground min-w-0 flex-1 truncate text-[15px]">
                       {word.gloss}
                     </span>
                   </span>

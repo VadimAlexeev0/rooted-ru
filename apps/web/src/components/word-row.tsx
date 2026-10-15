@@ -1,13 +1,12 @@
-import { Button } from "@rooted-ru/ui/components/button";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { Check, Plus } from "lucide-react";
 
 import { orpc } from "@/utils/orpc";
 
+import { ListGroup, ListRow } from "./list";
 import type { Stage } from "./stage-dot";
-import { StageDot } from "./stage-dot";
+import { StageGlyph } from "./stage-glyph";
 
 export interface MarkedWord {
   id: number;
@@ -18,8 +17,8 @@ export interface MarkedWord {
   queued: boolean;
 }
 
-/** Queue a new word to study next, from any word list (§7.6). */
-function QueueButton({ word }: { word: MarkedWord }) {
+/** A studied word shows its strength; a new one offers "Study" (§7.6). */
+function QueueAction({ word }: { word: MarkedWord }) {
   const queryClient = useQueryClient();
   const queue = useMutation(
     orpc.study.queue.mutationOptions({
@@ -27,47 +26,61 @@ function QueueButton({ word }: { word: MarkedWord }) {
     })
   );
   if (word.stage !== "new") {
-    return <StageDot className="w-24 justify-end" stage={word.stage} />;
+    return <StageGlyph stage={word.stage} />;
   }
   if (word.queued || queue.isSuccess) {
     return (
-      <span className="text-muted-foreground inline-flex w-24 items-center justify-end gap-1 text-sm">
-        <Check aria-hidden className="size-4" /> Queued
+      <span className="text-muted-foreground inline-flex items-center gap-1 text-[13px] font-medium">
+        <Check aria-hidden className="size-[15px]" strokeWidth={2} />
+        Next round
       </span>
     );
   }
   return (
-    <Button
+    <button
       aria-label={`Study ${word.lemma.replaceAll("́", "")} next`}
-      className="w-24"
+      className="bg-primary/10 text-primary hover:bg-primary/15 focus-visible:ring-ring/50 inline-flex h-8 items-center gap-1 rounded-full px-3 text-[13px] font-semibold outline-none focus-visible:ring-2 disabled:opacity-50"
       disabled={queue.isPending}
       onClick={() => queue.mutate({ wordId: word.id })}
-      size="sm"
-      variant="outline"
+      type="button"
     >
-      <Plus /> Study
-    </Button>
+      <Plus aria-hidden className="size-[15px]" strokeWidth={2.25} />
+      Study
+    </button>
   );
 }
 
-/** A word in a list: headword, gloss, and its stage or a Study button. */
-export function WordRow({ word }: { word: MarkedWord }) {
+/** Words as grouped rows: headword over gloss, then strength or Study. */
+export function WordList({
+  header,
+  words,
+}: {
+  words: readonly MarkedWord[];
+  header?: string;
+}) {
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5">
-      <Link
-        className="flex min-w-0 flex-1 items-baseline gap-3 underline-offset-4 hover:underline"
-        params={{ slug: word.slug }}
-        to="/words/$slug"
-      >
-        <Stressed
-          className="font-headword shrink-0 text-lg"
-          text={word.lemma}
+    <ListGroup header={header}>
+      {words.map((word) => (
+        <ListRow
+          accessory={<QueueAction word={word} />}
+          key={word.id}
+          label={
+            <span className="grid min-w-0">
+              <Stressed
+                className="font-headword text-xl/[29px]"
+                text={word.lemma}
+              />
+              {word.gloss ? (
+                <span className="text-muted-foreground truncate text-sm/[19px]">
+                  {word.gloss}
+                </span>
+              ) : null}
+            </span>
+          }
+          params={{ slug: word.slug }}
+          to="/words/$slug"
         />
-        <span className="text-muted-foreground truncate text-sm">
-          {word.gloss}
-        </span>
-      </Link>
-      <QueueButton word={word} />
-    </li>
+      ))}
+    </ListGroup>
   );
 }

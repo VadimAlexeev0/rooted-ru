@@ -12,6 +12,7 @@ export interface Option<T extends string> {
  * segmented row (settings). Arrow keys move between options as usual.
  */
 export function OptionGroup<T extends string>({
+  hideLegend = false,
   layout = "rows",
   legend,
   onChange,
@@ -23,6 +24,7 @@ export function OptionGroup<T extends string>({
   value: T | null;
   onChange: (value: T) => void;
   layout?: "rows" | "segmented";
+  hideLegend?: boolean;
 }) {
   const name = useId();
   const rows = layout === "rows";
@@ -30,14 +32,18 @@ export function OptionGroup<T extends string>({
     <fieldset className="grid gap-2">
       <legend
         className={cn(
-          rows ? "sr-only" : "text-foreground mb-2 text-sm font-medium"
+          rows || hideLegend
+            ? "sr-only"
+            : "text-foreground mb-2 text-sm font-medium"
         )}
       >
         {legend}
       </legend>
       <div
         className={cn(
-          rows ? "grid gap-2" : "bg-muted inline-flex w-fit rounded-md p-1"
+          rows
+            ? "grid gap-2"
+            : "bg-foreground/[0.07] grid auto-cols-fr grid-flow-col rounded-[10px] p-0.5"
         )}
       >
         {options.map((option) => (
@@ -46,7 +52,7 @@ export function OptionGroup<T extends string>({
               "has-[:focus-visible]:ring-ring/50 cursor-pointer transition-colors has-[:focus-visible]:ring-2",
               rows
                 ? "bg-card hover:bg-muted has-[:checked]:border-primary has-[:checked]:ring-primary/30 grid min-h-14 gap-0.5 rounded-md border px-4 py-3 has-[:checked]:ring-1"
-                : "text-muted-foreground has-[:checked]:bg-card has-[:checked]:text-foreground has-[:checked]:shadow-raised rounded-[7px] px-3 py-1.5 text-sm"
+                : "text-foreground has-[:checked]:bg-card grid h-8 place-items-center rounded-lg px-3 text-sm font-medium has-[:checked]:font-semibold has-[:checked]:shadow-[0_1px_3px_rgba(28,33,29,0.12)]"
             )}
             key={option.value}
           >

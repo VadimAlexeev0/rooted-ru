@@ -1,4 +1,5 @@
 import { Link } from "expo-router";
+import { useToast } from "heroui-native";
 import { ArrowRight } from "lucide-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -15,12 +16,17 @@ import { queryClient } from "@/utils/orpc";
  */
 export default function Welcome() {
   const [starting, setStarting] = useState(false);
+  const { toast } = useToast();
 
   const start = async () => {
     setStarting(true);
     const result = await authClient.signIn.anonymous();
     if (result.error) {
       setStarting(false);
+      toast.show({
+        label: result.error.message ?? "Couldn’t start. Try again.",
+        variant: "danger",
+      });
       return;
     }
     await queryClient.invalidateQueries();

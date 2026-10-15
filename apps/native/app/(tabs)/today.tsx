@@ -1,7 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, router } from "expo-router";
 import { cn, PressableFeedback, Skeleton } from "heroui-native";
-import { ArrowRight, ChevronRight, Settings } from "lucide-react-native";
+import {
+  ArrowRight,
+  ChevronRight,
+  Settings,
+  Shuffle,
+} from "lucide-react-native";
 import { useEffect } from "react";
 import { RefreshControl, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -170,6 +175,36 @@ function RoundCard({
 }
 
 /** This week's dots with the streak in words beside them. */
+/** Match needs a few studied words to deal a round. */
+const PRACTICE_MIN_WORDS = 3;
+
+/**
+ * Practice (product spec §7.10) appears once the day's goal is met or
+ * nothing is due, so it never competes with the round that schedules.
+ */
+function PracticeCard() {
+  const primary = useCSSVariable("--accent");
+  const muted = useCSSVariable("--muted");
+  return (
+    <Link asChild href="/practice">
+      <PressableFeedback className="bg-card border-border flex-row items-center gap-4 rounded-[16px] border p-5">
+        <View className="bg-primary/12 size-12 items-center justify-center rounded-full">
+          <Shuffle color={String(primary)} size={22} strokeWidth={1.75} />
+        </View>
+        <View className="flex-1 gap-0.5">
+          <Text className="font-sans-semibold text-foreground text-[17px]">
+            Practice: Match
+          </Text>
+          <Text className="text-muted-foreground font-sans text-[14px] leading-[19px]">
+            Pair words with their meanings. Doesn’t change your schedule.
+          </Text>
+        </View>
+        <ChevronRight color={String(muted)} size={18} />
+      </PressableFeedback>
+    </Link>
+  );
+}
+
 function WeekStrip({
   streak,
   week,
@@ -294,6 +329,12 @@ export default function Today() {
               Nothing is due. Words come back as they start to fade.
             </Text>
           </View>
+        ) : null}
+
+        {!activeSession &&
+        (goalMet || !next) &&
+        data.studiedWords >= PRACTICE_MIN_WORDS ? (
+          <PracticeCard />
         ) : null}
 
         {data.studiedWords > 0 ? (

@@ -36,7 +36,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
-          CORS_ORIGIN: https://dev.rootedrussian.com
+          # Expo Go sends an exp:// origin; dev trusts it so the app runs there.
+          CORS_ORIGIN: https://dev.rootedrussian.com,exp://
 
   seed:
     # Loads the content seed into the dev database after the deploy has applied

@@ -115,6 +115,10 @@ function Screens() {
             }}
           />
           <Stack.Screen
+            name="practice"
+            options={{ headerShown: false, presentation: "fullScreenModal" }}
+          />
+          <Stack.Screen
             name="onboarding"
             options={{ gestureEnabled: false, headerShown: false }}
           />

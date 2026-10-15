@@ -3,6 +3,7 @@ import type { RouterClient } from "@orpc/server";
 import { protectedProcedure, publicProcedure } from "../index";
 import { adminRouter } from "./admin";
 import { collectionsRouter } from "./collections";
+import { practiceRouter } from "./practice";
 import { profileRouter, progressRouter } from "./profile";
 import { sourcesRouter } from "./sources";
 import { studyRouter } from "./study";
@@ -19,6 +20,7 @@ export const appRouter = {
     isAnonymous: context.session.user.isAnonymous ?? false,
     name: context.session.user.name,
   })),
+  practice: practiceRouter,
   profile: profileRouter,
   progress: progressRouter,
   sources: sourcesRouter,

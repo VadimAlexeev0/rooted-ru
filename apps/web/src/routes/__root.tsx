@@ -10,6 +10,7 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { ThemeProvider } from "next-themes";
 
+import { SITE_URL } from "@/lib/site";
 import type { orpc } from "@/utils/orpc";
 
 import appCss from "../index.css?url";
@@ -22,7 +23,10 @@ export interface RouterAppContext {
 export const Route = createRootRouteWithContext<RouterAppContext>()({
   component: RootDocument,
   head: () => ({
-    links: [{ href: appCss, rel: "stylesheet" }],
+    links: [
+      { href: appCss, rel: "stylesheet" },
+      { href: "/favicon.svg", rel: "icon", type: "image/svg+xml" },
+    ],
     meta: [
       { charSet: "utf-8" },
       { content: "width=device-width, initial-scale=1", name: "viewport" },
@@ -31,6 +35,10 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
         content: "A few minutes a day, and the words stay.",
         name: "description",
       },
+      { content: "Rooted Russian", property: "og:site_name" },
+      { content: `${SITE_URL}/og.png`, property: "og:image" },
+      { content: "summary_large_image", name: "twitter:card" },
+      { content: "#f2f4ef", name: "theme-color" },
     ],
   }),
 });

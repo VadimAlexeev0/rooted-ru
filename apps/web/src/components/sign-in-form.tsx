@@ -8,8 +8,6 @@ import { z } from "zod";
 
 import { authClient } from "@/lib/auth-client";
 
-import Loader from "./loader";
-
 export default function SignInForm({
   onSwitchToSignUp,
 }: {
@@ -18,7 +16,6 @@ export default function SignInForm({
   const navigate = useNavigate({
     from: "/",
   });
-  const { isPending } = authClient.useSession();
 
   const form = useForm({
     defaultValues: {
@@ -52,13 +49,9 @@ export default function SignInForm({
     },
   });
 
-  if (isPending) {
-    return <Loader />;
-  }
-
   return (
-    <div className="mx-auto mt-10 w-full max-w-md p-6">
-      <h1 className="mb-6 text-center text-3xl font-bold">Welcome Back</h1>
+    <div className="w-full">
+      <h1 className="font-headword mb-6 text-3xl font-medium">Welcome back</h1>
 
       <form
         onSubmit={(e) => {
@@ -82,7 +75,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-forgot text-sm">
                     {error?.message}
                   </p>
                 ))}
@@ -105,7 +98,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-forgot text-sm">
                     {error?.message}
                   </p>
                 ))}
@@ -115,30 +108,28 @@ export default function SignInForm({
         </div>
 
         <form.Subscribe
-          selector={(state) => ({
-            canSubmit: state.canSubmit,
-            isSubmitting: state.isSubmitting,
-          })}
+          selector={(state) => ({ isSubmitting: state.isSubmitting })}
         >
-          {({ canSubmit, isSubmitting }) => (
+          {({ isSubmitting }) => (
             <Button
               type="submit"
+              size="lg"
               className="w-full"
-              disabled={!canSubmit || isSubmitting}
+              disabled={isSubmitting}
             >
-              {isSubmitting ? "Submitting..." : "Sign In"}
+              {isSubmitting ? "Signing in…" : "Sign in"}
             </Button>
           )}
         </form.Subscribe>
       </form>
 
-      <div className="mt-4 text-center">
+      <div className="mt-4">
         <Button
           variant="link"
           onClick={onSwitchToSignUp}
-          className="text-indigo-600 hover:text-indigo-800"
+          className="text-primary h-auto px-0 py-2"
         >
-          Need an account? Sign Up
+          Create an account instead
         </Button>
       </div>
     </div>

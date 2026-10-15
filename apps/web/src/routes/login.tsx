@@ -1,19 +1,63 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { Stressed } from "@rooted-ru/ui/components/stressed";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { z } from "zod";
 
 import SignInForm from "@/components/sign-in-form";
 import SignUpForm from "@/components/sign-up-form";
+import { SiteHeader } from "@/components/welcome/site-header";
+import { SITE_URL } from "@/lib/site";
+
+const DESCRIPTION =
+  "Sign in to Rooted Russian, or create an account to keep your words and their schedule on every device.";
 
 export const Route = createFileRoute("/login")({
-  component: RouteComponent,
+  component: Login,
+  head: () => ({
+    links: [{ href: `${SITE_URL}/login`, rel: "canonical" }],
+    meta: [
+      { title: "Sign in · Rooted Russian" },
+      { content: DESCRIPTION, name: "description" },
+      { content: "Sign in · Rooted Russian", property: "og:title" },
+      { content: DESCRIPTION, property: "og:description" },
+    ],
+  }),
+  validateSearch: z.object({ mode: z.enum(["signin", "signup"]).optional() }),
 });
 
-function RouteComponent() {
-  const [showSignIn, setShowSignIn] = useState(false);
+function Login() {
+  const { mode = "signin" } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const setMode = (next: "signin" | "signup") =>
+    navigate({ replace: true, search: { mode: next } });
 
-  return showSignIn ? (
-    <SignInForm onSwitchToSignUp={() => setShowSignIn(false)} />
-  ) : (
-    <SignUpForm onSwitchToSignIn={() => setShowSignIn(true)} />
+  return (
+    <>
+      <SiteHeader signIn={false} />
+      <div aria-hidden className="bg-primary/40 h-px w-full" />
+      <main
+        className="mx-auto grid max-w-[1200px] gap-10 px-4 pt-10 pb-20 sm:min-h-[calc(100svh-8rem)] sm:grid-cols-12 sm:content-center sm:px-6"
+        id="main"
+      >
+        <div className="grid content-start gap-4 sm:col-span-5">
+          <Stressed
+            className="font-headword text-[44px]/[52px] font-medium"
+            text="ко́рень"
+          />
+          <p className="text-muted-foreground max-w-sm text-[17px]/[26px]">
+            <span lang="ru">Ко́рень</span> is Russian for root. An account keeps
+            every word you’ve studied, and when each one is due, on any device.
+            If you started without one, your progress moves across when you
+            create it.
+          </p>
+        </div>
+        <div className="border-primary/35 sm:col-span-5 sm:col-start-8 sm:border-l sm:pl-10">
+          {mode === "signin" ? (
+            <SignInForm onSwitchToSignUp={() => setMode("signup")} />
+          ) : (
+            <SignUpForm onSwitchToSignIn={() => setMode("signin")} />
+          )}
+        </div>
+      </main>
+    </>
   );
 }

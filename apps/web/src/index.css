@@ -1,1 +1,40 @@
 @import "@rooted-ru/ui/globals.css";
+
+/* Welcome: roots grow, then words settle (apps/web/DESIGN.md). Only with
+   motion allowed; otherwise everything is drawn from the first frame. */
+@media (prefers-reduced-motion: no-preference) {
+  .root-line {
+    stroke-dasharray: 1;
+    animation: root-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms)
+      both;
+  }
+
+  .root-word {
+    animation: root-settle 400ms cubic-bezier(0.22, 1, 0.36, 1)
+      var(--delay, 0ms) both;
+  }
+}
+
+@keyframes root-grow {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes root-settle {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+::selection {
+  background: color-mix(in oklab, var(--primary) 22%, transparent);
+}

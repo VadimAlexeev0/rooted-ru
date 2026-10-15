@@ -39,7 +39,10 @@ export function describeDevice(userAgent: string | null | undefined): string {
   return browser ?? system ?? "Unknown device";
 }
 
-const RELATIVE = new Intl.RelativeTimeFormat("en-GB", { numeric: "auto" });
+// Plain strings rather than Intl.RelativeTimeFormat, which Hermes lacks.
+function ago(count: number, unit: string): string {
+  return `${count} ${unit}${count === 1 ? "" : "s"} ago`;
+}
 
 /** "Active now", "Active 3 hours ago", "Active yesterday". */
 export function lastActive(at: Date | string, now: Date): string {
@@ -48,11 +51,12 @@ export function lastActive(at: Date | string, now: Date): string {
     return "Active now";
   }
   if (minutes < 60) {
-    return `Active ${RELATIVE.format(-minutes, "minute")}`;
+    return `Active ${ago(minutes, "minute")}`;
   }
   const hours = Math.round(minutes / 60);
   if (hours < 24) {
-    return `Active ${RELATIVE.format(-hours, "hour")}`;
+    return `Active ${ago(hours, "hour")}`;
   }
-  return `Active ${RELATIVE.format(-Math.round(hours / 24), "day")}`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "Active yesterday" : `Active ${ago(days, "day")}`;
 }

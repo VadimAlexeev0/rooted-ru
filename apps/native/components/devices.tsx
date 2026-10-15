@@ -23,7 +23,7 @@ async function unwrap<T>(
 export function Devices() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const muted = useCSSVariable("--muted-foreground");
+  const muted = useCSSVariable("--muted");
   const { data: session } = authClient.useSession();
   const sessions = useQuery({
     queryFn: () => unwrap(authClient.listSessions()),

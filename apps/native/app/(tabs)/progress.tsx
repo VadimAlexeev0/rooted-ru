@@ -9,9 +9,7 @@ import { Skeleton } from "heroui-native";
 import { Sprout } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { RefreshControl, Text, View } from "react-native";
-import { useCSSVariable } from "uniwind";
 
-import { Container } from "@/components/container";
 import {
   ForecastBars,
   RecallChart,
@@ -19,33 +17,52 @@ import {
   StreakCalendar,
 } from "@/components/progress/charts";
 import { BigButton } from "@/components/ui/big-button";
-import { ScreenTitle, SectionLabel } from "@/components/ui/screen-title";
+import { Icon } from "@/components/ui/icon";
+import { Screen } from "@/components/ui/screen";
 import { orpc, timeZone } from "@/utils/orpc";
 
-function Panel({ children, title }: { title: string; children: ReactNode }) {
+/** A section on the page's ground: a small label, an optional aside. */
+function Section({
+  aside,
+  children,
+  title,
+}: {
+  title: string;
+  aside?: string;
+  children: ReactNode;
+}) {
   return (
-    <View className="gap-2">
-      <SectionLabel>{title}</SectionLabel>
-      <View className="bg-card border-border gap-4 rounded-[16px] border p-4">
-        {children}
+    <View className="gap-3">
+      <View className="flex-row items-baseline justify-between gap-3">
+        <Text
+          accessibilityRole="header"
+          className="text-muted-foreground font-sans-semibold text-[13px]"
+        >
+          {title}
+        </Text>
+        {aside ? (
+          <Text className="text-muted-foreground font-sans text-[13px]">
+            {aside}
+          </Text>
+        ) : null}
       </View>
+      {children}
     </View>
   );
 }
 
 /** Before the first round there is nothing honest to chart. */
 function NothingYet() {
-  const primary = useCSSVariable("--accent");
   return (
-    <View className="bg-card border-border items-center gap-4 rounded-[24px] border px-6 py-10">
-      <View className="bg-primary/12 size-14 items-center justify-center rounded-full">
-        <Sprout color={String(primary)} size={26} strokeWidth={1.75} />
+    <View className="items-start gap-4 pt-4">
+      <View className="bg-primary/12 size-12 items-center justify-center rounded-full">
+        <Icon colorClassName="accent-primary" icon={Sprout} size={24} />
       </View>
-      <View className="items-center gap-1">
-        <Text className="font-sans-semibold text-foreground text-center text-xl">
+      <View className="gap-1.5">
+        <Text className="text-foreground font-headword-semibold text-[28px] leading-[39px]">
           Progress starts with a round
         </Text>
-        <Text className="text-muted-foreground text-center font-sans text-[15px] leading-[21px]">
+        <Text className="text-muted-foreground font-sans text-[17px] leading-[24px]">
           After your first round you’ll see how many words you’d recall, how
           they grow from Learning to Rooted, and what’s due next.
         </Text>
@@ -59,7 +76,7 @@ function NothingYet() {
   );
 }
 
-/** Honest progress from the memory model (product spec §7.7). */
+/** Honest progress from the memory model (spec §7.7, deck redesign). */
 export default function Progress() {
   const query = useQuery(
     orpc.progress.get.queryOptions({ input: { timeZone: timeZone() } })
@@ -68,93 +85,85 @@ export default function Progress() {
 
   if (!data) {
     return (
-      <Container safeTop>
-        <View className="gap-4 px-5">
-          <Skeleton className="h-10 w-40 rounded-md" />
-          <Skeleton className="h-48 w-full rounded-xl" />
-          <Skeleton className="h-24 w-full rounded-lg" />
-        </View>
-      </Container>
+      <Screen inTabs title="Progress">
+        <Skeleton className="h-40 w-full rounded-[16px]" />
+        <Skeleton className="h-20 w-full rounded-[16px]" />
+      </Screen>
+    );
+  }
+
+  if (data.studiedWords === 0) {
+    return (
+      <Screen inTabs title="Progress">
+        <NothingYet />
+      </Screen>
     );
   }
 
   return (
-    <Container
-      safeTop
-      scrollViewProps={{
-        refreshControl: (
-          <RefreshControl
-            onRefresh={() => {
-              void query.refetch();
-            }}
-            refreshing={query.isRefetching}
-          />
-        ),
-      }}
+    <Screen
+      className="gap-8"
+      inTabs
+      refreshControl={
+        <RefreshControl
+          onRefresh={async () => {
+            await query.refetch();
+          }}
+          refreshing={query.isRefetching}
+        />
+      }
+      title="Progress"
     >
-      <View className="gap-6 px-5 pb-10">
-        <ScreenTitle title="Progress" />
-
-        {data.studiedWords === 0 ? <NothingYet /> : null}
-        {data.studiedWords === 0 ? null : (
-          <>
-            <View className="bg-card border-border gap-4 rounded-[24px] border p-5">
-              <View className="gap-1">
-                <Text className="text-muted-foreground font-sans text-sm">
-                  Recall today
-                </Text>
-                <Text className="font-headword-semibold text-foreground text-[52px] leading-[78px]">
-                  {data.recallToday}
-                </Text>
-                <Text className="text-muted-foreground font-sans text-sm">
-                  Of the {data.studiedWords} words you’ve studied, you’d likely
-                  recall {data.recallToday} today.
-                </Text>
-              </View>
-              {studiedDays(data.recallHistory) >= 3 ? (
-                <RecallChart history={recentHistory(data.recallHistory)} />
-              ) : (
-                <Text className="text-muted-foreground font-sans text-[13px]">
-                  The line fills in over your next few days of study.
-                </Text>
-              )}
-            </View>
-
-            <Panel title="Stages">
-              <StageBar stages={data.stages} />
-            </Panel>
-
-            <Panel
-              title={data.streak > 0 ? `${data.streak}-day streak` : "Streak"}
-            >
-              <StreakCalendar calendar={data.calendar} />
-            </Panel>
-
-            <Panel title="Due this week">
-              <ForecastBars forecast={data.forecast} />
-            </Panel>
-
-            <Panel title="Level">
-              {data.level ? (
-                <View className="gap-1">
-                  <Text className="font-headword text-foreground text-xl leading-[30px]">
-                    You know roughly the top {roughRank(data.level.frontier)}{" "}
-                    words.
-                  </Text>
-                  <Text className="text-muted-foreground font-sans text-sm">
-                    Measured from how you answer new words, weighted by how
-                    common they are. New words come from just beyond this point.
-                  </Text>
-                </View>
-              ) : (
-                <Text className="text-muted-foreground font-sans text-sm">
-                  Your level shows up after a round or two of new words.
-                </Text>
-              )}
-            </Panel>
-          </>
+      <Section title="Recall today">
+        <View className="-mt-3 flex-row items-center gap-3">
+          <Text className="text-foreground font-headword-semibold text-[64px] leading-[84px] tracking-[-1.2px]">
+            {data.recallToday}
+          </Text>
+          <Text className="text-muted-foreground shrink font-sans text-[17px] leading-[22px]">
+            words you’d likely recall, of {data.studiedWords} studied
+          </Text>
+        </View>
+        {studiedDays(data.recallHistory) >= 3 ? (
+          <RecallChart history={recentHistory(data.recallHistory)} />
+        ) : (
+          <Text className="text-muted-foreground font-sans text-[15px] leading-[21px]">
+            The line fills in over your next few days of study.
+          </Text>
         )}
-      </View>
-    </Container>
+      </Section>
+
+      <Section title="Stages">
+        <StageBar stages={data.stages} />
+      </Section>
+
+      <Section
+        aside={data.streak > 0 ? `${data.streak}-day streak` : undefined}
+        title="Last 16 weeks"
+      >
+        <StreakCalendar calendar={data.calendar} />
+      </Section>
+
+      <Section title="Due this week">
+        <ForecastBars forecast={data.forecast} />
+      </Section>
+
+      <Section title="Level">
+        {data.level ? (
+          <View className="gap-1">
+            <Text className="text-foreground font-headword text-[22px] leading-[31px]">
+              You know roughly the top {roughRank(data.level.frontier)} words.
+            </Text>
+            <Text className="text-muted-foreground font-sans text-[15px] leading-[21px]">
+              Measured from how you answer new words, weighted by how common
+              they are. New words come from just beyond this point.
+            </Text>
+          </View>
+        ) : (
+          <Text className="text-muted-foreground font-sans text-[15px] leading-[21px]">
+            Your level shows up after a round or two of new words.
+          </Text>
+        )}
+      </Section>
+    </Screen>
   );
 }

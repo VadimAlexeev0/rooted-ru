@@ -1,18 +1,21 @@
 import { Button } from "@rooted-ru/ui/components/button";
 import { Link } from "@tanstack/react-router";
-import { Settings } from "lucide-react";
+import { BookOpen, ChartNoAxesColumn, Settings, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 
 import UserMenu from "./user-menu";
 import { Wordmark } from "./wordmark";
 
 const NAV = [
-  { label: "Today", to: "/today" },
-  { label: "Words", to: "/words" },
-  { label: "Progress", to: "/progress" },
+  { icon: Sun, label: "Today", to: "/today" },
+  { icon: BookOpen, label: "Words", to: "/words" },
+  { icon: ChartNoAxesColumn, label: "Progress", to: "/progress" },
 ] as const;
 
-/** Learner pages: a quiet top bar and a centred column (max 720 px). */
+/**
+ * Learner pages: a quiet top bar and a centred column (max 720 px). On
+ * phones the sections move to a bottom tab bar, like the native app.
+ */
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-svh">
@@ -21,7 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link aria-label="Today" to="/today">
             <Wordmark short />
           </Link>
-          <nav aria-label="Main">
+          <nav aria-label="Main" className="hidden sm:block">
             <ul className="flex gap-1">
               {NAV.map((item) => (
                 <li key={item.to}>
@@ -44,6 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <UserMenu />
           <Button
             aria-label="Settings"
+            className="rounded-full"
             nativeButton={false}
             render={<Link to="/settings" />}
             size="icon"
@@ -53,9 +57,31 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-4 pb-16 sm:px-6" id="main">
+      <main className="mx-auto max-w-3xl px-4 pb-28 sm:px-6 sm:pb-16" id="main">
         {children}
       </main>
+      <nav
+        aria-label="Sections"
+        className="bg-background/95 border-border fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+      >
+        <ul className="mx-auto grid max-w-md grid-cols-3">
+          {NAV.map(({ icon: Icon, label, to }) => (
+            <li key={to}>
+              <Link
+                activeProps={{
+                  "aria-current": "page",
+                  className: "text-primary",
+                }}
+                className="text-muted-foreground focus-visible:ring-ring/50 flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                to={to}
+              >
+                <Icon aria-hidden className="size-6" strokeWidth={1.75} />
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }

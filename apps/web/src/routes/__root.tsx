@@ -10,6 +10,7 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { ThemeProvider } from "next-themes";
 
+import { PALETTE_SCRIPT } from "@/lib/palette";
 import { SITE_URL } from "@/lib/site";
 import type { orpc } from "@/utils/orpc";
 
@@ -48,6 +49,9 @@ function RootDocument() {
     <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
+        {/* Applies a saved palette before first paint. */}
+        {/* oxlint-disable-next-line react/no-danger -- a fixed, local string */}
+        <script dangerouslySetInnerHTML={{ __html: PALETTE_SCRIPT }} />
       </head>
       <body>
         {/* Follows the system; settings can override it (design system §8). */}

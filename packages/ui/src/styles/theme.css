@@ -62,6 +62,204 @@
   --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.3);
 }
 
+/* Forest's hero colours (the Today round card). */
+:root {
+  --hero: #1f5a42;
+  --hero-foreground: #ffffff;
+  --hero-button: #ffffff;
+  --hero-button-foreground: #1f5a42;
+}
+
+[data-theme="dark"] {
+  --hero: #2a3a30;
+  --hero-foreground: #ecefe8;
+  --hero-button: #7cc7a0;
+  --hero-button-foreground: #0e1a14;
+}
+
+/* Fjord palette, generated from apps/native/global.css. */
+[data-palette="fjord"] {
+  --background: #eef2f5;
+  --foreground: #161d24;
+  --card: #ffffff;
+  --card-foreground: #161d24;
+  --popover: #ffffff;
+  --popover-foreground: #161d24;
+  --primary: #1f4f7a;
+  --primary-foreground: #ffffff;
+  --secondary: #e1e8ee;
+  --secondary-foreground: #161d24;
+  --muted: #e1e8ee;
+  --muted-foreground: #556270;
+  --accent: #e1e8ee;
+  --accent-foreground: #161d24;
+  --destructive: #a8432d;
+  --border: #d5dde5;
+  --input: #d5dde5;
+  --ring: #1f4f7a;
+  --stress: #9a5414;
+  --stage-learning: #c9822e;
+  --stage-growing: #8fb07a;
+  --stage-solid: #3e8a63;
+  --stage-rooted: #1f5a42;
+  --hero: #1f4f7a;
+  --hero-foreground: #ffffff;
+  --hero-button: #ffffff;
+  --hero-button-foreground: #1f4f7a;
+}
+
+[data-theme="dark"][data-palette="fjord"] {
+  --background: #0f141a;
+  --foreground: #e8edf2;
+  --card: #171e26;
+  --card-foreground: #e8edf2;
+  --popover: #171e26;
+  --popover-foreground: #e8edf2;
+  --primary: #8dbbe8;
+  --primary-foreground: #0b1724;
+  --secondary: #1f2731;
+  --secondary-foreground: #e8edf2;
+  --muted: #1f2731;
+  --muted-foreground: #95a1ae;
+  --accent: #1f2731;
+  --accent-foreground: #e8edf2;
+  --destructive: #e07a62;
+  --border: #28313c;
+  --input: #28313c;
+  --ring: #8dbbe8;
+  --stress: #e9a453;
+  --stage-learning: #e9a453;
+  --stage-growing: #9cc488;
+  --stage-solid: #5fb287;
+  --stage-rooted: #bfe3cd;
+  --hero: #2a3745;
+  --hero-foreground: #e8edf2;
+  --hero-button: #8dbbe8;
+  --hero-button-foreground: #0b1724;
+}
+
+/* Heather palette, generated from apps/native/global.css. */
+[data-palette="heather"] {
+  --background: #f4f0f3;
+  --foreground: #221a21;
+  --card: #ffffff;
+  --card-foreground: #221a21;
+  --popover: #ffffff;
+  --popover-foreground: #221a21;
+  --primary: #6a2d5e;
+  --primary-foreground: #ffffff;
+  --secondary: #ebe3e9;
+  --secondary-foreground: #221a21;
+  --muted: #ebe3e9;
+  --muted-foreground: #665a66;
+  --accent: #ebe3e9;
+  --accent-foreground: #221a21;
+  --destructive: #a8432d;
+  --border: #dfd4dc;
+  --input: #dfd4dc;
+  --ring: #6a2d5e;
+  --stress: #9a5414;
+  --stage-learning: #c9822e;
+  --stage-growing: #8fb07a;
+  --stage-solid: #3e8a63;
+  --stage-rooted: #1f5a42;
+  --hero: #6a2d5e;
+  --hero-foreground: #ffffff;
+  --hero-button: #ffffff;
+  --hero-button-foreground: #6a2d5e;
+}
+
+[data-theme="dark"][data-palette="heather"] {
+  --background: #161115;
+  --foreground: #f1eaf0;
+  --card: #201920;
+  --card-foreground: #f1eaf0;
+  --popover: #201920;
+  --popover-foreground: #f1eaf0;
+  --primary: #dda9d0;
+  --primary-foreground: #22101d;
+  --secondary: #2a2129;
+  --secondary-foreground: #f1eaf0;
+  --muted: #2a2129;
+  --muted-foreground: #a897a5;
+  --accent: #2a2129;
+  --accent-foreground: #f1eaf0;
+  --destructive: #e07a62;
+  --border: #352a33;
+  --input: #352a33;
+  --ring: #dda9d0;
+  --stress: #e9a453;
+  --stage-learning: #e9a453;
+  --stage-growing: #9cc488;
+  --stage-solid: #5fb287;
+  --stage-rooted: #bfe3cd;
+  --hero: #3e303c;
+  --hero-foreground: #f1eaf0;
+  --hero-button: #dda9d0;
+  --hero-button-foreground: #22101d;
+}
+
+/* Graphite palette, generated from apps/native/global.css. */
+[data-palette="graphite"] {
+  --background: #f3f3f1;
+  --foreground: #1a1a19;
+  --card: #ffffff;
+  --card-foreground: #1a1a19;
+  --popover: #ffffff;
+  --popover-foreground: #1a1a19;
+  --primary: #1a1a19;
+  --primary-foreground: #ffffff;
+  --secondary: #e8e8e5;
+  --secondary-foreground: #1a1a19;
+  --muted: #e8e8e5;
+  --muted-foreground: #5f5f5b;
+  --accent: #e8e8e5;
+  --accent-foreground: #1a1a19;
+  --destructive: #a8432d;
+  --border: #dcdcd8;
+  --input: #dcdcd8;
+  --ring: #1a1a19;
+  --stress: #9a5414;
+  --stage-learning: #c9822e;
+  --stage-growing: #8fb07a;
+  --stage-solid: #3e8a63;
+  --stage-rooted: #1f5a42;
+  --hero: #1a1a19;
+  --hero-foreground: #ffffff;
+  --hero-button: #ffffff;
+  --hero-button-foreground: #1a1a19;
+}
+
+[data-theme="dark"][data-palette="graphite"] {
+  --background: #0f0f0f;
+  --foreground: #ededea;
+  --card: #191919;
+  --card-foreground: #ededea;
+  --popover: #191919;
+  --popover-foreground: #ededea;
+  --primary: #ededea;
+  --primary-foreground: #111111;
+  --secondary: #222222;
+  --secondary-foreground: #ededea;
+  --muted: #222222;
+  --muted-foreground: #9e9e9a;
+  --accent: #222222;
+  --accent-foreground: #ededea;
+  --destructive: #e07a62;
+  --border: #2c2c2c;
+  --input: #2c2c2c;
+  --ring: #ededea;
+  --stress: #e9a453;
+  --stage-learning: #e9a453;
+  --stage-growing: #9cc488;
+  --stage-solid: #5fb287;
+  --stage-rooted: #bfe3cd;
+  --hero: #3b3b3a;
+  --hero-foreground: #ededea;
+  --hero-button: #ededea;
+  --hero-button-foreground: #111111;
+}
+
 @theme inline {
   --font-sans: "Golos Text Variable", "Golos Text", system-ui, sans-serif;
   --font-headword: "Literata Variable", "Literata", Georgia, serif;
@@ -90,6 +288,10 @@
   --color-stage-growing: var(--stage-growing);
   --color-stage-solid: var(--stage-solid);
   --color-stage-rooted: var(--stage-rooted);
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-button: var(--hero-button);
+  --color-hero-button-foreground: var(--hero-button-foreground);
   --radius-sm: 0.375rem;
   --radius-md: 0.625rem;
   --radius-lg: var(--radius);

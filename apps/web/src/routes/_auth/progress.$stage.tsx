@@ -1,12 +1,13 @@
-import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { useQuery } from "@tanstack/react-query";
-import { Link, createFileRoute, notFound } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import { AppShell } from "@/components/app-shell";
-import { STAGE_LABELS, StageDot } from "@/components/stage-dot";
+import { ListGroup, ListRow } from "@/components/list";
+import { PageHeader } from "@/components/page-header";
+import { STAGE_LABELS } from "@/components/stage-dot";
+import { StageGlyph } from "@/components/stage-glyph";
 import { orpc } from "@/utils/orpc";
 
 const STAGES = ["learning", "growing", "solid", "rooted"] as const;
@@ -30,9 +31,15 @@ const DUE = new Intl.DateTimeFormat("en-GB", {
   month: "short",
 });
 
-function dueLabel(due: Date) {
-  return due.getTime() <= Date.now() ? "Due now" : `Due ${DUE.format(due)}`;
-}
+const dueLabel = (due: Date) =>
+  due.getTime() <= Date.now() ? "Due now" : DUE.format(due);
+
+const ABOUT: Record<StudiedStage, string> = {
+  growing: "Recalled a few times; the gaps between reviews are widening.",
+  learning: "New or recently forgotten. These come back within days.",
+  rooted: "Held for months. They come back rarely, to stay put.",
+  solid: "Reliable for weeks at a time.",
+};
 
 /** The words in one stage, soonest due first. */
 function StageWords() {
@@ -42,54 +49,48 @@ function StageWords() {
   );
   return (
     <AppShell>
-      <div className="grid gap-6 pt-4">
-        <div className="grid gap-2">
-          <Button
-            className="-ml-2 justify-self-start"
-            nativeButton={false}
-            render={<Link to="/progress" />}
-            size="sm"
-            variant="ghost"
-          >
-            <ArrowLeft /> Progress
-          </Button>
-          <h1 className="flex items-center gap-3 text-[22px]/7 font-semibold">
-            <StageDot showLabel={false} stage={stage} />
-            {STAGE_LABELS[stage]}
-            {data ? (
-              <span className="text-muted-foreground font-normal tabular-nums">
-                {data.total}
-              </span>
-            ) : null}
-          </h1>
-        </div>
-        {data ? null : <Skeleton className="h-64 w-full" />}
+      <div className="grid gap-6">
+        <PageHeader
+          back
+          eyebrow={data ? `${data.total} words` : "\u00A0"}
+          title={STAGE_LABELS[stage]}
+        />
+        <p className="text-muted-foreground -mt-2 flex items-center gap-2.5 text-[15px]">
+          <StageGlyph size={16} stage={stage} />
+          {ABOUT[stage]}
+        </p>
+        {data ? null : <Skeleton className="h-64 w-full rounded-2xl" />}
         {data && data.items.length === 0 ? (
-          <p className="text-muted-foreground">No words here yet.</p>
+          <p className="text-muted-foreground text-[15px]">
+            No words here yet.
+          </p>
         ) : null}
         {data && data.items.length > 0 ? (
-          <ul className="bg-card divide-y rounded-lg border">
+          <ListGroup>
             {data.items.map((word) => (
-              <li key={word.slug}>
-                <Link
-                  className="hover:bg-muted flex items-baseline gap-4 px-4 py-3"
-                  params={{ slug: word.slug }}
-                  to="/words/$slug"
-                >
-                  <Stressed
-                    className="font-headword text-lg"
-                    text={word.lemma}
-                  />
-                  <span className="text-muted-foreground flex-1 truncate text-sm">
-                    {word.gloss}
+              <ListRow
+                key={word.slug}
+                label={
+                  <span className="flex min-w-0 items-baseline gap-3">
+                    <Stressed
+                      className="font-headword text-xl/[29px]"
+                      text={word.lemma}
+                    />
+                    <span className="text-muted-foreground min-w-0 flex-1 truncate text-[15px]">
+                      {word.gloss}
+                    </span>
                   </span>
-                  <span className="text-muted-foreground text-xs">
+                }
+                params={{ slug: word.slug }}
+                to="/words/$slug"
+                value={
+                  <span className="text-muted-foreground text-sm">
                     {dueLabel(word.due)}
                   </span>
-                </Link>
-              </li>
+                }
+              />
             ))}
-          </ul>
+          </ListGroup>
         ) : null}
       </div>
     </AppShell>

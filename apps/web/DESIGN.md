@@ -83,10 +83,6 @@ Per the /awwwards method: production build, `shoot.mjs` (desktop, throttled phon
 
 ## QA log
 
-- **15 Oct 2026, pass 1** (fresh critic, evidence only): 6.7. Login opened on sign-up for
-  "I have an account", the keyboard path stuck on a disabled submit, login was an unstyled form.
-- **Pass 2**: 7.0 (Design 7, Usability 7, Creativity 7, Content 7; Accessibility 8, Responsive 8).
-  Audit 0 FAIL; axe 0 violations; mobile LCP 0.7 to 0.9 s, CLS under 0.04; 60 fps.
-- **Open, to reach 8:** carry the root figure onto sources and login (not only the copy); give
-  the stage section's left column a drawn stem; a second worked family on Welcome; capture the
-  page transition mid-flight on the deployed dev stage (local captures only show the end state).
+- **15 Oct 2026, pass 1** (fresh critic, evidence only): 6.7. Login opened on sign-up for "I have an account", the keyboard path stuck on a disabled submit, login was an unstyled form.
+- **Pass 2**: 7.0 (Design 7, Usability 7, Creativity 7, Content 7; Accessibility 8, Responsive 8). Audit 0 FAIL; axe 0 violations; mobile LCP 0.7 to 0.9 s, CLS under 0.04; 60 fps.
+- **Open, to reach 8:** carry the root figure onto sources and login (not only the copy); give the stage section's left column a drawn stem; a second worked family on Welcome; capture the page transition mid-flight on the deployed dev stage (local captures only show the end state).

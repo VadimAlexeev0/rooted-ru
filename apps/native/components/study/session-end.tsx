@@ -13,7 +13,7 @@ import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { takeFirstRoundOffer } from "@/lib/billing";
 import { haptic } from "@/lib/haptics";
-import { newSessionId } from "@/lib/session-id";
+import { startRound } from "@/lib/round";
 import { orpc, timeZone } from "@/utils/orpc";
 
 import { STAGE_LABELS } from "../stage-dot";
@@ -292,12 +292,7 @@ export function SessionEnd({
         <BigButton
           className="flex-1"
           label="Another round"
-          onPress={() =>
-            router.replace({
-              params: { id: newSessionId() },
-              pathname: "/study",
-            })
-          }
+          onPress={() => startRound({ replace: true })}
           variant="light-primary"
         />
         <BigButton className="flex-1" label="Done" onPress={done} />

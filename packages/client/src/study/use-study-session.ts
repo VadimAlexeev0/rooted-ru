@@ -40,6 +40,43 @@ const conflictReason = (error: unknown): string | null =>
     ? error.message
     : null;
 
+type Started = ReturnType<AppRouterClient["study"]["start"]>;
+
+const prestarted = new Map<string, Started>();
+
+/**
+ * Starts a session before its screen opens (on the Start round press), so
+ * the request overlaps the screen transition. Starting is idempotent per
+ * session id, so the screen picks the same request up or simply asks again.
+ */
+export function prestartSession(
+  client: AppRouterClient,
+  sessionId: string,
+  timeZone: string
+) {
+  const request = client.study.start({ sessionId, timeZone });
+  prestarted.set(sessionId, request);
+  // A failed early start is forgotten; the screen asks again and shows it.
+  const forgetOnFailure = async () => {
+    try {
+      await request;
+    } catch {
+      prestarted.delete(sessionId);
+    }
+  };
+  forgetOnFailure();
+}
+
+function startOrResume(
+  client: AppRouterClient,
+  sessionId: string,
+  timeZone: string
+): Started {
+  const early = prestarted.get(sessionId);
+  prestarted.delete(sessionId);
+  return early ?? client.study.start({ sessionId, timeZone });
+}
+
 /**
  * Runs one study session against the API: starts or resumes it, saves each
  * answer (retrying with the same idempotency key until it lands, never
@@ -67,7 +104,7 @@ export function useStudySession({
     alive.current = true;
     const start = async () => {
       try {
-        const session = await client.study.start({ sessionId, timeZone });
+        const session = await startOrResume(client, sessionId, timeZone);
         if (alive.current) {
           dispatch({ session, type: "loaded" });
         }

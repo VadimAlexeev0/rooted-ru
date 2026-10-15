@@ -1,12 +1,12 @@
 import { ALPHABET } from "@rooted-ru/content";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 
 import { SpeakButton } from "@/components/speak-button";
 import { Stressed } from "@/components/stressed";
 import { BigButton } from "@/components/ui/big-button";
 import { Screen } from "@/components/ui/screen";
-import { newSessionId } from "@/lib/session-id";
+import { startRound } from "@/lib/round";
 
 /** The alphabet primer (product spec §7.1.1): 33 letters in six lessons. */
 export default function Alphabet() {
@@ -80,12 +80,7 @@ export default function Alphabet() {
       {first ? (
         <BigButton
           label="Start my first round"
-          onPress={() =>
-            router.replace({
-              params: { id: newSessionId() },
-              pathname: "/study",
-            })
-          }
+          onPress={() => startRound({ replace: true })}
         />
       ) : null}
     </Screen>

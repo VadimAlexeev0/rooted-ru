@@ -59,7 +59,7 @@ import {
   scheduleReminder,
 } from "@/lib/reminders";
 import type { ReminderTime } from "@/lib/reminders";
-import { newSessionId } from "@/lib/session-id";
+import { startRound } from "@/lib/round";
 import { client, orpc, queryClient, timeZone } from "@/utils/orpc";
 
 type Cyrillic = "yes" | "little" | "no";
@@ -729,7 +729,7 @@ function startFirstRound(alphabetFirst: boolean) {
     router.push({ params: { first: "1" }, pathname: "/alphabet" });
     return;
   }
-  router.push({ params: { id: newSessionId() }, pathname: "/study" });
+  startRound();
 }
 
 /** The last step: builds the learner and their first round, then starts it. */

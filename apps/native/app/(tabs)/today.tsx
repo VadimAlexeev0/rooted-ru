@@ -20,7 +20,7 @@ import { Icon } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list";
 import { Screen } from "@/components/ui/screen";
 import { authClient } from "@/lib/auth-client";
-import { newSessionId } from "@/lib/session-id";
+import { startRound } from "@/lib/round";
 import type { client } from "@/utils/orpc";
 import { orpc, timeZone } from "@/utils/orpc";
 
@@ -194,7 +194,7 @@ function Round({ data, goalMet }: { data: TodayData; goalMet: boolean }) {
       <Mix newWords={next.newWords} reviews={next.reviews + next.learning} />
       <BigButton
         label={goalMet ? "Another round" : "Start round"}
-        onPress={() => study(newSessionId())}
+        onPress={() => startRound()}
         trailingIcon={ArrowRight}
         variant={goalMet ? "secondary" : "primary"}
       />

@@ -11,10 +11,12 @@ export function Headword({ word }: { word: CardWord }) {
   return (
     <View className="items-center gap-2">
       <Stressed
-        className="font-headword text-center text-[44px] leading-[52px]"
+        adjustsFontSizeToFit
+        className="font-headword text-center text-[52px] leading-[78px]"
+        numberOfLines={2}
         text={word.lemma}
       />
-      <Text className="text-muted-foreground font-sans text-sm">
+      <Text className="text-muted-foreground font-sans text-base">
         {word.translit}
       </Text>
       <WordLabels aspect={word.aspect} gender={word.gender} pos={word.pos} />
@@ -22,29 +24,42 @@ export function Headword({ word }: { word: CardWord }) {
   );
 }
 
+/** The main meaning plus two more at most; the word page has the rest. */
+const SHORT_GLOSS = 40;
+
+function sensesShown(senses: readonly string[]) {
+  return (senses[0]?.length ?? 0) <= SHORT_GLOSS ? 3 : 2;
+}
+
+function senseClass(index: number, sense: string) {
+  if (index > 0) {
+    return "text-muted-foreground text-center font-sans text-[15px] leading-[21px]";
+  }
+  return sense.length <= SHORT_GLOSS
+    ? "text-foreground text-center font-sans-medium text-[24px] leading-[30px]"
+    : "text-foreground text-center font-sans text-[18px] leading-[26px]";
+}
+
 /** Meaning, one example and the root link, shown on Intro and after Show. */
 export function WordMeaning({ word }: { word: CardWord }) {
   return (
     <Animated.View
-      className="items-center gap-4"
-      entering={FadeInDown.duration(150)}
+      className="items-center gap-5"
+      entering={FadeInDown.duration(200)}
     >
-      <View className="items-center gap-1">
-        {word.senses.map((sense, index) => (
+      <View className="items-center gap-2">
+        {word.senses.slice(0, sensesShown(word.senses)).map((sense, index) => (
           <Text
-            className={
-              index === 0
-                ? "text-foreground text-center font-sans text-lg"
-                : "text-muted-foreground text-center font-sans text-base"
-            }
+            className={senseClass(index, sense)}
             key={index}
+            numberOfLines={index === 0 ? undefined : 2}
           >
             {sense}
           </Text>
         ))}
       </View>
       {word.example ? (
-        <View className="bg-default w-full gap-1 rounded-lg px-4 py-3">
+        <View className="bg-card border-border w-full gap-1.5 rounded-[16px] border px-5 py-4">
           <Stressed
             className="font-headword-regular text-center text-[17px] leading-[26px]"
             text={word.example.ru}

@@ -11,7 +11,7 @@ export default function NotFoundScreen() {
         <View className="flex-1 items-center justify-center gap-3 px-6">
           <Text
             accessibilityRole="header"
-            className="font-headword text-foreground text-center text-[32px] leading-[38px]"
+            className="font-headword text-foreground text-center text-[32px] leading-[48px]"
           >
             This screen didn’t take root.
           </Text>

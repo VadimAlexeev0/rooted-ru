@@ -50,28 +50,43 @@ export function OptionGroup<T extends string>({
               className={cn(
                 "active:opacity-70",
                 rows
-                  ? "bg-card border-border min-h-14 justify-center gap-0.5 rounded-[10px] border px-4 py-3"
+                  ? "bg-card border-border min-h-16 flex-row items-center gap-3 rounded-[16px] border-2 px-4 py-3"
                   : "rounded-[7px] px-3 py-2",
-                rows && checked && "border-primary border-2",
+                rows && checked && "border-primary bg-primary/8",
                 !rows && checked && "bg-card"
               )}
               key={option.value}
               onPress={() => onChange(option.value)}
             >
-              <Text
-                className={cn(
-                  "font-sans",
-                  rows ? "text-foreground text-base" : "text-sm",
-                  !rows &&
-                    (checked ? "text-foreground" : "text-muted-foreground")
-                )}
-              >
-                {option.label}
-              </Text>
-              {rows && option.hint ? (
-                <Text className="text-muted-foreground font-sans text-sm">
-                  {option.hint}
+              <View className={cn(rows && "flex-1 gap-0.5")}>
+                <Text
+                  className={cn(
+                    rows
+                      ? "text-foreground font-sans-medium text-[17px]"
+                      : "font-sans text-sm",
+                    !rows &&
+                      (checked ? "text-foreground" : "text-muted-foreground")
+                  )}
+                >
+                  {option.label}
                 </Text>
+                {rows && option.hint ? (
+                  <Text className="text-muted-foreground font-sans text-sm">
+                    {option.hint}
+                  </Text>
+                ) : null}
+              </View>
+              {rows ? (
+                <View
+                  className={cn(
+                    "size-6 items-center justify-center rounded-full border-2",
+                    checked ? "border-primary" : "border-border"
+                  )}
+                >
+                  {checked ? (
+                    <View className="bg-primary size-3 rounded-full" />
+                  ) : null}
+                </View>
               ) : null}
             </Pressable>
           );

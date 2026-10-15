@@ -8,14 +8,21 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { Button, Spinner, useToast } from "heroui-native";
-import { X } from "lucide-react-native";
-import { useCallback, useEffect, useMemo } from "react";
-import { Alert, BackHandler, Pressable, Text, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import { Dialog, PressableFeedback, Spinner } from "heroui-native";
+import { Check, Eye, RotateCcw, X } from "lucide-react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { BackHandler, Pressable, ScrollView, Text, View } from "react-native";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  SlideInDown,
+  SlideOutUp,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable } from "uniwind";
 
+import { BigButton } from "@/components/ui/big-button";
 import { client, orpc, timeZone } from "@/utils/orpc";
 
 import { ChoiceList } from "./choice-list";
@@ -26,13 +33,25 @@ import { Headword, WordMeaning } from "./word-face";
 const FEEDBACK_RIGHT_MS = 1200;
 const FEEDBACK_WRONG_MS = 2600;
 
+// Each word rises in from below and the answered one leaves upwards, like a
+// feed. Reanimated skips layout animations under reduced motion.
+const ENTER = SlideInDown.duration(420).easing(Easing.out(Easing.exp));
+const EXIT = SlideOutUp.duration(300).easing(Easing.in(Easing.cubic));
+
+const KIND: Record<StudyCard["prompt"], string> = {
+  check: "Quick check",
+  intro: "New word",
+  recall: "Review",
+};
+
 type Actions = ReturnType<typeof useStudySession>;
 
 function tap() {
-  void Haptics.selectionAsync();
+  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 }
 
-function CheckBody({
+/** The word, centred in the screen: the hero of every card. */
+function CardFace({
   actions,
   card,
   state,
@@ -43,40 +62,41 @@ function CheckBody({
   state: StudyState;
   word: CardWord;
 }) {
-  const feedback = state.feedback?.seq === card.seq ? state.feedback : null;
+  const showMeaning = card.prompt === "intro" || state.revealed;
+  const canReveal = card.prompt === "recall" && !state.revealed;
   return (
-    <>
-      <Headword word={word} />
-      <View className="mt-auto gap-3">
-        <Text
-          accessibilityLiveRegion="polite"
-          className="text-muted-foreground text-center font-sans text-sm"
-        >
-          {feedback?.result.correct === false
-            ? "Not quite. It'll come round again in a moment."
-            : "What does it mean?"}
-        </Text>
-        <ChoiceList
-          correctOption={feedback?.result.correctOption ?? null}
-          disabled={state.pending !== null}
-          onPick={(choice) => {
-            tap();
-            actions.answer({ choice, prompt: "check" });
-          }}
-          options={card.options ?? []}
-          picked={feedback?.choice ?? null}
-        />
-        {feedback ? (
-          <Button onPress={() => actions.advance()} size="lg" variant="ghost">
-            <Button.Label>Continue</Button.Label>
-          </Button>
+    <ScrollView
+      contentContainerClassName="grow justify-center gap-8 px-6 py-6"
+      showsVerticalScrollIndicator={false}
+    >
+      <Pressable
+        accessibilityHint={canReveal ? "Shows the meaning" : undefined}
+        className="items-center gap-5"
+        disabled={!canReveal}
+        onPress={() => {
+          tap();
+          actions.reveal();
+        }}
+      >
+        <View className="bg-default rounded-full px-3 py-1">
+          <Text className="text-muted-foreground font-sans-medium text-xs tracking-wide">
+            {KIND[card.prompt]}
+          </Text>
+        </View>
+        <Headword word={word} />
+        {canReveal ? (
+          <Text className="text-muted-foreground font-sans text-sm">
+            Try to recall it, then tap to check
+          </Text>
         ) : null}
-      </View>
-    </>
+      </Pressable>
+      {showMeaning ? <WordMeaning word={word} /> : null}
+    </ScrollView>
   );
 }
 
-function AnswerButtons({
+/** The fixed bar under the word: what you can do with this card. */
+function AnswerBar({
   actions,
   card,
   state,
@@ -86,113 +106,116 @@ function AnswerButtons({
   state: StudyState;
 }) {
   const busy = state.pending !== null;
+  if (card.prompt === "check") {
+    const feedback = state.feedback?.seq === card.seq ? state.feedback : null;
+    return (
+      <View className="gap-3">
+        <Text
+          accessibilityLiveRegion="polite"
+          className="text-muted-foreground font-sans-medium text-center text-sm"
+        >
+          {feedback?.result.correct === false
+            ? "Not quite. It'll come round again in a moment."
+            : "Which meaning is it?"}
+        </Text>
+        <ChoiceList
+          correctOption={feedback?.result.correctOption ?? null}
+          disabled={busy}
+          onPick={(choice) => {
+            tap();
+            actions.answer({ choice, prompt: "check" });
+          }}
+          options={card.options ?? []}
+          picked={feedback?.choice ?? null}
+        />
+        {feedback ? (
+          <BigButton
+            label="Continue"
+            onPress={() => actions.advance()}
+            variant="secondary"
+          />
+        ) : null}
+      </View>
+    );
+  }
   if (card.prompt === "intro") {
     return (
-      <>
-        <Button
+      <View className="flex-row gap-3">
+        <BigButton
           className="flex-1"
           isDisabled={busy}
-          onPress={() => {
-            tap();
-            actions.answer({ choice: "learn", prompt: "intro" });
-          }}
-          size="lg"
-        >
-          <Button.Label>Learn it</Button.Label>
-        </Button>
-        <Button
-          className="flex-1"
-          isDisabled={busy}
+          label="I know this"
           onPress={() => {
             tap();
             actions.answer({ choice: "know", prompt: "intro" });
           }}
-          size="lg"
           variant="outline"
-        >
-          <Button.Label>I know this</Button.Label>
-        </Button>
-      </>
+        />
+        <BigButton
+          className="flex-1"
+          isDisabled={busy}
+          label="Learn it"
+          onPress={() => {
+            tap();
+            actions.answer({ choice: "learn", prompt: "intro" });
+          }}
+        />
+      </View>
     );
   }
   if (!state.revealed) {
     return (
-      <Button
-        className="flex-1"
+      <BigButton
+        icon={Eye}
+        label="Show meaning"
         onPress={() => {
           tap();
           actions.reveal();
         }}
-        size="lg"
         variant="secondary"
-      >
-        <Button.Label>Show</Button.Label>
-      </Button>
+      />
     );
   }
   return (
-    <>
-      <Button
+    <View className="flex-row gap-3">
+      <BigButton
         className="flex-1"
+        icon={X}
         isDisabled={busy}
+        label="Forgot"
         onPress={() => {
           tap();
           actions.answer({ prompt: "recall", remembered: false });
         }}
-        size="lg"
-        variant="danger-soft"
-      >
-        <Button.Label>Forgot</Button.Label>
-      </Button>
-      <Button
+        variant="forgot"
+      />
+      <BigButton
         className="flex-1"
+        icon={Check}
         isDisabled={busy}
+        label="Remembered"
         onPress={() => {
           tap();
           actions.answer({ prompt: "recall", remembered: true });
         }}
-        size="lg"
-      >
-        <Button.Label>Remembered</Button.Label>
-      </Button>
-    </>
-  );
-}
-
-function CardBody(props: {
-  actions: Actions;
-  card: StudyCard;
-  state: StudyState;
-  word: CardWord;
-}) {
-  const { card, state, word } = props;
-  if (card.prompt === "check") {
-    return <CheckBody {...props} />;
-  }
-  const showMeaning = card.prompt === "intro" || state.revealed;
-  return (
-    <>
-      <Headword word={word} />
-      {showMeaning ? <WordMeaning word={word} /> : null}
-      <View className="mt-auto flex-row gap-3">
-        <AnswerButtons {...props} />
-      </View>
-    </>
+      />
+    </View>
   );
 }
 
 function Notice({ body, title }: { title: string; body: string }) {
   return (
-    <View className="flex-1 justify-center gap-4 px-2">
-      <Text className="text-foreground text-center font-sans text-lg">
+    <View className="flex-1 justify-center gap-3 px-6">
+      <Text className="font-sans-semibold text-foreground text-center text-xl">
         {title}
       </Text>
-      <Text className="text-muted-foreground text-center font-sans">
+      <Text className="text-muted-foreground mb-4 text-center font-sans text-[15px]">
         {body}
       </Text>
-      <Button onPress={() => router.dismissTo("/today")} size="lg">
-        <Button.Label>Back to Today</Button.Label>
-      </Button>
+      <BigButton
+        label="Back to Today"
+        onPress={() => router.dismissTo("/today")}
+      />
     </View>
   );
 }
@@ -204,13 +227,92 @@ function ProgressBar({ done, total }: { done: number; total: number }) {
       accessibilityLabel="Session progress"
       accessibilityRole="progressbar"
       accessibilityValue={{ max: total, min: 0, now: done }}
-      className="bg-default h-1 flex-1 overflow-hidden rounded-full"
+      className="bg-default h-1.5 flex-1 overflow-hidden rounded-full"
     >
       <View
-        className="bg-primary h-1 rounded-full"
+        className="bg-primary h-1.5 rounded-full"
         style={{ width: `${share * 100}%` }}
       />
     </View>
+  );
+}
+
+/** Undo sits in the top bar for a few seconds after each answer. */
+function UndoPill({
+  state,
+  undo,
+}: {
+  state: StudyState;
+  undo: () => Promise<unknown>;
+}) {
+  const foreground = useCSSVariable("--foreground");
+  const key = state.undo ? `${state.undo.seq}:${state.undo.at}` : null;
+  // The answer this pill was hidden for, by a tap or by the undo window ending.
+  const [hiddenFor, setHiddenFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (key === null) {
+      return;
+    }
+    const timer = setTimeout(() => setHiddenFor(key), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [key]);
+  if (key === null || hiddenFor === key) {
+    return null;
+  }
+  return (
+    <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut}>
+      <PressableFeedback
+        accessibilityLabel="Undo last answer"
+        accessibilityRole="button"
+        className="bg-card border-border h-9 flex-row items-center gap-1.5 rounded-full border px-3"
+        onPress={() => {
+          tap();
+          setHiddenFor(key);
+          void undo();
+        }}
+      >
+        <RotateCcw color={String(foreground)} size={14} strokeWidth={2} />
+        <Text className="text-foreground font-sans-medium text-[13px]">
+          Undo
+        </Text>
+      </PressableFeedback>
+    </Animated.View>
+  );
+}
+
+/** "Leave?" in the app's own dialog, not the platform alert. */
+function LeaveDialog({
+  isOpen,
+  onOpenChange,
+}: {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog isOpen={isOpen} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay />
+        <Dialog.Content className="gap-2 rounded-[24px] p-6">
+          <Dialog.Title className="font-sans-semibold text-xl">
+            Leave this round?
+          </Dialog.Title>
+          <Dialog.Description className="font-sans text-[15px]">
+            Your answers so far are saved. You can pick it up again today.
+          </Dialog.Description>
+          <View className="mt-4 gap-2">
+            <BigButton label="Keep going" onPress={() => onOpenChange(false)} />
+            <BigButton
+              label="Leave"
+              onPress={() => {
+                onOpenChange(false);
+                router.dismissTo("/today");
+              }}
+              variant="secondary"
+            />
+          </View>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog>
   );
 }
 
@@ -218,9 +320,9 @@ function ProgressBar({ done, total }: { done: number; total: number }) {
 export function StudySession({ sessionId }: { sessionId: string }) {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
-  const { toast } = useToast();
-  const muted = useCSSVariable("--muted");
+  const foreground = useCSSVariable("--foreground");
   const zone = useMemo(() => timeZone(), []);
+  const [leaving, setLeaving] = useState(false);
   // "Recall today, before → after" on the end screen: read once, before the
   // session's answers refresh the cached Today.
   const recallBefore = useMemo(
@@ -262,40 +364,14 @@ export function StudySession({ sessionId }: { sessionId: string }) {
     return () => clearTimeout(timer);
   }, [state.feedback, advance]);
 
-  // Undo toast after each answer that can still be undone.
-  const undoKey = state.undo ? `${state.undo.seq}:${state.undo.at}` : null;
   const studying = state.status === "studying";
-  useEffect(() => {
-    if (undoKey === null || !studying) {
-      return;
-    }
-    const id = toast.show({
-      actionLabel: "Undo",
-      duration: UNDO_MS,
-      id: "undo",
-      label: "Answer saved",
-      onActionPress: ({ hide }) => {
-        hide("undo");
-        void undo();
-      },
-    });
-    return () => toast.hide(id);
-  }, [undoKey, studying, undo, toast]);
-
   const answeredSome = done > 0 && studying;
   const close = useCallback(() => {
-    if (!answeredSome) {
-      router.dismissTo("/today");
+    if (answeredSome) {
+      setLeaving(true);
       return;
     }
-    Alert.alert(
-      "Leave?",
-      "Your answers so far are saved. You can pick this round up again today.",
-      [
-        { style: "cancel", text: "Keep going" },
-        { onPress: () => router.dismissTo("/today"), text: "Leave" },
-      ]
-    );
+    router.dismissTo("/today");
   }, [answeredSome]);
 
   // Android back asks the same question as the close button.
@@ -313,27 +389,33 @@ export function StudySession({ sessionId }: { sessionId: string }) {
 
   return (
     <View
-      className="bg-background flex-1 px-4"
-      style={{ paddingBottom: insets.bottom + 16, paddingTop: insets.top + 8 }}
+      className="bg-background flex-1"
+      style={{ paddingBottom: insets.bottom + 12, paddingTop: insets.top + 4 }}
     >
-      <View className="flex-row items-center gap-3">
-        <ProgressBar done={done} total={total} />
-        <Pressable
+      <View className="h-12 flex-row items-center gap-3 px-3">
+        <PressableFeedback
           accessibilityLabel="Close"
           accessibilityRole="button"
-          className="size-11 items-center justify-center rounded-full active:opacity-60"
-          hitSlop={8}
+          className="size-11 items-center justify-center rounded-full"
+          hitSlop={6}
           onPress={close}
         >
-          <X color={String(muted)} size={22} />
-        </Pressable>
+          <X color={String(foreground)} size={22} strokeWidth={1.75} />
+        </PressableFeedback>
+        <ProgressBar done={done} total={total} />
+        <View className="min-w-[52px] items-end pr-2">
+          {studying ? <UndoPill state={state} undo={undo} /> : null}
+        </View>
       </View>
-      <Text
-        accessibilityLiveRegion="polite"
-        className="text-muted-foreground min-h-6 text-center font-sans text-sm"
-      >
-        {state.save === "retrying" ? "Couldn't save, retrying…" : ""}
-      </Text>
+      {state.save === "retrying" ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          className="text-muted-foreground text-center font-sans text-[13px]"
+        >
+          Couldn’t save, retrying…
+        </Text>
+      ) : null}
+
       {state.status === "loading" ? (
         <View className="flex-1 items-center justify-center">
           <Spinner />
@@ -348,15 +430,30 @@ export function StudySession({ sessionId }: { sessionId: string }) {
       {state.status === "error" ? (
         <Notice body={state.error ?? ""} title="Something went wrong." />
       ) : null}
+
       {studying && card && word ? (
-        <Animated.View
-          className="bg-card border-border mt-2 flex-1 gap-8 rounded-xl border px-5 pt-10 pb-5"
-          entering={FadeIn.duration(200)}
-          key={card.seq}
-        >
-          <CardBody actions={actions} card={card} state={state} word={word} />
-        </Animated.View>
+        <>
+          <View className="flex-1 overflow-hidden">
+            <Animated.View
+              className="absolute inset-0"
+              entering={ENTER}
+              exiting={EXIT}
+              key={card.seq}
+            >
+              <CardFace
+                actions={actions}
+                card={card}
+                state={state}
+                word={word}
+              />
+            </Animated.View>
+          </View>
+          <View className="px-5 pt-3">
+            <AnswerBar actions={actions} card={card} state={state} />
+          </View>
+        </>
       ) : null}
+      <LeaveDialog isOpen={leaving} onOpenChange={setLeaving} />
     </View>
   );
 }

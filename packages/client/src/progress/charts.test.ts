@@ -4,8 +4,10 @@ import {
   areaPath,
   heatLevel,
   linePath,
+  recentHistory,
   roughRank,
   stageShares,
+  studiedDays,
   weeks,
 } from "./charts";
 
@@ -58,5 +60,18 @@ describe("progress charts", () => {
     expect(
       stageShares({ growing: 0, learning: 0, rooted: 0, solid: 0 })[0]?.share
     ).toBe(0);
+  });
+
+  it("trims recall history to the first studied day, keeping two weeks", () => {
+    const history = Array.from({ length: 90 }, (_, index) => ({
+      recall: index >= 85 ? 5 : 0,
+    }));
+    expect(recentHistory(history)).toHaveLength(14);
+    const longer = Array.from({ length: 90 }, (_, index) => ({
+      recall: index >= 40 ? 5 : 0,
+    }));
+    expect(recentHistory(longer)).toHaveLength(50);
+    expect(recentHistory([{ recall: 0 }, { recall: 0 }], 14)).toHaveLength(2);
+    expect(studiedDays(history)).toBe(5);
   });
 });

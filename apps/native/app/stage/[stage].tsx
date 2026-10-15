@@ -60,7 +60,7 @@ export default function StageWords() {
                   className={`flex-row items-baseline gap-3 px-4 py-3 active:opacity-60 ${index > 0 ? "border-border border-t" : ""}`}
                 >
                   <Stressed
-                    className="font-headword text-lg"
+                    className="font-headword text-lg leading-[27px]"
                     text={word.lemma}
                   />
                   <Text

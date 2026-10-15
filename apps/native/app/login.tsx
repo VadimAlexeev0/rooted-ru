@@ -26,12 +26,12 @@ export default function Login() {
       <View className="gap-6 px-5 pt-4 pb-10">
         <View className="gap-2">
           <Stressed
-            className="font-headword text-stress text-xl"
+            className="font-headword text-stress text-xl leading-[30px]"
             text="ко́рень"
           />
           <Text
             accessibilityRole="header"
-            className="font-headword text-foreground text-[34px] leading-[40px]"
+            className="font-headword text-foreground text-[34px] leading-[51px]"
           >
             {signUp ? "Save your progress" : "Sign in"}
           </Text>

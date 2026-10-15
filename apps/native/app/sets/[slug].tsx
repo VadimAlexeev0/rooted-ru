@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams } from "expo-router";
-import { Button, Skeleton, useToast } from "heroui-native";
+import { Skeleton, useToast } from "heroui-native";
+import { Plus } from "lucide-react-native";
 import { Text, View } from "react-native";
 
 import { Container } from "@/components/container";
+import { SetIcon } from "@/components/set-icon";
+import { BigButton } from "@/components/ui/big-button";
 import { WordList } from "@/components/word-row";
 import { orpc } from "@/utils/orpc";
 
@@ -37,9 +40,9 @@ export default function SetScreen() {
   return (
     <Container>
       <Stack.Screen options={{ title: "" }} />
-      <View className="gap-6 px-4 pt-2 pb-12">
+      <View className="gap-6 px-5 pt-2 pb-12">
         {query.isPending ? (
-          <Skeleton className="h-64 w-full rounded-lg" />
+          <Skeleton className="h-64 w-full rounded-[16px]" />
         ) : null}
         {query.isError ? (
           <Text className="text-foreground font-sans text-lg">
@@ -48,17 +51,20 @@ export default function SetScreen() {
         ) : null}
         {set ? (
           <>
-            <View className="gap-2">
-              <Text className="text-muted-foreground font-sans-medium text-xs tracking-wide uppercase">
-                {set.kind === "situation" ? "Situation" : "Theme"} ·{" "}
-                {set.words.length} words
-              </Text>
-              <Text
-                accessibilityRole="header"
-                className="font-headword text-foreground text-[32px] leading-[38px]"
-              >
-                {set.title}
-              </Text>
+            <View className="gap-3">
+              <SetIcon slug={set.slug} />
+              <View className="gap-0.5">
+                <Text
+                  accessibilityRole="header"
+                  className="font-sans-semibold text-foreground text-[32px] leading-[40px] tracking-tight"
+                >
+                  {set.title}
+                </Text>
+                <Text className="text-muted-foreground font-sans-medium text-sm">
+                  {set.kind === "situation" ? "Situation" : "Theme"} ·{" "}
+                  {set.words.length} words
+                </Text>
+              </View>
               {set.description ? (
                 <Text className="text-muted-foreground font-sans text-base">
                   {set.description}
@@ -66,14 +72,13 @@ export default function SetScreen() {
               ) : null}
             </View>
             <View className="gap-2">
-              <Button
+              <BigButton
+                icon={Plus}
                 isDisabled={fresh.length === 0 || study.isPending}
+                label="Add set to study"
                 onPress={() => study.mutate({ slug })}
-                size="lg"
-              >
-                <Button.Label>Add set to study</Button.Label>
-              </Button>
-              <Text className="text-muted-foreground font-sans text-sm">
+              />
+              <Text className="text-muted-foreground px-1 font-sans text-[13px] leading-[19px]">
                 {fresh.length === 0
                   ? "Every word here is studied or queued."
                   : `${fresh.length} new ${fresh.length === 1 ? "word comes" : "words come"} first in your next rounds, in this order.`}

@@ -2,12 +2,16 @@ import type { WordDetail } from "@rooted-ru/client/api";
 import { formsTables } from "@rooted-ru/client/words/forms";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocalSearchParams } from "expo-router";
-import { Button, Skeleton } from "heroui-native";
+import { PressableFeedback, Skeleton } from "heroui-native";
+import { Bookmark, BookmarkCheck, Plus } from "lucide-react-native";
 import { Text, View } from "react-native";
+import { useCSSVariable } from "uniwind";
 
 import { Container } from "@/components/container";
 import { StageDot } from "@/components/stage-dot";
 import { Stressed } from "@/components/stressed";
+import { BigButton } from "@/components/ui/big-button";
+import { SectionLabel } from "@/components/ui/screen-title";
 import { WordLabels } from "@/components/word-labels";
 import { orpc } from "@/utils/orpc";
 
@@ -31,13 +35,43 @@ function dueLine(due: Date | null) {
 }
 
 function Heading({ children }: { children: string }) {
+  return <SectionLabel>{children}</SectionLabel>;
+}
+
+/** Save or unsave, as a bookmark beside the headword. */
+function SaveButton({ wordId }: { wordId: number }) {
+  const queryClient = useQueryClient();
+  const [primary, foreground] = useCSSVariable(["--accent", "--foreground"]);
+  const { data } = useQuery(
+    orpc.study.word.queryOptions({ input: { wordId } })
+  );
+  const save = useMutation(
+    orpc.words.save.mutationOptions({
+      onSuccess: () => queryClient.invalidateQueries(),
+    })
+  );
+  if (!data) {
+    return null;
+  }
+  const saved = save.isPending ? !data.saved : data.saved;
+  const Icon = saved ? BookmarkCheck : Bookmark;
   return (
-    <Text
-      accessibilityRole="header"
-      className="font-sans-medium text-foreground text-sm"
+    <PressableFeedback
+      accessibilityLabel={saved ? "Saved" : "Save word"}
+      accessibilityRole="button"
+      accessibilityState={{ selected: saved }}
+      className="size-11 items-center justify-center rounded-full"
+      hitSlop={6}
+      isDisabled={save.isPending}
+      onPress={() => save.mutate({ saved: !data.saved, wordId })}
     >
-      {children}
-    </Text>
+      <Icon
+        color={String(saved ? primary : foreground)}
+        fill={saved ? String(primary) : "transparent"}
+        size={22}
+        strokeWidth={1.75}
+      />
+    </PressableFeedback>
   );
 }
 
@@ -53,46 +87,36 @@ function Progress({ wordId }: { wordId: number }) {
   const unqueue = useMutation(
     orpc.study.unqueue.mutationOptions({ onSuccess })
   );
-  const save = useMutation(
-    orpc.words.save.mutationOptions({
-      onSuccess: () => queryClient.invalidateQueries(),
-    })
-  );
   if (!data) {
-    return <Skeleton className="h-12 w-full rounded-lg" />;
+    return <Skeleton className="h-14 w-full rounded-[16px]" />;
   }
   const busy = queue.isPending || unqueue.isPending;
-  const saved = save.isPending ? !data.saved : data.saved;
+  const due = data.stage === "new" ? "Not studied yet" : dueLine(data.due);
   return (
-    <View className="bg-card border-border gap-3 rounded-lg border px-4 py-3">
-      <View className="flex-row items-center gap-3">
+    <View className="gap-3">
+      <View className="bg-card border-border min-h-14 flex-row items-center gap-3 rounded-[16px] border px-4 py-3">
         <StageDot stage={data.stage} />
-        <Text className="text-muted-foreground flex-1 font-sans text-sm">
-          {dueLine(data.due)}
-        </Text>
-        <Button
-          accessibilityState={{ selected: saved }}
-          isDisabled={save.isPending}
-          onPress={() => save.mutate({ saved: !data.saved, wordId })}
-          size="sm"
-          variant="ghost"
-        >
-          <Button.Label>{saved ? "Saved" : "Save"}</Button.Label>
-        </Button>
+        {due ? (
+          <Text className="text-muted-foreground flex-1 text-right font-sans text-sm">
+            {due}
+          </Text>
+        ) : null}
       </View>
       {data.stage === "new" && data.queued ? (
-        <Button
+        <BigButton
           isDisabled={busy}
+          label="Queued · Remove"
           onPress={() => unqueue.mutate({ wordId })}
           variant="outline"
-        >
-          <Button.Label>Queued · Remove</Button.Label>
-        </Button>
+        />
       ) : null}
       {data.stage === "new" && !data.queued ? (
-        <Button isDisabled={busy} onPress={() => queue.mutate({ wordId })}>
-          <Button.Label>Study this word</Button.Label>
-        </Button>
+        <BigButton
+          icon={Plus}
+          isDisabled={busy}
+          label="Study this word"
+          onPress={() => queue.mutate({ wordId })}
+        />
       ) : null}
     </View>
   );
@@ -105,11 +129,14 @@ function WordChip({
 }) {
   return (
     <Link
-      className="border-border rounded-md border px-3 py-1.5"
+      className="bg-card border-border rounded-full border px-3.5 py-2"
       href={{ params: { slug: word.slug }, pathname: "/words/[slug]" }}
     >
       <Text>
-        <Stressed className="font-headword text-base" text={word.lemma} />
+        <Stressed
+          className="font-headword text-base leading-[24px]"
+          text={word.lemma}
+        />
         {word.gloss ? (
           <Text className="text-muted-foreground font-sans text-sm">
             {" "}
@@ -152,7 +179,10 @@ function Forms({ word }: { word: WordDetail & object }) {
     <View className="gap-4">
       <Heading>Forms</Heading>
       {tables.map((table) => (
-        <View className="border-border rounded-lg border" key={table.title}>
+        <View
+          className="bg-card border-border overflow-hidden rounded-[16px] border"
+          key={table.title}
+        >
           <Text className="text-muted-foreground font-sans-medium px-4 pt-3 text-xs">
             {table.title}
           </Text>
@@ -180,7 +210,7 @@ function Forms({ word }: { word: WordDetail & object }) {
               {row.cells.map((cell, index) =>
                 cell ? (
                   <Stressed
-                    className="font-headword-regular flex-[1.4] text-base"
+                    className="font-headword-regular flex-[1.4] text-base leading-[24px]"
                     key={index}
                     text={cell}
                   />
@@ -239,12 +269,15 @@ export default function WordScreen() {
 
   return (
     <Container>
-      <View className="gap-8 px-4 pt-2 pb-12">
+      <View className="gap-7 px-5 pt-2 pb-12">
         <View className="gap-2">
-          <Stressed
-            className="font-headword text-[44px] leading-[52px]"
-            text={word.lemma}
-          />
+          <View className="flex-row items-start justify-between gap-3">
+            <Stressed
+              className="font-headword shrink text-[44px] leading-[66px]"
+              text={word.lemma}
+            />
+            <SaveButton wordId={word.id} />
+          </View>
           <Text className="text-muted-foreground font-sans text-sm">
             {word.translit}
             {word.ipa ? ` · ${word.ipa}` : null}
@@ -260,20 +293,26 @@ export default function WordScreen() {
 
         <View className="gap-2">
           <Heading>Meaning</Heading>
-          {word.senses.map((sense, index) => (
-            <Text
-              className="text-foreground font-sans text-base"
-              key={sense.id}
-            >
-              {index + 1}. {sense.gloss}
-              {sense.labels.length > 0 ? (
-                <Text className="text-muted-foreground font-sans text-sm">
-                  {" "}
-                  ({sense.labels.join(", ")})
+          <View className="bg-card border-border gap-3 rounded-[16px] border p-4">
+            {word.senses.map((sense, index) => (
+              <Text
+                className="text-foreground font-sans text-base leading-[23px]"
+                key={sense.id}
+              >
+                <Text className="text-muted-foreground font-sans-medium">
+                  {index + 1}
+                  {"  "}
                 </Text>
-              ) : null}
-            </Text>
-          ))}
+                {sense.gloss}
+                {sense.labels.length > 0 ? (
+                  <Text className="text-muted-foreground font-sans text-sm">
+                    {" "}
+                    ({sense.labels.join(", ")})
+                  </Text>
+                ) : null}
+              </Text>
+            ))}
+          </View>
         </View>
 
         <Chips title="Aspect partner" words={word.aspectPartners} />
@@ -283,7 +322,7 @@ export default function WordScreen() {
             <Heading>Examples</Heading>
             {word.examples.map((example) => (
               <View
-                className="bg-default gap-1 rounded-lg px-4 py-3"
+                className="bg-card border-border gap-1 rounded-[16px] border px-4 py-3.5"
                 key={example.id}
               >
                 <Stressed
@@ -305,7 +344,7 @@ export default function WordScreen() {
               className="font-sans-medium text-foreground text-sm"
             >
               Root{" "}
-              <Text className="text-stress font-headword text-base">
+              <Text className="text-stress font-headword text-base leading-[24px]">
                 {wordRoot.root}
               </Text>
               {wordRoot.alternants.length > 0 ? (

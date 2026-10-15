@@ -11,6 +11,8 @@ const AnimatedView = createAnimatedComponent(View);
 type Props = AnimatedProps<ViewProps> & {
   className?: string;
   isScrollable?: boolean;
+  /** Pads below the status bar, for screens without a navigation header. */
+  safeTop?: boolean;
   scrollViewProps?: Omit<ScrollViewProps, "contentContainerStyle">;
 };
 
@@ -18,6 +20,7 @@ export function Container({
   children,
   className,
   isScrollable = true,
+  safeTop = false,
   scrollViewProps,
   ...props
 }: PropsWithChildren<Props>) {
@@ -28,6 +31,7 @@ export function Container({
       className={cn("bg-background flex-1", className)}
       style={{
         paddingBottom: insets.bottom,
+        paddingTop: safeTop ? insets.top + 12 : 0,
       }}
       {...props}
     >

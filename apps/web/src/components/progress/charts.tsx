@@ -27,7 +27,7 @@ const dateOf = (day: string) => new Date(`${day}T00:00:00Z`);
 
 const BOX = { height: 120, width: 600 };
 
-/** Recall at the end of each of the last 90 days. */
+/** Recall at the end of each day since the learner started (up to 90). */
 export function RecallChart({
   history,
 }: {
@@ -45,7 +45,7 @@ export function RecallChart({
         viewBox={`0 0 ${BOX.width} ${BOX.height}`}
       >
         <title>
-          {`Recall over the last 90 days, from ${first?.recall ?? 0} to ${last?.recall ?? 0} words.`}
+          {`Recall since ${first ? SHORT_DATE.format(dateOf(first.date)) : "you started"}, from ${first?.recall ?? 0} to ${last?.recall ?? 0} words.`}
         </title>
         <line
           className="stroke-border"

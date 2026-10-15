@@ -9,14 +9,20 @@ import {
   TextField,
   useToast,
 } from "heroui-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 
 import { Container } from "@/components/container";
-import { OptionGroup } from "@/components/option-group";
-import { loadAppearance, setAppearance } from "@/lib/appearance";
-import type { Appearance } from "@/lib/appearance";
+import { PalettePicker } from "@/components/palette-picker";
+import { SectionLabel } from "@/components/ui/screen-title";
+import { Segmented } from "@/components/ui/segmented";
+import {
+  currentAppearance,
+  setAppearance,
+  setPalette as savePalette,
+} from "@/lib/appearance";
+import type { Appearance, Palette } from "@/lib/appearance";
 import { authClient } from "@/lib/auth-client";
 import { orpc } from "@/utils/orpc";
 
@@ -27,13 +33,13 @@ const APPEARANCE = [
 ] as const;
 
 const LENGTHS = [
-  { label: "Short · 10", value: "short" },
-  { label: "Standard · 20", value: "standard" },
-  { label: "Long · 40", value: "long" },
+  { label: "10", value: "short" },
+  { label: "20", value: "standard" },
+  { label: "40", value: "long" },
 ] as const;
 
 const GOALS = [
-  { label: "1 round", value: "1" },
+  { label: "1", value: "1" },
   { label: "2", value: "2" },
   { label: "3", value: "3" },
 ] as const;
@@ -47,13 +53,37 @@ const RECALL = [
 
 function Section({ children, title }: { title: string; children: ReactNode }) {
   return (
-    <View className="bg-card border-border gap-5 rounded-lg border p-5">
-      <Text
-        accessibilityRole="header"
-        className="font-sans-semibold text-foreground text-lg"
-      >
-        {title}
-      </Text>
+    <View className="gap-2">
+      <SectionLabel>{title}</SectionLabel>
+      <View className="bg-card border-border gap-5 rounded-[16px] border p-4">
+        {children}
+      </View>
+    </View>
+  );
+}
+
+/** One setting: its name, an optional hint, then the control. */
+function Setting({
+  children,
+  hint,
+  label,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <View className="gap-2.5">
+      <View className="gap-0.5">
+        <Text className="text-foreground font-sans-medium text-[15px]">
+          {label}
+        </Text>
+        {hint ? (
+          <Text className="text-muted-foreground font-sans text-[13px]">
+            {hint}
+          </Text>
+        ) : null}
+      </View>
       {children}
     </View>
   );
@@ -169,13 +199,12 @@ function DeleteAccount() {
 export default function Settings() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const [choice, setChoice] = useState<Appearance>("system");
-  useEffect(() => {
-    const load = async () => {
-      setChoice(await loadAppearance());
-    };
-    void load();
-  }, []);
+  const [choice, setChoice] = useState<Appearance>(
+    () => currentAppearance().appearance
+  );
+  const [palette, setPalette] = useState<Palette>(
+    () => currentAppearance().palette
+  );
   const { data: profile } = useQuery(orpc.profile.get.queryOptions());
   const onSuccess = (next: NonNullable<typeof profile>) => {
     queryClient.setQueryData(orpc.profile.get.queryKey(), next);
@@ -199,40 +228,54 @@ export default function Settings() {
 
   return (
     <Container>
-      <View className="gap-6 px-4 pt-2 pb-12">
+      <View className="gap-6 px-5 pt-2 pb-12">
         <Account />
         <Section title="Appearance">
-          <OptionGroup
-            layout="segmented"
-            legend="Theme"
-            onChange={(next) => {
-              setChoice(next);
-              void setAppearance(next);
-            }}
-            options={APPEARANCE}
-            value={choice}
-          />
+          <Setting label="Palette">
+            <PalettePicker
+              onChange={(next) => {
+                setPalette(next);
+                void savePalette(next);
+              }}
+              value={palette}
+            />
+          </Setting>
+          <Setting label="Mode">
+            <Segmented
+              label="Mode"
+              onChange={(next) => {
+                setChoice(next);
+                void setAppearance(next);
+              }}
+              options={APPEARANCE}
+              value={choice}
+            />
+          </Setting>
         </Section>
         {profile ? (
           <Section title="Study">
-            <OptionGroup
-              layout="segmented"
-              legend="Round length"
-              onChange={(sessionLength) => update.mutate({ sessionLength })}
-              options={LENGTHS}
-              value={profile.sessionLength}
-            />
-            <OptionGroup
-              layout="segmented"
-              legend="Daily goal"
-              onChange={(goal) => update.mutate({ dailyGoal: Number(goal) })}
-              options={GOALS}
-              value={String(profile.dailyGoal) as "1" | "2" | "3"}
-            />
-            <View className="gap-1">
-              <OptionGroup
-                layout="segmented"
-                legend="Target recall"
+            <Setting label="Round length" hint="Words per round">
+              <Segmented
+                label="Round length"
+                onChange={(sessionLength) => update.mutate({ sessionLength })}
+                options={LENGTHS}
+                value={profile.sessionLength}
+              />
+            </Setting>
+            <Setting label="Daily goal" hint="Rounds a day">
+              <Segmented
+                label="Daily goal"
+                onChange={(goal) => update.mutate({ dailyGoal: Number(goal) })}
+                options={GOALS}
+                value={String(profile.dailyGoal) as "1" | "2" | "3"}
+              />
+            </Setting>
+            <Setting
+              hint="Higher means more reviews and fewer forgotten words."
+              label="Target recall"
+            >
+              <Segmented
+                label="Target recall"
                 onChange={(value) =>
                   update.mutate({ targetRecall: Number(value) })
                 }
@@ -245,13 +288,10 @@ export default function Settings() {
                     | "0.95"
                 }
               />
-              <Text className="text-muted-foreground font-sans text-sm">
-                Higher means more reviews and fewer forgotten words.
-              </Text>
-            </View>
+            </Setting>
           </Section>
         ) : (
-          <Skeleton className="h-56 w-full rounded-lg" />
+          <Skeleton className="h-56 w-full rounded-[16px]" />
         )}
         {profile ? (
           <Section title="Level">

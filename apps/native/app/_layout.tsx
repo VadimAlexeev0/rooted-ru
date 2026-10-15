@@ -19,14 +19,15 @@ import {
   Stack,
   ThemeProvider,
 } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import * as SystemUI from "expo-system-ui";
 import { HeroUINativeProvider } from "heroui-native";
 import { useEffect, useMemo } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useCSSVariable, useUniwind } from "uniwind";
 
-import { AppThemeProvider } from "@/contexts/app-theme-context";
-import { restoreAppearance } from "@/lib/appearance";
+import { isDarkTheme, restoreAppearance } from "@/lib/appearance";
 import { authClient } from "@/lib/auth-client";
 import { queryClient } from "@/utils/orpc";
 
@@ -42,8 +43,13 @@ function useNavigationTheme() {
     "--border",
     "--accent",
   ]);
+  // The window behind every screen (and under the status bar) is birch,
+  // not the platform white.
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(String(background));
+  }, [background]);
   return useMemo(() => {
-    const base = theme === "dark" ? DarkTheme : DefaultTheme;
+    const base = isDarkTheme(theme) ? DarkTheme : DefaultTheme;
     return {
       ...base,
       colors: {
@@ -72,7 +78,12 @@ function Screens() {
   const navigationTheme = useNavigationTheme();
 
   useEffect(() => {
-    void restoreAppearance();
+    let stop: (() => void) | undefined;
+    const restore = async () => {
+      stop = await restoreAppearance();
+    };
+    void restore();
+    return () => stop?.();
   }, []);
 
   useEffect(() => {
@@ -91,6 +102,7 @@ function Screens() {
   // signing out).
   return (
     <ThemeProvider value={navigationTheme}>
+      <StatusBar style={navigationTheme.dark ? "light" : "dark"} />
       <Stack screenOptions={{ headerShadowVisible: false }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -126,11 +138,9 @@ export default function Layout() {
     <QueryClientProvider client={queryClient}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <KeyboardProvider>
-          <AppThemeProvider>
-            <HeroUINativeProvider>
-              <Screens />
-            </HeroUINativeProvider>
-          </AppThemeProvider>
+          <HeroUINativeProvider>
+            <Screens />
+          </HeroUINativeProvider>
         </KeyboardProvider>
       </GestureHandlerRootView>
     </QueryClientProvider>

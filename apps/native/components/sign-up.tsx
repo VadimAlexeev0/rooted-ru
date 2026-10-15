@@ -1,19 +1,12 @@
 import { useForm } from "@tanstack/react-form";
 import { router } from "expo-router";
-import {
-  Button,
-  FieldError,
-  Input,
-  Label,
-  Spinner,
-  TextField,
-  useToast,
-} from "heroui-native";
+import { FieldError, Input, Label, TextField, useToast } from "heroui-native";
 import { useRef } from "react";
 import type { TextInput } from "react-native";
 import { View } from "react-native";
 import { z } from "zod";
 
+import { BigButton } from "@/components/ui/big-button";
 import { authClient } from "@/lib/auth-client";
 import { queryClient } from "@/utils/orpc";
 
@@ -124,6 +117,7 @@ export function SignUp() {
                     <TextField>
                       <Label>Name</Label>
                       <Input
+                        className="h-12 rounded-[14px]"
                         value={field.state.value}
                         onBlur={field.handleBlur}
                         onChangeText={field.handleChange}
@@ -145,6 +139,7 @@ export function SignUp() {
                     <TextField>
                       <Label>Email</Label>
                       <Input
+                        className="h-12 rounded-[14px]"
                         ref={emailInputRef}
                         value={field.state.value}
                         onBlur={field.handleBlur}
@@ -169,6 +164,7 @@ export function SignUp() {
                     <TextField>
                       <Label>Password</Label>
                       <Input
+                        className="h-12 rounded-[14px]"
                         ref={passwordInputRef}
                         value={field.state.value}
                         onBlur={field.handleBlur}
@@ -184,17 +180,15 @@ export function SignUp() {
                   )}
                 </form.Field>
 
-                <Button
+                <BigButton
+                  className="mt-2"
+
+                  isLoading={isSubmitting}
+
+                  label="Create account"
+
                   onPress={form.handleSubmit}
-                  isDisabled={isSubmitting}
-                  className="mt-1"
-                >
-                  {isSubmitting ? (
-                    <Spinner size="sm" color="default" />
-                  ) : (
-                    <Button.Label>Create account</Button.Label>
-                  )}
-                </Button>
+                />
               </View>
             </>
           );

@@ -29,6 +29,25 @@ export function areaPath(values: readonly number[], box: Box): string {
 }
 
 /** 0 for no sessions, then 1–3 by how many were finished that day. */
+/**
+ * The recall history from the learner's first studied day, but never fewer
+ * than `minDays` points, so a new learner's chart isn't 90 days of zeros.
+ */
+export function recentHistory<T extends { recall: number }>(
+  history: readonly T[],
+  minDays = 14
+): T[] {
+  const first = history.findIndex((point) => point.recall > 0);
+  if (first === -1) {
+    return history.slice(-minDays);
+  }
+  return history.slice(Math.min(first, Math.max(history.length - minDays, 0)));
+}
+
+/** Days with any recall: below a few, a line says nothing yet. */
+export const studiedDays = (history: readonly { recall: number }[]) =>
+  history.filter((point) => point.recall > 0).length;
+
 export const heatLevel = (sessions: number): 0 | 1 | 2 | 3 =>
   Math.min(3, Math.max(0, sessions)) as 0 | 1 | 2 | 3;
 

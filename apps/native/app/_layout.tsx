@@ -1,3 +1,4 @@
+import "@/lib/polyfills";
 import "@/global.css";
 import {
   GolosText_400Regular,
@@ -107,6 +108,7 @@ function Screens() {
           />
           <Stack.Screen name="words/[slug]" options={{ title: "" }} />
           <Stack.Screen name="stage/[stage]" options={{ title: "" }} />
+          <Stack.Screen name="sets/[slug]" options={{ title: "" }} />
           <Stack.Screen name="settings" options={{ title: "Settings" }} />
           <Stack.Screen name="alphabet" options={{ title: "The alphabet" }} />
         </Stack.Protected>

@@ -1,3 +1,4 @@
+import type { ApiOutputs } from "@rooted-ru/client/api";
 import { Button } from "@rooted-ru/ui/components/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -8,6 +9,8 @@ import { OptionGroup } from "@/components/option-group";
 import type { Option } from "@/components/option-group";
 import { Wordmark } from "@/components/wordmark";
 import { orpc, timeZone } from "@/utils/orpc";
+
+type ProfileView = ApiOutputs["profile"]["get"];
 
 export const Route = createFileRoute("/_auth/onboarding")({
   component: Onboarding,
@@ -59,8 +62,12 @@ function Onboarding() {
   const [starting, setStarting] = useState<StartingPoint | null>(null);
   const [goal, setGoal] = useState<Goal>("1");
 
-  const firstRound = async (next: { cyrillic: Cyrillic | null }) => {
-    await queryClient.invalidateQueries({ queryKey: orpc.key() });
+  // Cache the new profile first, so Today's onboarding check can't bounce
+  // the learner back here while it refetches.
+  const firstRound = async (profile: ProfileView) => {
+    queryClient.setQueryData(orpc.profile.get.queryKey(), profile);
+    void queryClient.invalidateQueries({ queryKey: orpc.study.key() });
+    const next = { cyrillic: profile.cyrillic };
     if (next.cyrillic === "no") {
       await navigate({ search: { first: true }, to: "/alphabet" });
       return;
@@ -77,7 +84,7 @@ function Onboarding() {
   const skip = useMutation(
     orpc.profile.skipOnboarding.mutationOptions({
       onError: (error) => toast.error(error.message),
-      onSuccess: () => firstRound({ cyrillic: null }),
+      onSuccess: (profile) => firstRound({ ...profile, cyrillic: null }),
     })
   );
 

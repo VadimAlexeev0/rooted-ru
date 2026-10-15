@@ -1,5 +1,9 @@
 import type { Database } from "@rooted-ru/db";
-import { studyQueue, userWordState } from "@rooted-ru/db/schema/study";
+import {
+  savedWord,
+  studyQueue,
+  userWordState,
+} from "@rooted-ru/db/schema/study";
 import { deriveStage } from "@rooted-ru/study-engine";
 import type { Stage } from "@rooted-ru/study-engine";
 import { and, eq } from "drizzle-orm";
@@ -12,6 +16,8 @@ export interface WordProgress {
   due: Date | null;
   /** Waiting in the learner's "Study this word" queue. */
   queued: boolean;
+  /** Bookmarked on the Words tab. */
+  saved: boolean;
 }
 
 /** The learner's stage line for word detail (product spec §7.5). */
@@ -20,7 +26,7 @@ export async function wordProgress(
   userId: string,
   wordId: number
 ): Promise<WordProgress> {
-  const [[state], [queued]] = await db.batch([
+  const [[state], [queued], [saved]] = await db.batch([
     db
       .select()
       .from(userWordState)
@@ -33,12 +39,18 @@ export async function wordProgress(
       .from(studyQueue)
       .where(and(eq(studyQueue.userId, userId), eq(studyQueue.wordId, wordId)))
       .limit(1),
+    db
+      .select({ wordId: savedWord.wordId })
+      .from(savedWord)
+      .where(and(eq(savedWord.userId, userId), eq(savedWord.wordId, wordId)))
+      .limit(1),
   ]);
   const profile = (await loadProfile(db, userId)) ?? defaultProfile(userId);
   const wordState = state ? toWordState(state) : null;
   return {
     due: wordState?.due ?? null,
     queued: Boolean(queued),
+    saved: Boolean(saved),
     stage: deriveStage(wordState, configFor(profile)),
   };
 }

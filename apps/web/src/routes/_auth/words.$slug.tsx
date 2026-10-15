@@ -5,6 +5,7 @@ import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { Bookmark, BookmarkCheck } from "lucide-react";
 
 import { AppShell } from "@/components/app-shell";
 import { StageDot } from "@/components/stage-dot";
@@ -43,6 +44,11 @@ function Progress({ wordId }: { wordId: number }) {
   const onSuccess = () =>
     queryClient.invalidateQueries({ queryKey: orpc.study.key() });
   const queue = useMutation(orpc.study.queue.mutationOptions({ onSuccess }));
+  const save = useMutation(
+    orpc.words.save.mutationOptions({
+      onSuccess: () => queryClient.invalidateQueries(),
+    })
+  );
   const unqueue = useMutation(
     orpc.study.unqueue.mutationOptions({ onSuccess })
   );
@@ -51,6 +57,7 @@ function Progress({ wordId }: { wordId: number }) {
     return <Skeleton className="h-10 w-full" />;
   }
   const busy = queue.isPending || unqueue.isPending;
+  const saved = save.isPending ? !data.saved : data.saved;
   return (
     <div className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
       <div className="flex items-center gap-3">
@@ -59,20 +66,31 @@ function Progress({ wordId }: { wordId: number }) {
           {dueLine(data.due)}
         </span>
       </div>
-      {data.stage === "new" && data.queued ? (
+      <div className="flex flex-wrap gap-2">
         <Button
-          disabled={busy}
-          onClick={() => unqueue.mutate({ wordId })}
-          variant="outline"
+          aria-pressed={saved}
+          disabled={save.isPending}
+          onClick={() => save.mutate({ saved: !data.saved, wordId })}
+          variant="ghost"
         >
-          Queued · Remove
+          {saved ? <BookmarkCheck /> : <Bookmark />}
+          {saved ? "Saved" : "Save"}
         </Button>
-      ) : null}
-      {data.stage === "new" && !data.queued ? (
-        <Button disabled={busy} onClick={() => queue.mutate({ wordId })}>
-          Study this word
-        </Button>
-      ) : null}
+        {data.stage === "new" && data.queued ? (
+          <Button
+            disabled={busy}
+            onClick={() => unqueue.mutate({ wordId })}
+            variant="outline"
+          >
+            Queued · Remove
+          </Button>
+        ) : null}
+        {data.stage === "new" && !data.queued ? (
+          <Button disabled={busy} onClick={() => queue.mutate({ wordId })}>
+            Study this word
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }

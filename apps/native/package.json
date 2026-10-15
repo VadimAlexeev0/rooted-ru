@@ -6,8 +6,8 @@
   "scripts": {
     "start": "expo start",
     "dev": "expo start --clear",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
     "prebuild": "expo prebuild",
     "web": "expo start --web",
     "check-types": "tsc -b ../../packages/api && tsc --noEmit",

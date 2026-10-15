@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { glossOf } from "../gloss";
 import { protectedProcedure } from "../index";
+import { queueCollection, withMarks } from "../study/library";
 
 // Explore sets. Only approved sets and approved words are listed. Premium
 // gating of non-starter sets arrives with entitlements in M10.
@@ -74,9 +75,20 @@ export const collectionsRouter = {
       if (!found) {
         throw new ORPCError("NOT_FOUND");
       }
-      return found;
+      const words = await withMarks(
+        context.db,
+        context.session.user.id,
+        found.words
+      );
+      return { ...found, words };
     }),
   list: protectedProcedure.handler(({ context }) =>
     listCollections(context.db)
   ),
+  /** "Add set to study": queue its unseen words, in order. */
+  study: protectedProcedure
+    .input(z.object({ slug: z.string().min(1).max(100) }))
+    .handler(({ context, input }) =>
+      queueCollection(context.db, context.session.user.id, input.slug)
+    ),
 };

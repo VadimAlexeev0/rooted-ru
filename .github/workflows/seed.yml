@@ -30,13 +30,13 @@ jobs:
     name: Publish snapshots and build the seed
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -55,10 +55,3 @@ jobs:
         run: seed/scripts/content.sh --publish
       - name: Build SQL and load it into SQLite
         run: pnpm --filter @rooted-ru/seed sql --check
-      - uses: actions/upload-artifact@v4
-        with:
-          name: seed
-          path: |
-            seed/build/content.json
-            seed/build/seed.sql
-          retention-days: 14

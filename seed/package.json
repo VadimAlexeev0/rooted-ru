@@ -9,6 +9,7 @@
   "scripts": {
     "check-types": "tsc --noEmit",
     "content": "uv run --with-requirements requirements.txt scripts/build_content.py",
+    "load": "tsx src/load.ts",
     "sql": "tsx src/cli.ts",
     "test": "vitest run"
   },

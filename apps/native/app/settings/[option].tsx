@@ -1,3 +1,4 @@
+import { displayName } from "@rooted-ru/client/account/name";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { Skeleton, useToast } from "heroui-native";
@@ -179,7 +180,7 @@ function ReminderChoice() {
         if (preset) {
           const scheduled = await scheduleReminder(
             preset.time,
-            session?.user.name || undefined
+            (session && displayName(session.user)) ?? undefined
           );
           if (!scheduled) {
             toast.show({

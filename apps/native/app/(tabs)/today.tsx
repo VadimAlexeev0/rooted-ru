@@ -1,3 +1,4 @@
+import { displayName } from "@rooted-ru/client/account/name";
 import { useQuery } from "@tanstack/react-query";
 import { Link, router } from "expo-router";
 import { PressableFeedback, Skeleton } from "heroui-native";
@@ -45,7 +46,8 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 /** The learner's initial, top right; it opens Settings. */
 function Avatar() {
   const { data: session } = authClient.useSession();
-  const initial = session?.user.name?.trim().charAt(0).toUpperCase();
+  const name = session ? displayName(session.user) : null;
+  const initial = name?.charAt(0).toUpperCase();
   return (
     <Link asChild href="/settings">
       <PressableFeedback

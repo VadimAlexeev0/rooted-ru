@@ -1,3 +1,4 @@
+import { displayName } from "@rooted-ru/client/account/name";
 import { STUDY_OPTIONS } from "@rooted-ru/client/account/study-options";
 import type { StudyOptionKey } from "@rooted-ru/client/account/study-options";
 import { roughRank } from "@rooted-ru/client/progress/charts";
@@ -100,14 +101,15 @@ function Profile() {
     return <Skeleton className="h-[68px] w-full rounded-2xl" />;
   }
   const { user } = session;
+  const name = displayName(user);
   if (user.isAnonymous) {
     return (
       <ListGroup footer="A free account keeps your words on every device and in the app.">
         <ListRow
           chevron
           detail="Studying as a guest"
-          label={user.name || "Save your progress"}
-          leading={<Avatar name={user.name} />}
+          label={name ?? "Save your progress"}
+          leading={<Avatar name={name} />}
           search={{ mode: "signup" }}
           to="/login"
           value={<span className="text-primary font-medium">Save</span>}
@@ -121,10 +123,10 @@ function Profile() {
         detail={user.email}
         label={
           <span className="truncate text-[17px] font-semibold">
-            {user.name || "Your account"}
+            {name ?? "Your account"}
           </span>
         }
-        leading={<Avatar name={user.name} />}
+        leading={<Avatar name={name} />}
       />
     </ListGroup>
   );

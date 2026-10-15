@@ -10,6 +10,7 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { ThemeProvider } from "next-themes";
 
+import { LearnerCache } from "@/components/learner-cache";
 import { PALETTE_SCRIPT } from "@/lib/palette";
 import { SITE_URL } from "@/lib/site";
 import type { orpc } from "@/utils/orpc";
@@ -62,6 +63,7 @@ function RootDocument() {
         >
           <Outlet />
           <Toaster />
+          <LearnerCache />
         </ThemeProvider>
         {import.meta.env.DEV ? (
           <>

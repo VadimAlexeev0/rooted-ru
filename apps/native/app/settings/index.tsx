@@ -1,4 +1,5 @@
 import { describeDevice } from "@rooted-ru/client/account/devices";
+import { displayName } from "@rooted-ru/client/account/name";
 import { roughRank } from "@rooted-ru/client/progress/charts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -58,14 +59,15 @@ function Profile() {
     return <Skeleton className="h-[68px] w-full rounded-[16px]" />;
   }
   const { user } = session;
+  const name = displayName(user);
   if (user.isAnonymous) {
     return (
       <ListGroup footer="A free account keeps your words on every device and on the web.">
         <ListRow
           chevron
           detail="Studying as a guest"
-          label={user.name || "Save your progress"}
-          leading={<Avatar name={user.name} />}
+          label={name ?? "Save your progress"}
+          leading={<Avatar name={name} />}
           onPress={() =>
             router.push({ params: { mode: "signup" }, pathname: "/login" })
           }
@@ -80,10 +82,10 @@ function Profile() {
         detail={user.email}
         label={
           <Text className="text-foreground font-sans-semibold text-[17px]">
-            {user.name || "Your account"}
+            {name ?? "Your account"}
           </Text>
         }
-        leading={<Avatar name={user.name} />}
+        leading={<Avatar name={name} />}
       />
     </ListGroup>
   );

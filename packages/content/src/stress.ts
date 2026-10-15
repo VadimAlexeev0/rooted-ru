@@ -97,3 +97,28 @@ export function applyStress(plain: string, stressed: string): string {
   }
   return out;
 }
+
+const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth"];
+const VOWEL_RUN = /[аеёиоуыэюя]/giu;
+
+/**
+ * "ходить, stress on the second syllable": what screen readers hear for a
+ * stressed word. Undefined for phrases and one-syllable words.
+ */
+export function stressLabel(word: string): string | undefined {
+  if (/\s/u.test(word.trim()) || syllableCount(word) < 2) {
+    return undefined;
+  }
+  const segments = splitStress(word);
+  const stressedAt = segments.findIndex((s) => s.stressed);
+  if (stressedAt === -1) {
+    return undefined;
+  }
+  const before = segments
+    .slice(0, stressedAt)
+    .map((s) => s.text)
+    .join("");
+  const syllable = (before.match(VOWEL_RUN)?.length ?? 0) + 1;
+  const ordinal = ORDINALS[syllable - 1] ?? `${syllable}th`;
+  return `${stripStress(word)}, stress on the ${ordinal} syllable`;
+}

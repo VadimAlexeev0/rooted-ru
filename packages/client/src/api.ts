@@ -27,11 +27,14 @@ export interface ApiClientOptions {
   url: string;
   /** Platform fetch; web adds credentials, native adds the session cookie. */
   fetch?: RPCLinkOptions<object>["fetch"];
+  /** Extra headers per request; native sends the session cookie here. */
+  headers?: RPCLinkOptions<object>["headers"];
 }
 
 export function createApiClient(options: ApiClientOptions) {
   const link = new RPCLink({
     fetch: options.fetch,
+    headers: options.headers,
     url: `${options.url.replace(TRAILING_SLASH, "")}/rpc`,
   });
   const client: AppRouterClient = createORPCClient(link);

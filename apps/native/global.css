@@ -1,3 +1,118 @@
 @import "tailwindcss";
 @import "uniwind";
 @import "heroui-native/styles";
+
+/*
+ * Forest tokens for native (docs/design-system.md §5), the same values as
+ * packages/ui/src/styles/theme.css on web. HeroUI Native reads its own names
+ * (accent, danger, surface…), so they are mapped onto Forest here; the extra
+ * names (primary, forgot, stress, stage-*) match the web classes.
+ */
+@layer theme {
+  :root {
+    /* Radius md (10 px) for buttons and fields (design system §6). */
+    --field-radius: 10px;
+
+    @variant light {
+      --background: #f2f4ef;
+      --foreground: #1c211d;
+      --surface: #ffffff;
+      --surface-foreground: #1c211d;
+      --surface-secondary: #e6eae1;
+      --surface-secondary-foreground: #1c211d;
+      --surface-tertiary: #dde2d7;
+      --surface-tertiary-foreground: #1c211d;
+      --overlay: #ffffff;
+      --overlay-foreground: #1c211d;
+      --muted: #5e655b;
+      --default: #e6eae1;
+      --default-foreground: #1c211d;
+      --accent: #1f5a42;
+      --accent-foreground: #ffffff;
+      --danger: #a8432d;
+      --danger-foreground: #ffffff;
+      --success: #3e8a63;
+      --field-background: #ffffff;
+      --field-foreground: #1c211d;
+      --border: #dde2d7;
+      --separator: #dde2d7;
+      --focus: #1f5a42;
+      --link: #1f5a42;
+      --stress: #9a5414;
+      --stage-learning: #c9822e;
+      --stage-growing: #8fb07a;
+      --stage-solid: #3e8a63;
+      --stage-rooted: #1f5a42;
+    }
+
+    @variant dark {
+      --background: #121613;
+      --foreground: #ecefe8;
+      --surface: #1a1f1b;
+      --surface-foreground: #ecefe8;
+      --surface-secondary: #222823;
+      --surface-secondary-foreground: #ecefe8;
+      --surface-tertiary: #2a302b;
+      --surface-tertiary-foreground: #ecefe8;
+      --overlay: #1a1f1b;
+      --overlay-foreground: #ecefe8;
+      --muted: #9aa096;
+      --default: #222823;
+      --default-foreground: #ecefe8;
+      --accent: #7cc7a0;
+      --accent-foreground: #0e1a14;
+      --danger: #e07a62;
+      --danger-foreground: #0e1a14;
+      --success: #5fb287;
+      --field-background: #1a1f1b;
+      --field-foreground: #ecefe8;
+      --border: #2a302b;
+      --separator: #2a302b;
+      --focus: #7cc7a0;
+      --link: #7cc7a0;
+      --stress: #e9a453;
+      --stage-learning: #e9a453;
+      --stage-growing: #9cc488;
+      --stage-solid: #5fb287;
+      --stage-rooted: #bfe3cd;
+    }
+  }
+}
+
+@theme {
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-foreground);
+  --color-muted-foreground: var(--muted);
+  --color-card: var(--surface);
+  --color-forgot: var(--danger);
+  --color-stress: var(--stress);
+  --color-stage-learning: var(--stage-learning);
+  --color-stage-growing: var(--stage-growing);
+  --color-stage-solid: var(--stage-solid);
+  --color-stage-rooted: var(--stage-rooted);
+
+  /* Each weight is its own family on native (expo-font). */
+  --font-sans: "GolosText_400Regular";
+  --font-sans-medium: "GolosText_500Medium";
+  --font-sans-semibold: "GolosText_600SemiBold";
+  --font-headword: "Literata_500Medium";
+  --font-headword-regular: "Literata_400Regular";
+  --font-headword-semibold: "Literata_600SemiBold";
+}
+
+/* HeroUI parts in the Forest system: 10 px buttons, Golos labels. */
+.button__root--size-sm,
+.button__root--size-md,
+.button__root--size-lg,
+.button__background--size-sm,
+.button__background--size-md,
+.button__background--size-lg {
+  border-radius: 10px;
+}
+
+.button__label,
+.label__text,
+.toast__label {
+  font-family: var(--font-sans-medium);
+  font-weight: normal;
+}

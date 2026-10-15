@@ -1,79 +1,63 @@
-import { useQuery } from "@tanstack/react-query";
-import { Button, Card, Chip } from "heroui-native";
+import { Link } from "expo-router";
+import { Button, Spinner } from "heroui-native";
+import { useState } from "react";
 import { Text, View } from "react-native";
 
 import { Container } from "@/components/container";
-import { SignIn } from "@/components/sign-in";
-import { SignUp } from "@/components/sign-up";
+import { RootFamily } from "@/components/welcome/root-family";
 import { authClient } from "@/lib/auth-client";
-import { orpc, queryClient } from "@/utils/orpc";
+import { queryClient } from "@/utils/orpc";
 
-function getApiStatus(isLoading: boolean, isConnected: boolean): string {
-  if (isLoading) {
-    return "Checking connection…";
-  }
-  return isConnected ? "Connected to API" : "API unreachable";
-}
+/**
+ * Welcome (product spec §7.1): studying within a minute, no account needed.
+ * Signing in anonymously swaps this screen for Today (see the root layout).
+ */
+export default function Welcome() {
+  const [starting, setStarting] = useState(false);
 
-async function signOut() {
-  await authClient.signOut();
-  await queryClient.invalidateQueries();
-}
-
-async function continueAnonymously() {
-  await authClient.signIn.anonymous();
-  await queryClient.invalidateQueries();
-}
-
-// Scaffold screen only: proves the API and auth work end to end. The real
-// home and onboarding screens come from the product and design spec.
-export default function Home() {
-  const healthCheck = useQuery(orpc.healthCheck.queryOptions());
-  const { data: session, isPending } = authClient.useSession();
-  const isConnected = healthCheck.data === "OK";
+  const start = async () => {
+    setStarting(true);
+    const result = await authClient.signIn.anonymous();
+    if (result.error) {
+      setStarting(false);
+      return;
+    }
+    await queryClient.invalidateQueries();
+  };
 
   return (
-    <Container className="gap-6 p-6">
-      <Card variant="secondary" className="p-4">
+    <Container className="pt-16">
+      <View className="gap-5 px-5 pb-8">
+        <Text className="font-sans-semibold text-foreground text-sm tracking-wide lowercase">
+          rooted russian
+        </Text>
+        <Text
+          accessibilityRole="header"
+          className="font-headword text-foreground text-[44px] leading-[46px] tracking-[-1px]"
+        >
+          A few minutes a day, and the words stay.
+        </Text>
+        <Text className="text-muted-foreground font-sans text-[17px] leading-[26px]">
+          Each word comes back just before you’d forget it, next to the words it
+          grows from.
+        </Text>
+        <Button isDisabled={starting} onPress={start} size="lg">
+          {starting ? (
+            <Spinner color="default" size="sm" />
+          ) : (
+            <Button.Label>Start learning</Button.Label>
+          )}
+        </Button>
         <View className="flex-row items-center justify-between">
-          <Card.Title>API</Card.Title>
-          <Chip
-            variant="secondary"
-            color={isConnected ? "success" : "danger"}
-            size="sm"
-          >
-            <Chip.Label>{isConnected ? "Live" : "Offline"}</Chip.Label>
-          </Chip>
-        </View>
-        <Card.Description>
-          {getApiStatus(healthCheck.isLoading, isConnected)}
-        </Card.Description>
-      </Card>
-
-      {session?.user ? (
-        <Card variant="secondary" className="gap-3 p-4">
-          <Text className="text-foreground text-base">
-            {session.user.isAnonymous
-              ? "Studying without an account"
-              : `Signed in as ${session.user.email}`}
+          <Text className="text-muted-foreground font-sans text-sm">
+            No account needed.
           </Text>
-          <Button variant="danger" onPress={signOut} className="self-start">
-            <Button.Label>Sign out</Button.Label>
-          </Button>
-        </Card>
-      ) : null}
-
-      {!isPending && !session?.user ? (
-        <View className="gap-6">
-          <Button variant="secondary" onPress={continueAnonymously}>
-            <Button.Label>Continue without an account</Button.Label>
-          </Button>
-          <SignIn />
-          <SignUp />
+          <Link className="text-primary font-sans-medium text-sm" href="/login">
+            I have an account
+          </Link>
         </View>
-      ) : null}
-
-      {session?.user.isAnonymous ? <SignUp /> : null}
+      </View>
+      <RootFamily />
     </Container>
   );
 }

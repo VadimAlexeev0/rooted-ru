@@ -4,6 +4,7 @@ import {
   applyStress,
   foldYo,
   splitStress,
+  stressLabel,
   stripStress,
   syllableCount,
 } from "./stress";
@@ -41,5 +42,12 @@ describe("stress", () => {
   it("copies stress onto matching plain text, keeping its case", () => {
     expect(applyStress("Книгу", "кни́гу")).toBe("Кни́гу");
     expect(applyStress("книгу", "кни́га")).toBe("книгу");
+  });
+
+  it("describes where the stress falls for screen readers", () => {
+    expect(stressLabel("ходи́ть")).toBe("ходить, stress on the second syllable");
+    expect(stressLabel("вы́ход")).toBe("выход, stress on the first syllable");
+    expect(stressLabel("дом")).toBeUndefined();
+    expect(stressLabel("до́брый день")).toBeUndefined();
   });
 });

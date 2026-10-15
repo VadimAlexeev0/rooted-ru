@@ -39,10 +39,12 @@ export default function UserMenu() {
       <Button
         nativeButton={false}
         render={<Link search={{ mode: "signup" }} to="/login" />}
+        className="rounded-full"
         size="sm"
         variant="outline"
       >
-        Save your progress
+        <span className="sm:hidden">Save progress</span>
+        <span className="hidden sm:inline">Save your progress</span>
       </Button>
     );
   }

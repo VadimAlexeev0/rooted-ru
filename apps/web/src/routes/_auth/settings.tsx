@@ -12,8 +12,11 @@ import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
 import { OptionGroup } from "@/components/option-group";
+import { PalettePicker } from "@/components/palette-picker";
 import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
+import { currentPalette, setPalette as savePalette } from "@/lib/palette";
+import type { Palette } from "@/lib/palette";
 import { orpc } from "@/utils/orpc";
 
 export const Route = createFileRoute("/_auth/settings")({
@@ -190,6 +193,7 @@ function DeleteAccount() {
 function SettingsPage() {
   const queryClient = useQueryClient();
   const { setTheme, theme } = useTheme();
+  const [palette, setPalette] = useState<Palette>(currentPalette);
   const { data: profile } = useQuery(orpc.profile.get.queryOptions());
   const onSuccess = (next: NonNullable<typeof profile>) => {
     queryClient.setQueryData(orpc.profile.get.queryKey(), next);
@@ -218,9 +222,16 @@ function SettingsPage() {
         <h1 className="text-[22px]/7 font-semibold">Settings</h1>
         <Account />
         <Section title="Appearance">
+          <PalettePicker
+            onChange={(next) => {
+              setPalette(next);
+              savePalette(next);
+            }}
+            value={palette}
+          />
           <OptionGroup
             layout="segmented"
-            legend="Theme"
+            legend="Mode"
             onChange={setTheme}
             options={APPEARANCE}
             value={

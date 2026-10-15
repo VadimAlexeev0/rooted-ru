@@ -53,17 +53,32 @@ function Progress({ wordId }: { wordId: number }) {
   const unqueue = useMutation(
     orpc.study.unqueue.mutationOptions({ onSuccess })
   );
+  const save = useMutation(
+    orpc.words.save.mutationOptions({
+      onSuccess: () => queryClient.invalidateQueries(),
+    })
+  );
   if (!data) {
     return <Skeleton className="h-12 w-full rounded-lg" />;
   }
   const busy = queue.isPending || unqueue.isPending;
+  const saved = save.isPending ? !data.saved : data.saved;
   return (
     <View className="bg-card border-border gap-3 rounded-lg border px-4 py-3">
       <View className="flex-row items-center gap-3">
         <StageDot stage={data.stage} />
-        <Text className="text-muted-foreground font-sans text-sm">
+        <Text className="text-muted-foreground flex-1 font-sans text-sm">
           {dueLine(data.due)}
         </Text>
+        <Button
+          accessibilityState={{ selected: saved }}
+          isDisabled={save.isPending}
+          onPress={() => save.mutate({ saved: !data.saved, wordId })}
+          size="sm"
+          variant="ghost"
+        >
+          <Button.Label>{saved ? "Saved" : "Save"}</Button.Label>
+        </Button>
       </View>
       {data.stage === "new" && data.queued ? (
         <Button

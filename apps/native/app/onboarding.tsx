@@ -1,3 +1,4 @@
+import type { ApiOutputs } from "@rooted-ru/client/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Button, Spinner } from "heroui-native";
@@ -9,6 +10,8 @@ import { OptionGroup } from "@/components/option-group";
 import type { Option } from "@/components/option-group";
 import { newSessionId } from "@/lib/session-id";
 import { orpc, timeZone } from "@/utils/orpc";
+
+type ProfileView = ApiOutputs["profile"]["get"];
 
 type Cyrillic = "yes" | "little" | "no";
 type StartingPoint = "none" | "basics" | "conversational";
@@ -61,18 +64,21 @@ export default function Onboarding() {
   const [starting, setStarting] = useState<StartingPoint | null>(null);
   const [goal, setGoal] = useState<Goal>("1");
 
-  const done = async (next: Cyrillic | null) => {
-    await queryClient.invalidateQueries();
+  // Cache the new profile first, so Today's onboarding check can't bounce
+  // the learner back here while it refetches.
+  const done = (profile: ProfileView, next: Cyrillic | null) => {
+    queryClient.setQueryData(orpc.profile.get.queryKey(), profile);
+    void queryClient.invalidateQueries({ queryKey: orpc.study.key() });
     firstRound(next);
   };
   const onboard = useMutation(
     orpc.profile.onboard.mutationOptions({
-      onSuccess: (profile) => done(profile.cyrillic),
+      onSuccess: (profile) => done(profile, profile.cyrillic),
     })
   );
   const skip = useMutation(
     orpc.profile.skipOnboarding.mutationOptions({
-      onSuccess: () => done(null),
+      onSuccess: (profile) => done(profile, null),
     })
   );
   const busy = onboard.isPending || skip.isPending;

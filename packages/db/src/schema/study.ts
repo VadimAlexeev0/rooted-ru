@@ -277,6 +277,20 @@ export const studyQueue = sqliteTable(
   ]
 );
 
+/** Words the learner bookmarked ("Saved" on the Words tab). */
+export const savedWord = sqliteTable(
+  "saved_word",
+  {
+    createdAt: createdAt(),
+    userId: userId(),
+    wordId: wordId(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.wordId] }),
+    index("saved_word_recent_idx").on(table.userId, table.createdAt),
+  ]
+);
+
 /** Practice results (matching game, primer). Never read by the scheduler. */
 export const practiceLog = sqliteTable(
   "practice_log",

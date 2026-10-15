@@ -19,6 +19,7 @@ import { z } from "zod";
 
 import { glossOf } from "../gloss";
 import { protectedProcedure } from "../index";
+import { listSaved, setSaved, withMarks } from "../study/library";
 
 // Learners only ever see approved content: every query below filters on
 // review = 'approved' for words, root links and sentences.
@@ -280,6 +281,18 @@ export const wordsRouter = {
    * Search by Russian (stress and ё/е ignored, any form), romanised Russian
    * ("privet") or English ("hello").
    */
+  /** Bookmark or un-bookmark a word ("Saved" on the Words tab). */
+  save: protectedProcedure
+    .input(z.object({ saved: z.boolean(), wordId: z.number().int().min(1) }))
+    .handler(({ context, input }) =>
+      setSaved(context.db, context.session.user.id, input.wordId, input.saved)
+    ),
+  /** The learner's saved words, newest first or least known first. */
+  saved: protectedProcedure
+    .input(z.object({ sort: z.enum(["recent", "stage"]).default("recent") }))
+    .handler(({ context, input }) =>
+      listSaved(context.db, context.session.user.id, input.sort)
+    ),
   search: protectedProcedure
     .input(
       z.object({
@@ -287,7 +300,8 @@ export const wordsRouter = {
         query: z.string().max(100),
       })
     )
-    .handler(({ context, input }) =>
-      searchWords(context.db, input.query, input.limit)
-    ),
+    .handler(async ({ context, input }) => {
+      const found = await searchWords(context.db, input.query, input.limit);
+      return withMarks(context.db, context.session.user.id, found);
+    }),
 };

@@ -20,6 +20,7 @@ export {
   learnerProfile,
   practiceLog,
   reviewLog,
+  savedWord,
   studyQueue,
   studySession,
   studySessionCard,

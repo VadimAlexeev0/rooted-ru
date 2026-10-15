@@ -8,6 +8,7 @@ import { Wordmark } from "./wordmark";
 
 const NAV = [
   { label: "Today", to: "/today" },
+  { label: "Words", to: "/words" },
   { label: "Progress", to: "/progress" },
 ] as const;
 

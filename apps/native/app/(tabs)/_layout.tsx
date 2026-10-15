@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { ChartNoAxesColumn, Sun } from "lucide-react-native";
+import { BookOpen, ChartNoAxesColumn, Sun } from "lucide-react-native";
 import type { ColorValue } from "react-native";
 import { useCSSVariable } from "uniwind";
 
@@ -12,11 +12,15 @@ const TodayIcon = ({ color, size }: IconProps) => (
   <Sun color={String(color)} size={size} />
 );
 
+const WordsIcon = ({ color, size }: IconProps) => (
+  <BookOpen color={String(color)} size={size} />
+);
+
 const ProgressIcon = ({ color, size }: IconProps) => (
   <ChartNoAxesColumn color={String(color)} size={size} />
 );
 
-/** Today and Progress (product spec §3); Words joins in M7. */
+/** Today, Words and Progress (product spec §3). */
 export default function TabsLayout() {
   const [primary, muted, background, border] = useCSSVariable([
     "--accent",
@@ -43,6 +47,10 @@ export default function TabsLayout() {
           tabBarIcon: TodayIcon,
           title: "Today",
         }}
+      />
+      <Tabs.Screen
+        name="words"
+        options={{ tabBarIcon: WordsIcon, title: "Words" }}
       />
       <Tabs.Screen
         name="progress"

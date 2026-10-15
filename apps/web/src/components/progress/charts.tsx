@@ -11,6 +11,7 @@ import { cn } from "@rooted-ru/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 
 import { STAGE_LABELS } from "../stage-dot";
+import { StageGlyph } from "../stage-glyph";
 
 type ProgressView = ApiOutputs["progress"]["get"];
 
@@ -40,13 +41,33 @@ export function RecallChart({
   return (
     <figure className="grid gap-2">
       <svg
-        className="h-32 w-full overflow-visible"
+        className="h-24 w-full overflow-visible"
         preserveAspectRatio="none"
         viewBox={`0 0 ${BOX.width} ${BOX.height}`}
       >
         <title>
           {`Recall since ${first ? SHORT_DATE.format(dateOf(first.date)) : "you started"}, from ${first?.recall ?? 0} to ${last?.recall ?? 0} words.`}
         </title>
+        <defs>
+          <linearGradient id="recall-fill" x1="0" x2="0" y1="0" y2="1">
+            <stop
+              offset="0"
+              stopColor="var(--stage-solid)"
+              stopOpacity={0.22}
+            />
+            <stop offset="1" stopColor="var(--stage-solid)" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <path d={areaPath(values, BOX)} fill="url(#recall-fill)" />
+        <path
+          className="stroke-stage-solid"
+          d={linePath(values, BOX)}
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2.5}
+          vectorEffect="non-scaling-stroke"
+        />
         <line
           className="stroke-border"
           vectorEffect="non-scaling-stroke"
@@ -54,15 +75,6 @@ export function RecallChart({
           x2={BOX.width}
           y1={BOX.height}
           y2={BOX.height}
-        />
-        <path className="fill-primary/10" d={areaPath(values, BOX)} />
-        <path
-          className="stroke-primary"
-          d={linePath(values, BOX)}
-          fill="none"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          vectorEffect="non-scaling-stroke"
         />
       </svg>
       <figcaption className="text-muted-foreground flex justify-between text-xs">
@@ -81,40 +93,45 @@ const STAGE_BG = {
   solid: "bg-stage-solid",
 } as const;
 
-/** One horizontal bar split by stage; each stage links to its words. */
+/**
+ * Stages as one segmented bar, then a legend of four counts; each count
+ * links to its words.
+ */
 export function StageBar({ stages }: { stages: ProgressView["stages"] }) {
-  const shares = stageShares(stages);
+  const shares = stageShares(stages).filter(({ share }) => share > 0);
   return (
     <div className="grid gap-3">
-      <div
-        aria-hidden
-        className="bg-muted flex h-3 w-full overflow-hidden rounded-full"
-      >
-        {shares.map(({ share, stage }) =>
-          share > 0 ? (
-            <span
-              className={cn("h-full", STAGE_BG[stage])}
-              key={stage}
-              style={{ width: `${share * 100}%` }}
-            />
-          ) : null
-        )}
+      <div aria-hidden className="flex h-3 gap-[3px]">
+        {shares.length === 0 ? (
+          <span className="bg-foreground/[0.08] flex-1 rounded-full" />
+        ) : null}
+        {shares.map(({ share, stage }, index) => (
+          <span
+            className={cn(
+              "h-full rounded-[2px]",
+              STAGE_BG[stage],
+              index === 0 && "rounded-l-full",
+              index === shares.length - 1 && "rounded-r-full"
+            )}
+            key={stage}
+            style={{ flexGrow: share }}
+          />
+        ))}
       </div>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <ul className="grid grid-cols-4">
         {STUDIED_STAGES.map((stage) => (
           <li key={stage}>
             <Link
-              className="hover:bg-muted focus-visible:ring-ring/50 flex items-center gap-2 rounded-md border px-3 py-2 outline-none focus-visible:ring-2"
+              className="focus-visible:ring-ring/50 grid gap-0.5 rounded-md outline-none hover:opacity-70 focus-visible:ring-2"
               params={{ stage }}
               to="/progress/$stage"
             >
-              <span
-                aria-hidden
-                className={cn("size-2.5 rounded-full", STAGE_BG[stage])}
-              />
-              <span className="text-sm">{STAGE_LABELS[stage]}</span>
-              <span className="ml-auto text-sm font-semibold tabular-nums">
+              <span className="font-headword text-[22px]/[31px] font-semibold tabular-nums">
                 {stages[stage]}
+              </span>
+              <span className="text-muted-foreground flex items-center gap-1.5 text-[13px]">
+                <StageGlyph size={11} stage={stage} />
+                {STAGE_LABELS[stage]}
               </span>
             </Link>
           </li>
@@ -125,10 +142,10 @@ export function StageBar({ stages }: { stages: ProgressView["stages"] }) {
 }
 
 const HEAT = [
-  "bg-muted",
-  "bg-primary/35",
-  "bg-primary/65",
-  "bg-primary",
+  "bg-foreground/[0.07]",
+  "bg-stage-growing/70",
+  "bg-stage-solid",
+  "bg-stage-rooted",
 ] as const;
 
 /** Sixteen weeks of finished sessions, one column per week. */
@@ -151,7 +168,7 @@ export function StreakCalendar({
           week.map((day) => (
             <span
               className={cn(
-                "size-3 rounded-[3px] sm:size-3.5",
+                "size-3 rounded-[4px] sm:size-3.5",
                 HEAT[heatLevel(day.sessions)]
               )}
               key={day.date}
@@ -165,7 +182,7 @@ export function StreakCalendar({
         {HEAT.map((tone) => (
           <span
             aria-hidden
-            className={cn("size-3 rounded-[3px]", tone)}
+            className={cn("size-3 rounded-[4px]", tone)}
             key={tone}
           />
         ))}
@@ -183,7 +200,7 @@ export function ForecastBars({
 }) {
   const top = Math.max(1, ...forecast.map((day) => day.due));
   return (
-    <ol className="grid h-36 grid-cols-7 items-end gap-2">
+    <ol className="grid h-32 grid-cols-7 items-end gap-2">
       {forecast.map((day, index) => (
         <li
           className="grid h-full grid-rows-[1fr_auto_auto] gap-1"
@@ -191,7 +208,7 @@ export function ForecastBars({
         >
           <span className="flex items-end">
             <span
-              className="bg-primary/70 w-full rounded-t-sm"
+              className="bg-stage-solid/75 w-full rounded-[4px]"
               style={{ height: `${Math.max(2, (day.due / top) * 100)}%` }}
             />
           </span>

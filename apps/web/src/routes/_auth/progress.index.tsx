@@ -3,12 +3,15 @@ import {
   roughRank,
   studiedDays,
 } from "@rooted-ru/client/progress/charts";
+import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { Sprout } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/app-shell";
+import { PageHeader } from "@/components/page-header";
 import {
   ForecastBars,
   RecallChart,
@@ -22,16 +25,32 @@ export const Route = createFileRoute("/_auth/progress/")({
   head: () => ({ meta: [{ title: "Progress · Rooted Russian" }] }),
 });
 
-function Panel({ children, title }: { title: string; children: ReactNode }) {
+/** A section on the page's ground: a small label, an optional aside. */
+function Section({
+  aside,
+  children,
+  title,
+}: {
+  title: string;
+  aside?: string;
+  children: ReactNode;
+}) {
   return (
-    <section className="bg-card grid gap-4 rounded-lg border p-5">
-      <h2 className="text-sm font-medium">{title}</h2>
+    <section className="grid gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-muted-foreground text-[13px] font-semibold">
+          {title}
+        </h2>
+        {aside ? (
+          <span className="text-muted-foreground text-[13px]">{aside}</span>
+        ) : null}
+      </div>
       {children}
     </section>
   );
 }
 
-/** Honest progress from the memory model (product spec §7.7). */
+/** Honest progress from the memory model (spec §7.7, deck redesign). */
 function Progress() {
   const { data } = useQuery(
     orpc.progress.get.queryOptions({ input: { timeZone: timeZone() } })
@@ -40,10 +59,39 @@ function Progress() {
   if (!data) {
     return (
       <AppShell>
-        <div className="grid gap-4 pt-4">
-          <Skeleton className="h-8 w-40" />
-          <Skeleton className="h-48 w-full" />
-          <Skeleton className="h-24 w-full" />
+        <div className="grid gap-5">
+          <PageHeader title="Progress" />
+          <Skeleton className="h-40 w-full rounded-2xl" />
+          <Skeleton className="h-20 w-full rounded-2xl" />
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (data.studiedWords === 0) {
+    return (
+      <AppShell>
+        <div className="grid gap-5">
+          <PageHeader title="Progress" />
+          <div className="grid justify-items-start gap-4 pt-4">
+            <span className="bg-primary/12 text-primary grid size-12 place-items-center rounded-full">
+              <Sprout aria-hidden className="size-6" />
+            </span>
+            <h2 className="font-headword text-[28px]/[39px] font-semibold">
+              Progress starts with a round
+            </h2>
+            <p className="text-muted-foreground text-[17px]/6">
+              After your first round you’ll see how many words you’d recall, how
+              they grow from Learning to Rooted, and what’s due next.
+            </p>
+            <Button
+              className="h-14 w-full rounded-2xl text-[17px] font-semibold"
+              nativeButton={false}
+              render={<Link to="/today" />}
+            >
+              Go to Today
+            </Button>
+          </div>
         </div>
       </AppShell>
     );
@@ -51,61 +99,60 @@ function Progress() {
 
   return (
     <AppShell>
-      <div className="grid gap-6 pt-4">
-        <h1 className="text-[22px]/7 font-semibold">Progress</h1>
+      <div className="grid gap-8">
+        <PageHeader title="Progress" />
 
-        <section className="bg-card shadow-raised grid gap-4 rounded-xl border p-6">
-          <div className="grid gap-1">
-            <h2 className="text-muted-foreground text-sm">Recall today</h2>
-            <p className="font-headword text-[56px]/[60px] font-semibold">
+        <Section title="Recall today">
+          <p className="-mt-3 flex items-center gap-3">
+            <span className="font-headword text-[64px]/[84px] font-semibold tracking-[-0.02em]">
               {data.recallToday}
-            </p>
-            <p className="text-muted-foreground text-sm">
-              Of the {data.studiedWords} words you’ve studied, you’d likely
-              recall {data.recallToday} today.
-            </p>
-          </div>
+            </span>
+            <span className="text-muted-foreground text-[17px]/[22px]">
+              words you’d likely recall, of {data.studiedWords} studied
+            </span>
+          </p>
           {studiedDays(data.recallHistory) >= 3 ? (
             <RecallChart history={recentHistory(data.recallHistory)} />
           ) : (
-            <p className="text-muted-foreground text-sm">
+            <p className="text-muted-foreground text-[15px]">
               The line fills in over your next few days of study.
             </p>
           )}
-        </section>
+        </Section>
 
-        <Panel title="Stages">
+        <Section title="Stages">
           <StageBar stages={data.stages} />
-        </Panel>
+        </Section>
 
-        <div className="grid gap-6 sm:grid-cols-2">
-          <Panel
-            title={data.streak > 0 ? `${data.streak}-day streak` : "Streak"}
+        <div className="grid gap-8 sm:grid-cols-2">
+          <Section
+            aside={data.streak > 0 ? `${data.streak}-day streak` : undefined}
+            title="Last 16 weeks"
           >
             <StreakCalendar calendar={data.calendar} />
-          </Panel>
-          <Panel title="Due this week">
+          </Section>
+          <Section title="Due this week">
             <ForecastBars forecast={data.forecast} />
-          </Panel>
+          </Section>
         </div>
 
-        <Panel title="Level">
+        <Section title="Level">
           {data.level ? (
             <div className="grid gap-1">
-              <p className="font-headword text-2xl font-medium">
+              <p className="font-headword text-[22px]/[31px]">
                 You know roughly the top {roughRank(data.level.frontier)} words.
               </p>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-muted-foreground text-[15px]">
                 Measured from how you answer new words, weighted by how common
                 they are. New words come from just beyond this point.
               </p>
             </div>
           ) : (
-            <p className="text-muted-foreground text-sm">
+            <p className="text-muted-foreground text-[15px]">
               Your level shows up after a round or two of new words.
             </p>
           )}
-        </Panel>
+        </Section>
       </div>
     </AppShell>
   );

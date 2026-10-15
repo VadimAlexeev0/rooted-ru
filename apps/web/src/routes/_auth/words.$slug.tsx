@@ -1,15 +1,29 @@
 import type { WordDetail } from "@rooted-ru/client/api";
 import { formsTables } from "@rooted-ru/client/words/forms";
+import type { FormsTable } from "@rooted-ru/client/words/forms";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
+import { cn } from "@rooted-ru/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Bookmark, BookmarkCheck } from "lucide-react";
+import {
+  Bookmark,
+  BookmarkCheck,
+  ChevronRight,
+  Pause,
+  Play,
+  Plus,
+} from "lucide-react";
+import { useState } from "react";
+import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/app-shell";
-import { StageDot } from "@/components/stage-dot";
-import { WordLabels } from "@/components/word-labels";
+import { PageHeader } from "@/components/page-header";
+import { SpeakButton, useSpeak } from "@/components/speak-button";
+import { STAGE_LABELS } from "@/components/stage-dot";
+import { StageGlyph } from "@/components/stage-glyph";
+import { labelText } from "@/components/word-labels";
 import { analytics } from "@/lib/analytics";
 import { orpc } from "@/utils/orpc";
 
@@ -17,34 +31,57 @@ export const Route = createFileRoute("/_auth/words/$slug")({
   component: WordRoute,
 });
 
+type Word = NonNullable<WordDetail>;
+
+interface WordLinkData {
+  id: number;
+  slug: string;
+  lemma: string;
+  gloss: string | null;
+}
+
 const DUE = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
 });
 
-function dueLine(due: Date | null) {
+/** Forms shown before "All N": enough to see the pattern. */
+const FORMS_PREVIEW = 3;
+
+function backLine(due: Date | null) {
   if (!due) {
     return null;
   }
   const days = Math.round((due.getTime() - Date.now()) / 86_400_000);
   if (days <= 0) {
-    return "Due now";
+    return "due now";
   }
   if (days === 1) {
-    return "Next review tomorrow";
+    return "back tomorrow";
   }
-  return `Next review ${DUE.format(due)}`;
+  if (days <= 30) {
+    return `back in about ${days} days`;
+  }
+  return `back ${DUE.format(due)}`;
 }
 
-/** Stage line plus "Study this word" (product spec §7.5). */
-function Progress({ wordId }: { wordId: number }) {
+function Label({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="text-muted-foreground text-[13px] font-semibold">
+      {children}
+    </h2>
+  );
+}
+
+const ROUND_ICON =
+  "bg-foreground/[0.07] hover:bg-foreground/10 focus-visible:ring-ring/50 grid size-9 place-items-center rounded-full outline-none focus-visible:ring-2 disabled:opacity-50";
+
+/** Save or unsave, as a bookmark beside the back button. */
+function SaveButton({ wordId }: { wordId: number }) {
   const queryClient = useQueryClient();
-  const progress = useQuery(
+  const { data } = useQuery(
     orpc.study.word.queryOptions({ input: { wordId } })
   );
-  const onSuccess = () =>
-    queryClient.invalidateQueries({ queryKey: orpc.study.key() });
-  const queue = useMutation(orpc.study.queue.mutationOptions({ onSuccess }));
   const save = useMutation(
     orpc.words.save.mutationOptions({
       onSuccess: (_, input) => {
@@ -53,130 +90,322 @@ function Progress({ wordId }: { wordId: number }) {
       },
     })
   );
-  const unqueue = useMutation(
-    orpc.study.unqueue.mutationOptions({ onSuccess })
-  );
-  const { data } = progress;
   if (!data) {
-    return <Skeleton className="h-10 w-full" />;
+    return null;
   }
-  const busy = queue.isPending || unqueue.isPending;
   const saved = save.isPending ? !data.saved : data.saved;
+  const Glyph = saved ? BookmarkCheck : Bookmark;
   return (
-    <div className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
-      <div className="flex items-center gap-3">
-        <StageDot stage={data.stage} />
-        <span className="text-muted-foreground text-sm">
-          {dueLine(data.due)}
-        </span>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          aria-pressed={saved}
-          disabled={save.isPending}
-          onClick={() => save.mutate({ saved: !data.saved, wordId })}
-          variant="ghost"
-        >
-          {saved ? <BookmarkCheck /> : <Bookmark />}
-          {saved ? "Saved" : "Save"}
-        </Button>
-        {data.stage === "new" && data.queued ? (
-          <Button
-            disabled={busy}
-            onClick={() => unqueue.mutate({ wordId })}
-            variant="outline"
-          >
-            Queued · Remove
-          </Button>
-        ) : null}
-        {data.stage === "new" && !data.queued ? (
-          <Button disabled={busy} onClick={() => queue.mutate({ wordId })}>
-            Study this word
-          </Button>
-        ) : null}
-      </div>
+    <button
+      aria-label="Save word"
+      aria-pressed={saved}
+      className={cn(ROUND_ICON, saved && "text-primary")}
+      disabled={save.isPending}
+      onClick={() => save.mutate({ saved: !data.saved, wordId })}
+      type="button"
+    >
+      <Glyph aria-hidden className="size-[17px]" strokeWidth={2.25} />
+    </button>
+  );
+}
+
+/** "Listen" at the usual pace, "Slowly" at about half. */
+function Listen({ lemma }: { lemma: string }) {
+  const { speak, speaking, supported } = useSpeak(lemma);
+  const [slow, setSlow] = useState(false);
+  if (!supported) {
+    return null;
+  }
+  const play = async (rate: number) => {
+    setSlow(rate < 0.85);
+    await speak(rate);
+  };
+  return (
+    <div className="flex gap-2 pt-3">
+      <Button
+        className="h-9 rounded-full pr-3.5 pl-2.5 text-[15px] font-semibold"
+        onClick={() => play(0.85)}
+      >
+        {speaking && !slow ? (
+          <Pause aria-hidden className="size-4" />
+        ) : (
+          <Play aria-hidden className="size-4" />
+        )}
+        Listen
+      </Button>
+      <Button
+        className={cn(
+          "h-9 rounded-full px-3.5 text-[15px]",
+          speaking && slow && "bg-primary/14"
+        )}
+        onClick={() => play(0.45)}
+        variant="secondary"
+      >
+        Slowly
+      </Button>
     </div>
   );
 }
 
-function WordLink({
-  word,
-}: {
-  word: { slug: string; lemma: string; gloss: string | null };
-}) {
+/** Where the word stands, and "Study this word" until it's studied. */
+function Progress({ wordId }: { wordId: number }) {
+  const queryClient = useQueryClient();
+  const { data } = useQuery(
+    orpc.study.word.queryOptions({ input: { wordId } })
+  );
+  const onSuccess = () =>
+    queryClient.invalidateQueries({ queryKey: orpc.study.key() });
+  const queue = useMutation(orpc.study.queue.mutationOptions({ onSuccess }));
+  const unqueue = useMutation(
+    orpc.study.unqueue.mutationOptions({ onSuccess })
+  );
+  if (!data) {
+    return <Skeleton className="h-[52px] w-full rounded-2xl" />;
+  }
+  const busy = queue.isPending || unqueue.isPending;
+  if (data.stage === "new") {
+    return data.queued ? (
+      <Button
+        className="bg-primary/12 text-primary hover:bg-primary/18 h-14 rounded-2xl text-[17px] font-semibold"
+        disabled={busy}
+        onClick={() => unqueue.mutate({ wordId })}
+      >
+        In your next round · Remove
+      </Button>
+    ) : (
+      <Button
+        className="h-14 rounded-2xl text-[17px] font-semibold"
+        disabled={busy}
+        onClick={() => queue.mutate({ wordId })}
+      >
+        <Plus aria-hidden className="size-5" />
+        Study this word
+      </Button>
+    );
+  }
+  const back = backLine(data.due);
   return (
     <Link
-      className="hover:bg-muted inline-flex items-baseline gap-2 rounded-md border px-3 py-1.5"
+      className="bg-card hover:bg-card/70 focus-visible:ring-ring/50 flex items-center gap-2.5 rounded-2xl px-4 py-3.5 outline-none focus-visible:ring-2"
+      params={{ stage: data.stage }}
+      to="/progress/$stage"
+    >
+      <StageGlyph stage={data.stage} />
+      <span className="text-[15px] font-semibold">
+        {STAGE_LABELS[data.stage]}
+      </span>
+      <span className="text-muted-foreground flex-1 text-[15px]">
+        {back ? `· ${back}` : null}
+      </span>
+      <ChevronRight
+        aria-hidden
+        className="text-muted-foreground size-4"
+        strokeWidth={2}
+      />
+    </Link>
+  );
+}
+
+function Meanings({ senses }: { senses: Word["senses"] }) {
+  return (
+    <section className="grid gap-2.5">
+      <Label>{senses.length === 1 ? "Meaning" : "Meanings"}</Label>
+      <ol className="grid gap-2 text-[17px]/6">
+        {senses.map((sense, index) => (
+          <li className="flex gap-3" key={sense.id}>
+            {senses.length > 1 ? (
+              <span className="text-muted-foreground/70 w-3 tabular-nums">
+                {index + 1}
+              </span>
+            ) : null}
+            <span className="flex-1">
+              {sense.gloss}
+              {sense.labels.length > 0 ? (
+                <span className="text-muted-foreground">
+                  {" "}
+                  ({sense.labels.join(", ")})
+                </span>
+              ) : null}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** A related word as a small tile: the headword, then its gloss. */
+function WordChip({ word }: { word: WordLinkData }) {
+  return (
+    <Link
+      className="bg-card hover:bg-card/70 focus-visible:ring-ring/50 inline-flex items-baseline gap-1.5 rounded-xl px-3 py-2 outline-none focus-visible:ring-2"
       params={{ slug: word.slug }}
       to="/words/$slug"
     >
-      <Stressed className="font-headword" text={word.lemma} />
+      <Stressed className="font-headword text-lg/[26px]" text={word.lemma} />
       {word.gloss ? (
-        <span className="text-muted-foreground text-sm">{word.gloss}</span>
+        <span className="text-muted-foreground max-w-[180px] truncate text-sm">
+          {word.gloss}
+        </span>
       ) : null}
     </Link>
   );
 }
 
-function Forms({ word }: { word: WordDetail & object }) {
+function Chips({ title, words }: { title: ReactNode; words: WordLinkData[] }) {
+  if (words.length === 0) {
+    return null;
+  }
+  return (
+    <section className="grid gap-2.5">
+      <Label>{title}</Label>
+      <div className="flex flex-wrap gap-2">
+        {words.map((word) => (
+          <WordChip key={word.id} word={word} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Examples({ examples }: { examples: Word["examples"] }) {
+  if (examples.length === 0) {
+    return null;
+  }
+  return (
+    <section className="grid gap-2.5">
+      <Label>{examples.length === 1 ? "Example" : "Examples"}</Label>
+      <ul className="grid gap-2.5">
+        {examples.map((example) => (
+          <li
+            className="bg-foreground/5 flex items-start gap-2 rounded-2xl py-3 pr-1.5 pl-4"
+            key={example.id}
+          >
+            <span className="grid flex-1 gap-0.5">
+              <Stressed
+                className="font-headword text-lg/[27px]"
+                text={example.ru}
+              />
+              <span className="text-muted-foreground text-sm/5">
+                {example.en}
+              </span>
+            </span>
+            <SpeakButton size={36} text={example.ru} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function FormsRows({ limit, table }: { table: FormsTable; limit: number }) {
+  return (
+    <table className="w-full border-collapse">
+      {table.columns.length > 0 ? (
+        <thead>
+          <tr>
+            <td>
+              <span className="sr-only">Form</span>
+            </td>
+            {table.columns.map((column) => (
+              <th
+                className="text-muted-foreground pb-1.5 text-left text-[13px] font-medium"
+                key={column}
+                scope="col"
+              >
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+      ) : null}
+      <tbody>
+        {table.rows.slice(0, limit).map((row) => (
+          <tr className="border-foreground/8 border-b" key={row.label}>
+            <th
+              className="text-muted-foreground w-[38%] py-2 text-left text-sm font-normal"
+              scope="row"
+            >
+              {row.label}
+            </th>
+            {row.cells.map((cell, index) => (
+              <td className="py-2" key={index}>
+                {cell ? (
+                  <Stressed
+                    className={cn(
+                      "font-headword text-lg/[27px]",
+                      index > 0 && "opacity-70"
+                    )}
+                    text={cell}
+                  />
+                ) : (
+                  <span className="text-muted-foreground">–</span>
+                )}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Declension or conjugation: three rows, then all of it on request. */
+function Forms({ word }: { word: Word }) {
+  const [all, setAll] = useState(false);
   const tables = formsTables(word.pos, word.forms);
   if (tables.length === 0) {
     return null;
   }
+  const count = tables
+    .flatMap((table) => table.rows.flatMap((row) => row.cells))
+    .filter(Boolean).length;
+  const more =
+    tables.length > 1 || (tables[0]?.rows.length ?? 0) > FORMS_PREVIEW;
+  const shown = all ? tables : tables.slice(0, 1);
   return (
-    <section className="grid gap-4">
-      <h2 className="text-sm font-medium">Forms</h2>
-      {tables.map((table) => (
-        <div className="overflow-x-auto rounded-lg border" key={table.title}>
-          <table className="w-full text-left text-sm">
-            <caption className="text-muted-foreground px-4 pt-3 text-left text-xs font-medium">
-              {table.title}
-            </caption>
-            {table.columns.length > 0 ? (
-              <thead>
-                <tr>
-                  <th className="px-4 py-2" scope="col">
-                    <span className="sr-only">Form</span>
-                  </th>
-                  {table.columns.map((column) => (
-                    <th
-                      className="text-muted-foreground px-4 py-2 font-medium"
-                      key={column}
-                      scope="col"
-                    >
-                      {column}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-            ) : null}
-            <tbody className="divide-y">
-              {table.rows.map((row) => (
-                <tr key={row.label}>
-                  <th
-                    className="text-muted-foreground px-4 py-2 font-normal"
-                    scope="row"
-                  >
-                    {row.label}
-                  </th>
-                  {row.cells.map((cell, index) => (
-                    <td
-                      className="font-headword px-4 py-2 text-base"
-                      key={index}
-                    >
-                      {cell ? <Stressed text={cell} /> : "—"}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <section className="grid gap-1.5">
+      <div className="flex items-center justify-between">
+        <Label>Forms</Label>
+        {more ? (
+          <button
+            aria-expanded={all}
+            className="text-primary text-[15px] font-medium hover:underline"
+            onClick={() => setAll((open) => !open)}
+            type="button"
+          >
+            {all ? "Fewer" : `All ${count}`}
+          </button>
+        ) : null}
+      </div>
+      {shown.map((table) => (
+        <div className="grid gap-1" key={table.title}>
+          {all && tables.length > 1 ? (
+            <h3 className="pt-3 text-[15px] font-semibold">{table.title}</h3>
+          ) : null}
+          <FormsRows
+            limit={all ? table.rows.length : FORMS_PREVIEW}
+            table={table}
+          />
         </div>
       ))}
     </section>
   );
 }
 
+/** Other spellings the root takes, when it has any besides itself. */
+function alternantsOf({
+  alternants,
+  root,
+}: {
+  root: string;
+  alternants: string[];
+}) {
+  const others = alternants.filter((each) => each !== root);
+  return others.length > 0 ? ` (${others.join(", ")})` : null;
+}
+
+/** Word detail (product spec §7.5, deck redesign). */
 function WordRoute() {
   const { slug } = Route.useParams();
   const query = useQuery(orpc.words.get.queryOptions({ input: { slug } }));
@@ -184,10 +413,11 @@ function WordRoute() {
   if (query.isPending) {
     return (
       <AppShell>
-        <div className="grid gap-4 pt-6">
-          <Skeleton className="h-14 w-48" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-40 w-full" />
+        <div className="grid gap-5">
+          <PageHeader back />
+          <Skeleton className="h-[84px] w-48 rounded-xl" />
+          <Skeleton className="h-[52px] w-full rounded-2xl" />
+          <Skeleton className="h-32 w-full rounded-2xl" />
         </div>
       </AppShell>
     );
@@ -197,126 +427,55 @@ function WordRoute() {
   if (!word) {
     return (
       <AppShell>
-        <div className="grid gap-4 pt-10 text-center">
-          <p className="text-lg">We couldn’t find that word.</p>
-          <Button
-            nativeButton={false}
-            render={<Link to="/today" />}
-            variant="link"
-          >
-            Back to Today
-          </Button>
+        <div className="grid gap-4">
+          <PageHeader back title="Not found" />
+          <p className="text-muted-foreground text-[17px]">
+            We couldn’t find that word. It may have been renamed.
+          </p>
         </div>
       </AppShell>
     );
   }
 
+  const meta = [word.translit, word.ipa, labelText(word)]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <AppShell>
-      <article className="grid gap-8 pt-4">
-        <header className="grid gap-2">
-          <h1 className="font-headword text-[44px]/[52px] font-medium">
+      <article className="grid gap-6">
+        <PageHeader actions={<SaveButton wordId={word.id} />} back />
+        <header className="grid gap-1">
+          <h1 className="font-headword text-[60px]/[84px] font-medium tracking-[-0.015em]">
             <Stressed text={word.lemma} />
           </h1>
-          <p className="text-muted-foreground text-sm">
-            {word.translit}
-            {word.ipa ? ` · ${word.ipa}` : null}
-          </p>
-          <WordLabels
-            aspect={word.aspect}
-            gender={word.gender}
-            pos={word.pos}
-          />
+          <p className="text-muted-foreground text-base">{meta}</p>
+          <Listen lemma={word.lemma} />
         </header>
 
         <Progress wordId={word.id} />
-
-        <section className="grid gap-2">
-          <h2 className="text-sm font-medium">Meaning</h2>
-          <ol className="grid list-decimal gap-1 pl-5">
-            {word.senses.map((sense) => (
-              <li key={sense.id}>
-                {sense.gloss}
-                {sense.labels.length > 0 ? (
-                  <span className="text-muted-foreground text-sm">
-                    {" "}
-                    ({sense.labels.join(", ")})
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        {word.aspectPartners.length > 0 ? (
-          <section className="grid gap-2">
-            <h2 className="text-sm font-medium">Aspect partner</h2>
-            <div className="flex flex-wrap gap-2">
-              {word.aspectPartners.map((partner) => (
-                <WordLink key={partner.id} word={partner} />
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {word.examples.length > 0 ? (
-          <section className="grid gap-3">
-            <h2 className="text-sm font-medium">Examples</h2>
-            <ul className="grid gap-3">
-              {word.examples.map((example) => (
-                <li
-                  className="bg-muted/60 grid gap-1 rounded-lg px-4 py-3"
-                  key={example.id}
-                >
-                  <Stressed
-                    className="font-headword text-[17px]/[26px]"
-                    text={example.ru}
-                  />
-                  <span className="text-muted-foreground text-[13px]/[18px]">
-                    {example.en}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        {word.roots.map((wordRoot) => (
-          <section className="grid gap-3" key={wordRoot.id}>
-            <h2 className="text-sm font-medium">
-              Root{" "}
-              <span className="text-stress font-headword text-base">
-                {wordRoot.root}
-              </span>
-              {wordRoot.alternants.length > 0 ? (
-                <span className="text-muted-foreground font-normal">
-                  {" "}
-                  ({wordRoot.alternants.join(", ")})
-                </span>
-              ) : null}
-            </h2>
-            {wordRoot.family.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {wordRoot.family.map((member) => (
-                  <WordLink key={member.id} word={member} />
-                ))}
-              </div>
-            ) : null}
-          </section>
-        ))}
-
+        <Meanings senses={word.senses} />
+        <Chips title="Aspect partner" words={word.aspectPartners} />
+        <Examples examples={word.examples} />
         <Forms word={word} />
-
-        {word.related.length > 0 ? (
-          <section className="grid gap-3">
-            <h2 className="text-sm font-medium">Related</h2>
-            <div className="flex flex-wrap gap-2">
-              {word.related.map((related) => (
-                <WordLink key={related.id} word={related} />
-              ))}
-            </div>
-          </section>
-        ) : null}
+        {word.roots.map((wordRoot) =>
+          wordRoot.family.length > 0 ? (
+            <Chips
+              key={wordRoot.id}
+              title={
+                <>
+                  Same root{" "}
+                  <span className="text-stress font-headword text-[15px]">
+                    {wordRoot.root}
+                  </span>
+                  {alternantsOf(wordRoot)}
+                </>
+              }
+              words={wordRoot.family}
+            />
+          ) : null
+        )}
+        <Chips title="Related" words={word.related} />
       </article>
     </AppShell>
   );

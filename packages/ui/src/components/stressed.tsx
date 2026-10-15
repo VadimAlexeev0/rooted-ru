@@ -1,25 +1,6 @@
-import { splitStress, stripStress, syllableCount } from "@rooted-ru/content";
+import { splitStress, stressLabel } from "@rooted-ru/content";
 
 import { cn } from "../lib/utils";
-
-const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth"];
-const VOWELS = /[аеёиоуыэюя]/giu;
-
-/** "ходи́ть, stress on the second syllable", for screen readers. */
-function stressLabel(word: string): string | undefined {
-  const segments = splitStress(word);
-  const stressedAt = segments.findIndex((s) => s.stressed);
-  if (stressedAt === -1 || syllableCount(word) < 2) {
-    return undefined;
-  }
-  const before = segments
-    .slice(0, stressedAt)
-    .map((s) => s.text)
-    .join("");
-  const syllable = (before.match(VOWELS)?.length ?? 0) + 1;
-  const ordinal = ORDINALS[syllable - 1] ?? `${syllable}th`;
-  return `${stripStress(word)}, stress on the ${ordinal} syllable`;
-}
 
 /**
  * Russian text with its stressed vowels marked twice over: the acute accent
@@ -33,7 +14,7 @@ export function Stressed({
   className?: string;
   text: string;
 }) {
-  const label = /\s/u.test(text.trim()) ? undefined : stressLabel(text);
+  const label = stressLabel(text);
   const marked = (
     <span aria-hidden={label ? true : undefined}>
       {splitStress(text).map((segment, index) =>

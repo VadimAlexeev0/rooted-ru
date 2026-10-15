@@ -1,17 +1,17 @@
 import { useForm } from "@tanstack/react-form";
+import { router } from "expo-router";
 import {
   Button,
   FieldError,
   Input,
   Label,
   Spinner,
-  Surface,
   TextField,
   useToast,
 } from "heroui-native";
 import { useRef } from "react";
 import type { TextInput } from "react-native";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { z } from "zod";
 
 import { authClient } from "@/lib/auth-client";
@@ -82,11 +82,8 @@ function SignIn() {
           },
           onSuccess() {
             formApi.reset();
-            toast.show({
-              label: "Signed in successfully",
-              variant: "success",
-            });
-            queryClient.refetchQueries();
+            void queryClient.invalidateQueries();
+            router.replace("/today");
           },
         }
       );
@@ -97,9 +94,7 @@ function SignIn() {
   });
 
   return (
-    <Surface variant="secondary" className="rounded-lg p-4">
-      <Text className="text-foreground mb-4 font-medium">Sign In</Text>
-
+    <View>
       <form.Subscribe
         selector={(state) => ({
           isSubmitting: state.isSubmitting,
@@ -167,7 +162,7 @@ function SignIn() {
                   {isSubmitting ? (
                     <Spinner size="sm" color="default" />
                   ) : (
-                    <Button.Label>Sign In</Button.Label>
+                    <Button.Label>Sign in</Button.Label>
                   )}
                 </Button>
               </View>
@@ -175,7 +170,7 @@ function SignIn() {
           );
         }}
       </form.Subscribe>
-    </Surface>
+    </View>
   );
 }
 

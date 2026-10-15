@@ -1,17 +1,17 @@
 import { useForm } from "@tanstack/react-form";
+import { router } from "expo-router";
 import {
   Button,
   FieldError,
   Input,
   Label,
   Spinner,
-  Surface,
   TextField,
   useToast,
 } from "heroui-native";
 import { useRef } from "react";
 import type { TextInput } from "react-native";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { z } from "zod";
 
 import { authClient } from "@/lib/auth-client";
@@ -90,11 +90,8 @@ export function SignUp() {
           },
           onSuccess() {
             formApi.reset();
-            toast.show({
-              label: "Account created successfully",
-              variant: "success",
-            });
-            queryClient.refetchQueries();
+            void queryClient.invalidateQueries();
+            router.replace("/today");
           },
         }
       );
@@ -105,9 +102,7 @@ export function SignUp() {
   });
 
   return (
-    <Surface variant="secondary" className="rounded-lg p-4">
-      <Text className="text-foreground mb-4 font-medium">Create Account</Text>
-
+    <View>
       <form.Subscribe
         selector={(state) => ({
           isSubmitting: state.isSubmitting,
@@ -132,7 +127,7 @@ export function SignUp() {
                         value={field.state.value}
                         onBlur={field.handleBlur}
                         onChangeText={field.handleChange}
-                        placeholder="John Doe"
+                        placeholder="Your name"
                         autoComplete="name"
                         textContentType="name"
                         returnKeyType="next"
@@ -197,7 +192,7 @@ export function SignUp() {
                   {isSubmitting ? (
                     <Spinner size="sm" color="default" />
                   ) : (
-                    <Button.Label>Create Account</Button.Label>
+                    <Button.Label>Create account</Button.Label>
                   )}
                 </Button>
               </View>
@@ -205,6 +200,6 @@ export function SignUp() {
           );
         }}
       </form.Subscribe>
-    </Surface>
+    </View>
   );
 }

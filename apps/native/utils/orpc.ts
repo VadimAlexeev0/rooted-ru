@@ -1,7 +1,4 @@
-import { createORPCClient } from "@orpc/client";
-import { RPCLink } from "@orpc/client/fetch";
-import { createTanstackQueryUtils } from "@orpc/tanstack-query";
-import type { AppRouterClient } from "@rooted-ru/api/routers/index";
+import { createApiClient } from "@rooted-ru/client/api";
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { Platform } from "react-native";
 
@@ -29,7 +26,7 @@ async function expoFetch(request: Request, init?: RequestInit) {
   });
 }
 
-export const link = new RPCLink({
+export const { client, orpc } = createApiClient({
   fetch(request, init) {
     return expoFetch(request, {
       ...init,
@@ -41,16 +38,11 @@ export const link = new RPCLink({
     if (Platform.OS === "web") {
       return {};
     }
-    const headers = new Map<string, string>();
     const cookies = await authClient.getCookie();
-    if (cookies) {
-      headers.set("Cookie", cookies);
-    }
-    return Object.fromEntries(headers);
+    return cookies ? { Cookie: cookies } : {};
   },
-  url: `${ENV.EXPO_PUBLIC_SERVER_URL}/rpc`,
+  url: ENV.EXPO_PUBLIC_SERVER_URL,
 });
 
-export const client: AppRouterClient = createORPCClient(link);
-
-export const orpc = createTanstackQueryUtils(client);
+/** The learner's IANA time zone; Today and sessions are counted in it. */
+export const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;

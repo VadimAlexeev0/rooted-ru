@@ -56,6 +56,9 @@ export default function UserMenu() {
         <DropdownMenuGroup>
           <DropdownMenuLabel>{session.user.email}</DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => navigate({ to: "/settings" })}>
+            Settings
+          </DropdownMenuItem>
           {session.user.role === "admin" ? (
             <DropdownMenuItem onClick={() => navigate({ to: "/admin" })}>
               Admin

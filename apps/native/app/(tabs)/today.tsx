@@ -1,14 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, router } from "expo-router";
 import { Button, Skeleton } from "heroui-native";
-import { Alert, Pressable, RefreshControl, Text, View } from "react-native";
+import { Settings } from "lucide-react-native";
+import { useEffect } from "react";
+import { Pressable, RefreshControl, Text, View } from "react-native";
+import { useCSSVariable } from "uniwind";
 
 import { Container } from "@/components/container";
 import { StreakDots } from "@/components/streak-dots";
 import { Stressed } from "@/components/stressed";
 import { authClient } from "@/lib/auth-client";
 import { newSessionId } from "@/lib/session-id";
-import { orpc, queryClient, timeZone } from "@/utils/orpc";
+import { orpc, timeZone } from "@/utils/orpc";
 
 const DATE = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -45,39 +48,30 @@ function roundHeading(firstDay: boolean, goalMet: boolean) {
 const study = (id: string) =>
   router.push({ params: { id }, pathname: "/study" });
 
-/** Guests save their progress; account holders can sign out. */
-function AccountAction() {
+/** Guests save their progress; everyone reaches settings (§3: top right). */
+function HeaderActions() {
   const { data: session } = authClient.useSession();
-  if (session?.user.isAnonymous) {
-    return (
-      <Link
-        className="text-primary font-sans-medium text-sm"
-        href={{ params: { mode: "signup" }, pathname: "/login" }}
-      >
-        Save your progress
-      </Link>
-    );
-  }
+  const muted = useCSSVariable("--muted");
   return (
-    <Pressable
-      accessibilityRole="button"
-      hitSlop={8}
-      onPress={() =>
-        Alert.alert("Sign out?", session?.user.email ?? "", [
-          { style: "cancel", text: "Cancel" },
-          {
-            onPress: async () => {
-              await authClient.signOut();
-              queryClient.clear();
-            },
-            style: "destructive",
-            text: "Sign out",
-          },
-        ])
-      }
-    >
-      <Text className="text-muted-foreground font-sans text-sm">Sign out</Text>
-    </Pressable>
+    <View className="flex-row items-center gap-4">
+      {session?.user.isAnonymous ? (
+        <Link
+          className="text-primary font-sans-medium text-sm"
+          href={{ params: { mode: "signup" }, pathname: "/login" }}
+        >
+          Save your progress
+        </Link>
+      ) : null}
+      <Link asChild href="/settings">
+        <Pressable
+          accessibilityLabel="Settings"
+          accessibilityRole="button"
+          hitSlop={10}
+        >
+          <Settings color={String(muted)} size={22} />
+        </Pressable>
+      </Link>
+    </View>
   );
 }
 
@@ -87,6 +81,19 @@ export default function Today() {
     orpc.study.today.queryOptions({ input: { timeZone: timeZone() } })
   );
   const { data } = today;
+  const profile = useQuery(orpc.profile.get.queryOptions());
+
+  // A learner who hasn't studied or answered the onboarding questions yet
+  // gets them first (product spec §7.1).
+  const needsOnboarding =
+    profile.data?.onboarded === false &&
+    data?.studiedWords === 0 &&
+    !data.activeSession;
+  useEffect(() => {
+    if (needsOnboarding) {
+      router.replace("/onboarding");
+    }
+  }, [needsOnboarding]);
 
   if (!data) {
     return (
@@ -123,7 +130,7 @@ export default function Today() {
           <Text className="font-sans-semibold text-foreground text-sm lowercase">
             rooted russian
           </Text>
-          <AccountAction />
+          <HeaderActions />
         </View>
 
         <View className="flex-row flex-wrap items-end justify-between gap-4">

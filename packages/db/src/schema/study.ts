@@ -23,6 +23,7 @@ import { word } from "./content";
 export const MEMORY_PHASES = ["learning", "review", "relearning"] as const;
 export const SESSION_LENGTHS = ["short", "standard", "long"] as const;
 export const STARTING_POINTS = ["none", "basics", "conversational"] as const;
+export const CYRILLIC_LEVELS = ["yes", "little", "no"] as const;
 export const SESSION_STATUSES = ["active", "completed", "expired"] as const;
 export const CARD_PROMPTS = ["intro", "check", "recall"] as const;
 export const CARD_SOURCES = ["due", "new", "repeat"] as const;
@@ -68,11 +69,15 @@ const wordId = () =>
  */
 export const learnerProfile = sqliteTable("learner_profile", {
   createdAt: createdAt(),
+  /** "Can you read Cyrillic?" from onboarding; "no" offers the alphabet. */
+  cyrillic: text("cyrillic", { enum: CYRILLIC_LEVELS }),
   /** Finished sessions per day that count as meeting the goal. */
   dailyGoal: integer("daily_goal").notNull().default(1),
   /** Level estimate (study-engine LevelEstimate): log of the frontier rank. */
   levelSignals: integer("level_signals").notNull().default(0),
   levelTheta: real("level_theta"),
+  /** Set when the learner finishes (or skips) onboarding. */
+  onboardedAt: integer("onboarded_at", { mode: "timestamp_ms" }),
   sessionLength: text("session_length", { enum: SESSION_LENGTHS })
     .notNull()
     .default("standard"),

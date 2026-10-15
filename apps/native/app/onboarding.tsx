@@ -1,0 +1,184 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { Button, Spinner } from "heroui-native";
+import { useState } from "react";
+import { Pressable, Text, View } from "react-native";
+
+import { Container } from "@/components/container";
+import { OptionGroup } from "@/components/option-group";
+import type { Option } from "@/components/option-group";
+import { newSessionId } from "@/lib/session-id";
+import { orpc, timeZone } from "@/utils/orpc";
+
+type Cyrillic = "yes" | "little" | "no";
+type StartingPoint = "none" | "basics" | "conversational";
+type Goal = "1" | "2" | "3";
+
+const CYRILLIC: Option<Cyrillic>[] = [
+  { label: "Yes", value: "yes" },
+  { label: "A little", value: "little" },
+  { hint: "We’ll start with the alphabet.", label: "Not yet", value: "no" },
+];
+
+const STARTING: Option<StartingPoint>[] = [
+  { label: "None", value: "none" },
+  { label: "Some basics", value: "basics" },
+  { label: "I can hold a conversation", value: "conversational" },
+];
+
+const GOALS: Option<Goal>[] = [
+  { hint: "About 5 minutes", label: "1 round a day", value: "1" },
+  { hint: "About 10 minutes", label: "2 rounds a day", value: "2" },
+  { hint: "About 15 minutes", label: "3 rounds a day", value: "3" },
+];
+
+const STEPS = [
+  { hint: "Russian is written in Cyrillic.", title: "Can you read Cyrillic?" },
+  {
+    hint: "A rough guess is fine. It sorts itself out within a round or two.",
+    title: "How much Russian do you know?",
+  },
+  {
+    hint: "You can change this any time in settings.",
+    title: "How much a day?",
+  },
+] as const;
+
+function firstRound(cyrillic: Cyrillic | null) {
+  router.replace("/today");
+  if (cyrillic === "no") {
+    router.push({ params: { first: "1" }, pathname: "/alphabet" });
+    return;
+  }
+  router.push({ params: { id: newSessionId() }, pathname: "/study" });
+}
+
+/** Three questions, then straight into a first round (product spec §7.1). */
+export default function Onboarding() {
+  const queryClient = useQueryClient();
+  const [step, setStep] = useState(0);
+  const [cyrillic, setCyrillic] = useState<Cyrillic | null>(null);
+  const [starting, setStarting] = useState<StartingPoint | null>(null);
+  const [goal, setGoal] = useState<Goal>("1");
+
+  const done = async (next: Cyrillic | null) => {
+    await queryClient.invalidateQueries();
+    firstRound(next);
+  };
+  const onboard = useMutation(
+    orpc.profile.onboard.mutationOptions({
+      onSuccess: (profile) => done(profile.cyrillic),
+    })
+  );
+  const skip = useMutation(
+    orpc.profile.skipOnboarding.mutationOptions({
+      onSuccess: () => done(null),
+    })
+  );
+  const busy = onboard.isPending || skip.isPending;
+  const current = STEPS[step] ?? STEPS[0];
+  const canContinue =
+    (step === 0 && cyrillic !== null) ||
+    (step === 1 && starting !== null) ||
+    step === 2;
+
+  const next = () => {
+    if (step < STEPS.length - 1) {
+      setStep(step + 1);
+      return;
+    }
+    if (cyrillic && starting) {
+      onboard.mutate({
+        cyrillic,
+        dailyGoal: Number(goal),
+        startingPoint: starting,
+        timeZone: timeZone(),
+      });
+    }
+  };
+
+  return (
+    <Container className="pt-14">
+      <View className="flex-1 gap-8 px-5 pb-6">
+        <View className="flex-row items-center justify-between">
+          <Text className="text-muted-foreground font-sans text-sm">
+            {step + 1} of {STEPS.length}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            hitSlop={12}
+            onPress={() => skip.mutate({ timeZone: timeZone() })}
+          >
+            <Text className="text-muted-foreground font-sans-medium text-sm">
+              Skip
+            </Text>
+          </Pressable>
+        </View>
+        <View className="gap-2">
+          <Text
+            accessibilityRole="header"
+            className="font-headword text-foreground text-[32px] leading-[38px]"
+          >
+            {current.title}
+          </Text>
+          <Text className="text-muted-foreground font-sans text-base">
+            {current.hint}
+          </Text>
+        </View>
+        {step === 0 ? (
+          <OptionGroup
+            legend={current.title}
+            onChange={setCyrillic}
+            options={CYRILLIC}
+            value={cyrillic}
+          />
+        ) : null}
+        {step === 1 ? (
+          <OptionGroup
+            legend={current.title}
+            onChange={setStarting}
+            options={STARTING}
+            value={starting}
+          />
+        ) : null}
+        {step === 2 ? (
+          <OptionGroup
+            legend={current.title}
+            onChange={setGoal}
+            options={GOALS}
+            value={goal}
+          />
+        ) : null}
+        <View className="mt-auto flex-row gap-3">
+          {step > 0 ? (
+            <Button
+              isDisabled={busy}
+              onPress={() => setStep(step - 1)}
+              size="lg"
+              variant="ghost"
+            >
+              <Button.Label>Back</Button.Label>
+            </Button>
+          ) : null}
+          <Button
+            className="flex-1"
+            isDisabled={!canContinue || busy}
+            onPress={next}
+            size="lg"
+          >
+            {busy ? (
+              <Spinner color="default" size="sm" />
+            ) : (
+              <Button.Label>
+                {step === STEPS.length - 1
+                  ? "Start my first round"
+                  : "Continue"}
+              </Button.Label>
+            )}
+          </Button>
+        </View>
+      </View>
+    </Container>
+  );
+}

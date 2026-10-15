@@ -3,8 +3,10 @@ import type { StudyState } from "@rooted-ru/client/study/state";
 import { useQuery } from "@tanstack/react-query";
 import { Link, router } from "expo-router";
 import { Button } from "heroui-native";
+import { useState } from "react";
 import { Text, View } from "react-native";
 
+import { authClient } from "@/lib/auth-client";
 import { newSessionId } from "@/lib/session-id";
 import { orpc, timeZone } from "@/utils/orpc";
 
@@ -34,6 +36,38 @@ function RecallFigure({
       <Text className="text-muted-foreground text-2xl">{before} → </Text>
       {after}
     </Text>
+  );
+}
+
+/** After a guest's round: keep it by making an account (§7.1 step 6). */
+function SaveProgress() {
+  const { data: session } = authClient.useSession();
+  const [dismissed, setDismissed] = useState(false);
+  if (!session?.user.isAnonymous || dismissed) {
+    return null;
+  }
+  return (
+    <View className="bg-card border-primary/40 gap-3 rounded-lg border p-5">
+      <Text className="font-sans-semibold text-foreground text-base">
+        Save your progress
+      </Text>
+      <Text className="text-muted-foreground font-sans text-sm">
+        Make a free account to keep these words on every device.
+      </Text>
+      <View className="flex-row gap-2">
+        <Button
+          onPress={() =>
+            router.push({ params: { mode: "signup" }, pathname: "/login" })
+          }
+          size="sm"
+        >
+          <Button.Label>Save my progress</Button.Label>
+        </Button>
+        <Button onPress={() => setDismissed(true)} size="sm" variant="ghost">
+          <Button.Label>Not now</Button.Label>
+        </Button>
+      </View>
+    </View>
   );
 }
 
@@ -108,6 +142,8 @@ export function SessionEnd({
             <StreakDots week={after.week} />
           </View>
         ) : null}
+
+        <SaveProgress />
 
         <View className="flex-row gap-3">
           <Button

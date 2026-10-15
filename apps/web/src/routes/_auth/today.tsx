@@ -2,7 +2,8 @@ import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { useQuery } from "@tanstack/react-query";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { StreakDots } from "@/components/streak-dots";
@@ -50,6 +51,20 @@ function Today() {
     orpc.study.today.queryOptions({ input: { timeZone: timeZone() } })
   );
   const { data } = today;
+  const profile = useQuery(orpc.profile.get.queryOptions());
+  const navigate = useNavigate();
+
+  // A learner who hasn't studied or answered the onboarding questions yet
+  // gets them first (product spec §7.1).
+  const needsOnboarding =
+    profile.data?.onboarded === false &&
+    data?.studiedWords === 0 &&
+    !data.activeSession;
+  useEffect(() => {
+    if (needsOnboarding) {
+      void navigate({ replace: true, to: "/onboarding" });
+    }
+  }, [needsOnboarding, navigate]);
 
   if (!data) {
     return (

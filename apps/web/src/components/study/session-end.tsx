@@ -5,10 +5,40 @@ import { Button } from "@rooted-ru/ui/components/button";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 
+import { authClient } from "@/lib/auth-client";
 import { orpc, timeZone } from "@/utils/orpc";
 
 import { StreakDots } from "../streak-dots";
+
+/** After a guest's round: keep it by making an account (§7.1 step 6). */
+function SaveProgress() {
+  const { data: session } = authClient.useSession();
+  const [dismissed, setDismissed] = useState(false);
+  if (!session?.user.isAnonymous || dismissed) {
+    return null;
+  }
+  return (
+    <section className="border-primary/40 bg-card grid gap-3 rounded-lg border p-5">
+      <h2 className="font-semibold">Save your progress</h2>
+      <p className="text-muted-foreground text-sm">
+        Make a free account to keep these words on every device.
+      </p>
+      <div className="flex gap-2">
+        <Button
+          nativeButton={false}
+          render={<Link search={{ mode: "signup" }} to="/login" />}
+        >
+          Save my progress
+        </Button>
+        <Button onClick={() => setDismissed(true)} variant="ghost">
+          Not now
+        </Button>
+      </div>
+    </section>
+  );
+}
 
 /** The only place the app celebrates (product spec §7.4). */
 export function SessionEnd({
@@ -79,6 +109,8 @@ export function SessionEnd({
           <StreakDots week={after.week} />
         </section>
       ) : null}
+
+      <SaveProgress />
 
       <div className="grid grid-cols-2 gap-3">
         <Button

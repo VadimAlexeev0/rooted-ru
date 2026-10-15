@@ -25,6 +25,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useCSSVariable, useUniwind } from "uniwind";
 
 import { AppThemeProvider } from "@/contexts/app-theme-context";
+import { restoreAppearance } from "@/lib/appearance";
 import { authClient } from "@/lib/auth-client";
 import { queryClient } from "@/utils/orpc";
 
@@ -70,6 +71,10 @@ function Screens() {
   const navigationTheme = useNavigationTheme();
 
   useEffect(() => {
+    void restoreAppearance();
+  }, []);
+
+  useEffect(() => {
     if (ready) {
       void SplashScreen.hideAsync();
     }
@@ -80,15 +85,14 @@ function Screens() {
   }
 
   const signedIn = Boolean(session);
+  // Signed-in screens come first: when a guard flips, the router lands on
+  // the first screen still available (Today after signing in, Welcome after
+  // signing out).
   return (
     <ThemeProvider value={navigationTheme}>
       <Stack screenOptions={{ headerShadowVisible: false }}>
-        <Stack.Protected guard={!signedIn}>
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-        </Stack.Protected>
-        <Stack.Screen name="login" options={{ title: "" }} />
         <Stack.Protected guard={signedIn}>
-          <Stack.Screen name="today" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
             name="study"
             options={{
@@ -97,8 +101,19 @@ function Screens() {
               presentation: "fullScreenModal",
             }}
           />
+          <Stack.Screen
+            name="onboarding"
+            options={{ gestureEnabled: false, headerShown: false }}
+          />
           <Stack.Screen name="words/[slug]" options={{ title: "" }} />
+          <Stack.Screen name="stage/[stage]" options={{ title: "" }} />
+          <Stack.Screen name="settings" options={{ title: "Settings" }} />
+          <Stack.Screen name="alphabet" options={{ title: "The alphabet" }} />
         </Stack.Protected>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Screen name="login" options={{ title: "" }} />
       </Stack>
     </ThemeProvider>
   );

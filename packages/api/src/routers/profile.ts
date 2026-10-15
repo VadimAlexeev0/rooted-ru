@@ -1,0 +1,90 @@
+import { z } from "zod";
+
+import { deleteAccount } from "../account";
+import { protectedProcedure } from "../index";
+import {
+  getProfile,
+  onboard,
+  resetLevel,
+  skipOnboarding,
+  updateSettings,
+} from "../study/profile";
+import { progress, stageWords } from "../study/progress";
+import { isTimeZone } from "../study/time";
+
+// Onboarding, settings, progress and account deletion (M6). Every procedure
+// acts on the signed-in learner only.
+
+const timeZone = z
+  .string()
+  .max(64)
+  .refine(isTimeZone, { message: "unknown time zone" });
+const cyrillic = z.enum(["yes", "little", "no"]);
+const startingPoint = z.enum(["none", "basics", "conversational"]);
+const dailyGoal = z.number().int().min(1).max(3);
+const sessionLength = z.enum(["short", "standard", "long"]);
+const targetRecall = z.number().min(0.8).max(0.95);
+
+export const profileRouter = {
+  /** "Delete account": type DELETE to confirm; learning data goes too. */
+  deleteAccount: protectedProcedure
+    .input(z.object({ confirm: z.literal("DELETE") }))
+    .handler(({ context }) =>
+      deleteAccount(context.db, context.session.user.id)
+    ),
+  get: protectedProcedure.handler(({ context }) =>
+    getProfile(context.db, context.session.user.id)
+  ),
+  onboard: protectedProcedure
+    .input(z.object({ cyrillic, dailyGoal, startingPoint, timeZone }))
+    .handler(({ context, input }) =>
+      onboard(context.db, context.session.user.id, input, new Date())
+    ),
+  resetLevel: protectedProcedure.handler(({ context }) =>
+    resetLevel(context.db, context.session.user.id)
+  ),
+  skipOnboarding: protectedProcedure
+    .input(z.object({ timeZone }))
+    .handler(({ context, input }) =>
+      skipOnboarding(
+        context.db,
+        context.session.user.id,
+        input.timeZone,
+        new Date()
+      )
+    ),
+  update: protectedProcedure
+    .input(
+      z
+        .object({
+          cyrillic,
+          dailyGoal,
+          sessionLength,
+          targetRecall,
+          timeZone,
+        })
+        .partial()
+    )
+    .handler(({ context, input }) =>
+      updateSettings(context.db, context.session.user.id, input)
+    ),
+};
+
+export const progressRouter = {
+  get: protectedProcedure
+    .input(z.object({ timeZone }))
+    .handler(({ context, input }) =>
+      progress(context.db, context.session.user.id, input.timeZone, new Date())
+    ),
+  stage: protectedProcedure
+    .input(
+      z.object({
+        page: z.number().int().min(0).default(0),
+        pageSize: z.number().int().min(1).max(100).default(50),
+        stage: z.enum(["learning", "growing", "solid", "rooted"]),
+      })
+    )
+    .handler(({ context, input }) =>
+      stageWords(context.db, context.session.user.id, input.stage, input)
+    ),
+};

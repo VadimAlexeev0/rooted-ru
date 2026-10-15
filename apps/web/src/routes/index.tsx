@@ -36,10 +36,10 @@ function Welcome() {
   // Signed-in learners go straight to Today. Rendered on the server for
   // everyone else, so the page is real HTML before any script runs.
   useEffect(() => {
-    if (session) {
+    if (session && !starting) {
       void navigate({ replace: true, to: "/today" });
     }
-  }, [session, navigate]);
+  }, [session, starting, navigate]);
 
   const start = async () => {
     setStarting(true);
@@ -48,7 +48,7 @@ function Welcome() {
       setStarting(false);
       return;
     }
-    await navigate({ to: "/today" });
+    await navigate({ to: "/onboarding" });
   };
 
   return (

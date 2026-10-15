@@ -93,3 +93,11 @@ jobs:
           name=$(pnpm exec wrangler d1 list --json \
             | jq -r '[.[] | select(.name | startswith("rooted-ru-database-dev-"))] | if length == 1 then .[0].name else error("expected one dev database, found \(length)") end')
           pnpm exec wrangler d1 execute "$name" --remote --yes --file build/seed.sql
+      - name: Show why the load failed
+        if: failure() && steps.changed.outputs.seed == 'true'
+        working-directory: seed
+        run: |
+          echo "statements: $(wc -l < build/seed.sql), bytes: $(wc -c < build/seed.sql)"
+          awk '{ print length($0), NR }' build/seed.sql | sort -rn | head -5
+          sed -n '50,58p' build/seed.sql | cut -c1-300
+          tail -n 200 ~/.config/.wrangler/logs/*.log || true

@@ -26,5 +26,9 @@ describe("devices", () => {
     expect(lastActive("2026-10-15T11:58:00Z", now)).toBe("Active now");
     expect(lastActive("2026-10-15T09:00:00Z", now)).toBe("Active 3 hours ago");
     expect(lastActive("2026-10-14T10:00:00Z", now)).toBe("Active yesterday");
+    expect(lastActive("2026-10-11T12:00:00Z", now)).toBe("Active 4 days ago");
+    expect(lastActive("2026-10-15T11:20:00Z", now)).toBe(
+      "Active 40 minutes ago"
+    );
   });
 });

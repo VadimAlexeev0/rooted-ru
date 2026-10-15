@@ -26,7 +26,7 @@ export default function Welcome() {
   };
 
   return (
-    <Container className="pt-16">
+    <Container safeTop>
       <View className="gap-5 px-5 pb-8">
         <Text className="font-sans-semibold text-foreground text-sm tracking-wide lowercase">
           rooted russian

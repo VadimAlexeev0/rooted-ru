@@ -1,11 +1,13 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "expo-router";
-import { Input, Skeleton } from "heroui-native";
+import { PressableFeedback, SearchField, Skeleton } from "heroui-native";
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { Container } from "@/components/container";
-import { OptionGroup } from "@/components/option-group";
+import { SetIcon } from "@/components/set-icon";
+import { ScreenTitle, SectionLabel } from "@/components/ui/screen-title";
+import { Segmented } from "@/components/ui/segmented";
 import { WordList } from "@/components/word-row";
 import { orpc } from "@/utils/orpc";
 
@@ -23,6 +25,9 @@ const SORTS = [
 ] as const;
 
 const DEBOUNCE_MS = 250;
+
+/** Three ways in: Cyrillic, Latin letters and English. */
+const SUGGESTIONS = ["дом", "privet", "to speak", "время", "khorosho"];
 
 function useDebounced(value: string) {
   const [debounced, setDebounced] = useState(value);
@@ -42,21 +47,25 @@ function SearchSection() {
     placeholderData: keepPreviousData,
   });
   return (
-    <View className="gap-4">
-      <Input
-        accessibilityLabel="Search words"
-        autoCapitalize="none"
-        autoCorrect={false}
-        // Search is the tab's one job (product spec §7.6).
-        autoFocus
-        clearButtonMode="while-editing"
-        onChangeText={setQuery}
-        placeholder="Russian, privet or hello"
-        returnKeyType="search"
-        value={query}
-      />
+    <View className="gap-5">
+      <SearchField onChange={setQuery} value={query}>
+        <SearchField.Group>
+          <SearchField.SearchIcon />
+          <SearchField.Input
+            accessibilityLabel="Search words"
+            autoCapitalize="none"
+            autoCorrect={false}
+            // Search is the tab's one job (product spec §7.6).
+            autoFocus
+            className="h-12 rounded-[14px] font-sans text-base"
+            placeholder="Russian, privet or hello"
+            returnKeyType="search"
+          />
+          <SearchField.ClearButton />
+        </SearchField.Group>
+      </SearchField>
       {term && results.data?.length === 0 ? (
-        <Text className="text-muted-foreground font-sans text-base">
+        <Text className="text-muted-foreground px-1 font-sans text-[15px]">
           Nothing found for “{term}”. Try the dictionary form, or English.
         </Text>
       ) : null}
@@ -64,10 +73,27 @@ function SearchSection() {
         <WordList words={results.data} />
       ) : null}
       {term ? null : (
-        <Text className="text-muted-foreground font-sans text-sm">
-          Type in Cyrillic (stress marks and ё optional), in Latin letters like
-          “privet”, or in English.
-        </Text>
+        <View className="gap-3">
+          <SectionLabel>Try</SectionLabel>
+          <View className="flex-row flex-wrap gap-2">
+            {SUGGESTIONS.map((suggestion) => (
+              <PressableFeedback
+                accessibilityRole="button"
+                className="bg-card border-border h-10 justify-center rounded-full border px-4"
+                key={suggestion}
+                onPress={() => setQuery(suggestion)}
+              >
+                <Text className="text-foreground font-sans-medium text-[15px]">
+                  {suggestion}
+                </Text>
+              </PressableFeedback>
+            ))}
+          </View>
+          <Text className="text-muted-foreground px-1 font-sans text-[13px] leading-[19px]">
+            Type in Cyrillic (stress marks and ё optional), in Latin letters
+            like “privet”, or in English.
+          </Text>
+        </View>
       )}
     </View>
   );
@@ -81,22 +107,53 @@ function SavedSection() {
   }
   if (data.length === 0) {
     return (
-      <Text className="text-muted-foreground font-sans text-base">
-        Nothing saved yet. Save a word from its page to keep it here.
-      </Text>
+      <View className="bg-card border-border items-center gap-1 rounded-[16px] border px-6 py-10">
+        <Text className="font-sans-semibold text-foreground text-[17px]">
+          Nothing saved yet
+        </Text>
+        <Text className="text-muted-foreground text-center font-sans text-[15px]">
+          Tap Save on any word’s page to keep it here.
+        </Text>
+      </View>
     );
   }
   return (
     <View className="gap-4">
-      <OptionGroup
-        layout="segmented"
-        legend="Sort"
-        onChange={setSort}
-        options={SORTS}
-        value={sort}
-      />
+      <Segmented label="Sort" onChange={setSort} options={SORTS} value={sort} />
       <WordList words={data} />
     </View>
+  );
+}
+
+function SetCard({
+  set,
+}: {
+  set: {
+    slug: string;
+    title: string;
+    wordCount: number;
+  };
+}) {
+  return (
+    <Link
+      asChild
+      href={{ params: { slug: set.slug }, pathname: "/sets/[slug]" }}
+    >
+      <PressableFeedback className="bg-card border-border min-h-[128px] flex-1 justify-between gap-3 rounded-[16px] border p-4">
+        <SetIcon slug={set.slug} />
+        <View className="gap-0.5">
+          <Text
+            className="font-sans-semibold text-foreground text-[17px] leading-[22px]"
+            numberOfLines={2}
+          >
+            {set.title}
+          </Text>
+          <Text className="text-muted-foreground font-sans text-[13px]">
+            {set.wordCount} words
+          </Text>
+        </View>
+      </PressableFeedback>
+    </Link>
   );
 }
 
@@ -111,30 +168,11 @@ function ExploreSection() {
     );
   }
   return (
-    <View className="gap-3">
+    <View className="flex-row flex-wrap gap-3">
       {data.map((set) => (
-        <Link
-          asChild
-          href={{ params: { slug: set.slug }, pathname: "/sets/[slug]" }}
-          key={set.id}
-        >
-          <Pressable className="bg-card border-border gap-1 rounded-lg border p-5 active:opacity-70">
-            <Text className="text-muted-foreground font-sans-medium text-xs tracking-wide uppercase">
-              {set.kind === "situation" ? "Situation" : "Theme"}
-            </Text>
-            <Text className="font-sans-semibold text-foreground text-lg">
-              {set.title}
-            </Text>
-            {set.description ? (
-              <Text className="text-muted-foreground font-sans text-sm">
-                {set.description}
-              </Text>
-            ) : null}
-            <Text className="text-muted-foreground mt-2 font-sans text-sm">
-              {set.wordCount} words
-            </Text>
-          </Pressable>
-        </Link>
+        <View className="w-[48%] grow" key={set.id}>
+          <SetCard set={set} />
+        </View>
       ))}
     </View>
   );
@@ -144,17 +182,11 @@ function ExploreSection() {
 export default function Words() {
   const [section, setSection] = useState<Section>("search");
   return (
-    <Container className="pt-14">
-      <View className="gap-5 px-4 pb-10">
-        <Text
-          accessibilityRole="header"
-          className="font-sans-semibold text-foreground text-[22px] leading-7"
-        >
-          Words
-        </Text>
-        <OptionGroup
-          layout="segmented"
-          legend="Section"
+    <Container safeTop>
+      <View className="gap-5 px-5 pb-10">
+        <ScreenTitle title="Words" />
+        <Segmented
+          label="Section"
           onChange={setSection}
           options={SECTIONS}
           value={section}

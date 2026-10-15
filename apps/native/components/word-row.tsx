@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "expo-router";
-import { Check, Plus } from "lucide-react-native";
-import { Pressable, Text, View } from "react-native";
+import { cn, PressableFeedback } from "heroui-native";
+import { Check, ChevronRight, Plus } from "lucide-react-native";
+import { Text, View } from "react-native";
 import { useCSSVariable } from "uniwind";
 
 import { orpc } from "@/utils/orpc";
@@ -33,55 +34,67 @@ function QueueAction({ word }: { word: MarkedWord }) {
   }
   if (word.queued || queue.isSuccess) {
     return (
-      <View className="flex-row items-center gap-1">
-        <Check color={String(muted)} size={16} />
-        <Text className="text-muted-foreground font-sans text-sm">Queued</Text>
+      <View className="h-8 flex-row items-center gap-1 px-1">
+        <Check color={String(muted)} size={15} strokeWidth={2} />
+        <Text className="text-muted-foreground font-sans-medium text-[13px]">
+          Queued
+        </Text>
       </View>
     );
   }
   return (
-    <Pressable
+    <PressableFeedback
       accessibilityLabel={`Study ${word.lemma.replaceAll("́", "")} next`}
       accessibilityRole="button"
-      className="border-border flex-row items-center gap-1 rounded-[10px] border px-3 py-1.5 active:opacity-60"
-      disabled={queue.isPending}
-      hitSlop={6}
+      className="bg-primary/10 h-8 flex-row items-center gap-1 rounded-full px-3"
+      hitSlop={8}
+      isDisabled={queue.isPending}
       onPress={() => queue.mutate({ wordId: word.id })}
     >
-      <Plus color={String(primary)} size={16} />
-      <Text className="text-primary font-sans-medium text-sm">Study</Text>
-    </Pressable>
+      <Plus color={String(primary)} size={15} strokeWidth={2.25} />
+      <Text className="text-primary font-sans-semibold text-[13px]">Study</Text>
+    </PressableFeedback>
   );
 }
 
-/** A word in a list: headword, gloss, and its stage or a Study button. */
+/** A word in a list: headword and gloss, then its stage or a Study button. */
 export function WordRow({ first, word }: { word: MarkedWord; first: boolean }) {
+  const muted = useCSSVariable("--muted");
   return (
     <View
-      className={`flex-row items-center gap-3 px-4 py-2.5 ${first ? "" : "border-border border-t"}`}
+      className={cn(
+        "min-h-[60px] flex-row items-center gap-3 pr-3",
+        !first && "border-border border-t"
+      )}
     >
       <Link
         asChild
         href={{ params: { slug: word.slug }, pathname: "/words/[slug]" }}
       >
-        <Pressable className="min-w-0 flex-1 flex-row items-baseline gap-3 active:opacity-60">
-          <Stressed className="font-headword text-lg" text={word.lemma} />
-          <Text
-            className="text-muted-foreground flex-1 font-sans text-sm"
-            numberOfLines={1}
-          >
-            {word.gloss}
-          </Text>
-        </Pressable>
+        <PressableFeedback className="min-w-0 flex-1 gap-0.5 py-3 pl-4">
+          <Stressed className="font-headword text-xl" text={word.lemma} />
+          {word.gloss ? (
+            <Text
+              className="text-muted-foreground font-sans text-[14px]"
+              numberOfLines={1}
+            >
+              {word.gloss}
+            </Text>
+          ) : null}
+        </PressableFeedback>
       </Link>
-      <QueueAction word={word} />
+      {"stage" in word && word.stage ? (
+        <QueueAction word={word} />
+      ) : (
+        <ChevronRight color={String(muted)} size={18} />
+      )}
     </View>
   );
 }
 
 export function WordList({ words }: { words: readonly MarkedWord[] }) {
   return (
-    <View className="bg-card border-border rounded-lg border">
+    <View className="bg-card border-border overflow-hidden rounded-[16px] border">
       {words.map((word, index) => (
         <WordRow first={index === 0} key={word.id} word={word} />
       ))}

@@ -104,7 +104,7 @@ export default function Onboarding() {
   };
 
   return (
-    <Container className="pt-14">
+    <Container safeTop>
       <View className="flex-1 gap-8 px-5 pb-6">
         <View className="flex-row items-center justify-between">
           <Text className="text-muted-foreground font-sans text-sm">

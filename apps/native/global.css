@@ -3,10 +3,14 @@
 @import "heroui-native/styles";
 
 /*
- * Forest tokens for native (docs/design-system.md §5), the same values as
- * packages/ui/src/styles/theme.css on web. HeroUI Native reads its own names
- * (accent, danger, surface…), so they are mapped onto Forest here; the extra
- * names (primary, forgot, stress, stage-*) match the web classes.
+ * Palette tokens for native. Forest (light, dark) is the default and matches
+ * docs/design-system.md §5 and packages/ui/src/styles/theme.css on web; the
+ * other palettes (fjord, heather, graphite) swap the ground, surfaces and
+ * primary while stress, forgot and stage colours stay the same. Each is a
+ * Uniwind theme named <palette>-<mode> (Forest is plain light and dark),
+ * registered in metro.config.js. HeroUI Native reads its own names (accent,
+ * danger, surface…); the extra names (primary, forgot, stress, stage-*)
+ * match the web classes.
  */
 @layer theme {
   :root {
@@ -38,6 +42,21 @@
       --separator: #dde2d7;
       --focus: #1f5a42;
       --link: #1f5a42;
+      --backdrop: rgba(0, 0, 0, 0.32);
+      --field-placeholder: #5e655b;
+      --field-border: transparent;
+      --success-foreground: #ffffff;
+      --warning: #c9822e;
+      --warning-foreground: #1c211d;
+      --segment: #ffffff;
+      --segment-foreground: #1c211d;
+      --surface-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --overlay-shadow: 0 14px 28px 0 rgba(0, 0, 0, 0.08);
+      --field-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --hero: #1f5a42;
+      --hero-foreground: #ffffff;
+      --hero-button: #ffffff;
+      --hero-button-foreground: #1f5a42;
       --stress: #9a5414;
       --stage-learning: #c9822e;
       --stage-growing: #8fb07a;
@@ -70,6 +89,303 @@
       --separator: #2a302b;
       --focus: #7cc7a0;
       --link: #7cc7a0;
+      --backdrop: rgba(0, 0, 0, 0.5);
+      --field-placeholder: #9aa096;
+      --field-border: transparent;
+      --success-foreground: #0e1a14;
+      --warning: #e9a453;
+      --warning-foreground: #1a1206;
+      --segment: #2a302b;
+      --segment-foreground: #ecefe8;
+      --surface-shadow: 0 0 0 0 transparent inset;
+      --overlay-shadow: 0 0 1px 0 rgba(255, 255, 255, 0.2) inset;
+      --field-shadow: 0 0 0 0 transparent inset;
+      --hero: #2a3a30;
+      --hero-foreground: #ecefe8;
+      --hero-button: #7cc7a0;
+      --hero-button-foreground: #0e1a14;
+      --stress: #e9a453;
+      --stage-learning: #e9a453;
+      --stage-growing: #9cc488;
+      --stage-solid: #5fb287;
+      --stage-rooted: #bfe3cd;
+    }
+
+    @variant fjord-light {
+      --background: #eef2f5;
+      --foreground: #161d24;
+      --surface: #ffffff;
+      --surface-foreground: #161d24;
+      --surface-secondary: #e1e8ee;
+      --surface-secondary-foreground: #161d24;
+      --surface-tertiary: #d5dde5;
+      --surface-tertiary-foreground: #161d24;
+      --overlay: #ffffff;
+      --overlay-foreground: #161d24;
+      --muted: #556270;
+      --default: #e1e8ee;
+      --default-foreground: #161d24;
+      --accent: #1f4f7a;
+      --accent-foreground: #ffffff;
+      --danger: #a8432d;
+      --danger-foreground: #ffffff;
+      --success: #3e8a63;
+      --field-background: #ffffff;
+      --field-foreground: #161d24;
+      --border: #d5dde5;
+      --separator: #d5dde5;
+      --focus: #1f4f7a;
+      --link: #1f4f7a;
+      --backdrop: rgba(0, 0, 0, 0.32);
+      --field-placeholder: #556270;
+      --field-border: transparent;
+      --success-foreground: #ffffff;
+      --warning: #c9822e;
+      --warning-foreground: #161d24;
+      --segment: #ffffff;
+      --segment-foreground: #161d24;
+      --surface-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --overlay-shadow: 0 14px 28px 0 rgba(0, 0, 0, 0.08);
+      --field-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --hero: #1f4f7a;
+      --hero-foreground: #ffffff;
+      --hero-button: #ffffff;
+      --hero-button-foreground: #1f4f7a;
+      --stress: #9a5414;
+      --stage-learning: #c9822e;
+      --stage-growing: #8fb07a;
+      --stage-solid: #3e8a63;
+      --stage-rooted: #1f5a42;
+    }
+
+    @variant fjord-dark {
+      --background: #0f141a;
+      --foreground: #e8edf2;
+      --surface: #171e26;
+      --surface-foreground: #e8edf2;
+      --surface-secondary: #1f2731;
+      --surface-secondary-foreground: #e8edf2;
+      --surface-tertiary: #28313c;
+      --surface-tertiary-foreground: #e8edf2;
+      --overlay: #171e26;
+      --overlay-foreground: #e8edf2;
+      --muted: #95a1ae;
+      --default: #1f2731;
+      --default-foreground: #e8edf2;
+      --accent: #8dbbe8;
+      --accent-foreground: #0b1724;
+      --danger: #e07a62;
+      --danger-foreground: #0e1a14;
+      --success: #5fb287;
+      --field-background: #171e26;
+      --field-foreground: #e8edf2;
+      --border: #28313c;
+      --separator: #28313c;
+      --focus: #8dbbe8;
+      --link: #8dbbe8;
+      --backdrop: rgba(0, 0, 0, 0.5);
+      --field-placeholder: #95a1ae;
+      --field-border: transparent;
+      --success-foreground: #0b1724;
+      --warning: #e9a453;
+      --warning-foreground: #1a1206;
+      --segment: #28313c;
+      --segment-foreground: #e8edf2;
+      --surface-shadow: 0 0 0 0 transparent inset;
+      --overlay-shadow: 0 0 1px 0 rgba(255, 255, 255, 0.2) inset;
+      --field-shadow: 0 0 0 0 transparent inset;
+      --hero: #2a3745;
+      --hero-foreground: #e8edf2;
+      --hero-button: #8dbbe8;
+      --hero-button-foreground: #0b1724;
+      --stress: #e9a453;
+      --stage-learning: #e9a453;
+      --stage-growing: #9cc488;
+      --stage-solid: #5fb287;
+      --stage-rooted: #bfe3cd;
+    }
+
+    @variant heather-light {
+      --background: #f4f0f3;
+      --foreground: #221a21;
+      --surface: #ffffff;
+      --surface-foreground: #221a21;
+      --surface-secondary: #ebe3e9;
+      --surface-secondary-foreground: #221a21;
+      --surface-tertiary: #dfd4dc;
+      --surface-tertiary-foreground: #221a21;
+      --overlay: #ffffff;
+      --overlay-foreground: #221a21;
+      --muted: #665a66;
+      --default: #ebe3e9;
+      --default-foreground: #221a21;
+      --accent: #6a2d5e;
+      --accent-foreground: #ffffff;
+      --danger: #a8432d;
+      --danger-foreground: #ffffff;
+      --success: #3e8a63;
+      --field-background: #ffffff;
+      --field-foreground: #221a21;
+      --border: #dfd4dc;
+      --separator: #dfd4dc;
+      --focus: #6a2d5e;
+      --link: #6a2d5e;
+      --backdrop: rgba(0, 0, 0, 0.32);
+      --field-placeholder: #665a66;
+      --field-border: transparent;
+      --success-foreground: #ffffff;
+      --warning: #c9822e;
+      --warning-foreground: #221a21;
+      --segment: #ffffff;
+      --segment-foreground: #221a21;
+      --surface-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --overlay-shadow: 0 14px 28px 0 rgba(0, 0, 0, 0.08);
+      --field-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --hero: #6a2d5e;
+      --hero-foreground: #ffffff;
+      --hero-button: #ffffff;
+      --hero-button-foreground: #6a2d5e;
+      --stress: #9a5414;
+      --stage-learning: #c9822e;
+      --stage-growing: #8fb07a;
+      --stage-solid: #3e8a63;
+      --stage-rooted: #1f5a42;
+    }
+
+    @variant heather-dark {
+      --background: #161115;
+      --foreground: #f1eaf0;
+      --surface: #201920;
+      --surface-foreground: #f1eaf0;
+      --surface-secondary: #2a2129;
+      --surface-secondary-foreground: #f1eaf0;
+      --surface-tertiary: #352a33;
+      --surface-tertiary-foreground: #f1eaf0;
+      --overlay: #201920;
+      --overlay-foreground: #f1eaf0;
+      --muted: #a897a5;
+      --default: #2a2129;
+      --default-foreground: #f1eaf0;
+      --accent: #dda9d0;
+      --accent-foreground: #22101d;
+      --danger: #e07a62;
+      --danger-foreground: #0e1a14;
+      --success: #5fb287;
+      --field-background: #201920;
+      --field-foreground: #f1eaf0;
+      --border: #352a33;
+      --separator: #352a33;
+      --focus: #dda9d0;
+      --link: #dda9d0;
+      --backdrop: rgba(0, 0, 0, 0.5);
+      --field-placeholder: #a897a5;
+      --field-border: transparent;
+      --success-foreground: #22101d;
+      --warning: #e9a453;
+      --warning-foreground: #1a1206;
+      --segment: #352a33;
+      --segment-foreground: #f1eaf0;
+      --surface-shadow: 0 0 0 0 transparent inset;
+      --overlay-shadow: 0 0 1px 0 rgba(255, 255, 255, 0.2) inset;
+      --field-shadow: 0 0 0 0 transparent inset;
+      --hero: #3e303c;
+      --hero-foreground: #f1eaf0;
+      --hero-button: #dda9d0;
+      --hero-button-foreground: #22101d;
+      --stress: #e9a453;
+      --stage-learning: #e9a453;
+      --stage-growing: #9cc488;
+      --stage-solid: #5fb287;
+      --stage-rooted: #bfe3cd;
+    }
+
+    @variant graphite-light {
+      --background: #f3f3f1;
+      --foreground: #1a1a19;
+      --surface: #ffffff;
+      --surface-foreground: #1a1a19;
+      --surface-secondary: #e8e8e5;
+      --surface-secondary-foreground: #1a1a19;
+      --surface-tertiary: #dcdcd8;
+      --surface-tertiary-foreground: #1a1a19;
+      --overlay: #ffffff;
+      --overlay-foreground: #1a1a19;
+      --muted: #5f5f5b;
+      --default: #e8e8e5;
+      --default-foreground: #1a1a19;
+      --accent: #1a1a19;
+      --accent-foreground: #ffffff;
+      --danger: #a8432d;
+      --danger-foreground: #ffffff;
+      --success: #3e8a63;
+      --field-background: #ffffff;
+      --field-foreground: #1a1a19;
+      --border: #dcdcd8;
+      --separator: #dcdcd8;
+      --focus: #1a1a19;
+      --link: #1a1a19;
+      --backdrop: rgba(0, 0, 0, 0.32);
+      --field-placeholder: #5f5f5b;
+      --field-border: transparent;
+      --success-foreground: #ffffff;
+      --warning: #c9822e;
+      --warning-foreground: #1a1a19;
+      --segment: #ffffff;
+      --segment-foreground: #1a1a19;
+      --surface-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --overlay-shadow: 0 14px 28px 0 rgba(0, 0, 0, 0.08);
+      --field-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --hero: #1a1a19;
+      --hero-foreground: #ffffff;
+      --hero-button: #ffffff;
+      --hero-button-foreground: #1a1a19;
+      --stress: #9a5414;
+      --stage-learning: #c9822e;
+      --stage-growing: #8fb07a;
+      --stage-solid: #3e8a63;
+      --stage-rooted: #1f5a42;
+    }
+
+    @variant graphite-dark {
+      --background: #0f0f0f;
+      --foreground: #ededea;
+      --surface: #191919;
+      --surface-foreground: #ededea;
+      --surface-secondary: #222222;
+      --surface-secondary-foreground: #ededea;
+      --surface-tertiary: #2c2c2c;
+      --surface-tertiary-foreground: #ededea;
+      --overlay: #191919;
+      --overlay-foreground: #ededea;
+      --muted: #9e9e9a;
+      --default: #222222;
+      --default-foreground: #ededea;
+      --accent: #ededea;
+      --accent-foreground: #111111;
+      --danger: #e07a62;
+      --danger-foreground: #0e1a14;
+      --success: #5fb287;
+      --field-background: #191919;
+      --field-foreground: #ededea;
+      --border: #2c2c2c;
+      --separator: #2c2c2c;
+      --focus: #ededea;
+      --link: #ededea;
+      --backdrop: rgba(0, 0, 0, 0.5);
+      --field-placeholder: #9e9e9a;
+      --field-border: transparent;
+      --success-foreground: #111111;
+      --warning: #e9a453;
+      --warning-foreground: #1a1206;
+      --segment: #2c2c2c;
+      --segment-foreground: #ededea;
+      --surface-shadow: 0 0 0 0 transparent inset;
+      --overlay-shadow: 0 0 1px 0 rgba(255, 255, 255, 0.2) inset;
+      --field-shadow: 0 0 0 0 transparent inset;
+      --hero: #3b3b3a;
+      --hero-foreground: #ededea;
+      --hero-button: #ededea;
+      --hero-button-foreground: #111111;
       --stress: #e9a453;
       --stage-learning: #e9a453;
       --stage-growing: #9cc488;
@@ -86,6 +402,12 @@
   --color-card: var(--surface);
   --color-forgot: var(--danger);
   --color-stress: var(--stress);
+  /* The one primary card on a screen: solid primary in light, a deep tint
+     of it in dark so it doesn't glare. */
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-button: var(--hero-button);
+  --color-hero-button-foreground: var(--hero-button-foreground);
   --color-stage-learning: var(--stage-learning);
   --color-stage-growing: var(--stage-growing);
   --color-stage-solid: var(--stage-solid);

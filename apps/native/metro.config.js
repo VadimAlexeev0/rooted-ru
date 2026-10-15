@@ -21,6 +21,15 @@ config.resolver.blockList = [
 const uniwindConfig = withUniwindConfig(wrapWithReanimatedMetroConfig(config), {
   cssEntryFile: "./global.css",
   dtsFile: "./uniwind-types.d.ts",
+  // Palettes beyond Forest (light, dark); see global.css and lib/appearance.
+  extraThemes: [
+    "fjord-light",
+    "fjord-dark",
+    "heather-light",
+    "heather-dark",
+    "graphite-light",
+    "graphite-dark",
+  ],
 });
 
 module.exports = withVarlockMetroConfig(uniwindConfig);

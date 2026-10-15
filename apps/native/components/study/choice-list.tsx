@@ -40,9 +40,9 @@ export function ChoiceList({
             accessibilityRole="button"
             accessibilityState={{ disabled: disabled || answered }}
             className={cn(
-              "bg-card border-border min-h-14 flex-row items-center gap-3 rounded-[10px] border px-4 py-3 active:opacity-70",
-              isRight && "border-primary border-2",
-              isWrongPick && "border-forgot",
+              "bg-card border-border min-h-[52px] flex-row items-center gap-3 rounded-[14px] border px-4 py-3 active:opacity-70",
+              isRight && "border-primary bg-primary/10 border-2",
+              isWrongPick && "border-forgot bg-forgot/10",
               answered && !isRight && !isWrongPick && "opacity-60"
             )}
             disabled={disabled || answered}
@@ -51,7 +51,7 @@ export function ChoiceList({
           >
             <Text
               className={cn(
-                "text-foreground flex-1 font-sans text-base",
+                "text-foreground font-sans-medium flex-1 text-base",
                 isWrongPick && "text-muted-foreground line-through"
               )}
             >

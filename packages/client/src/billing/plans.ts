@@ -1,0 +1,62 @@
+// Rooted Premium (product spec §8). Prices were set by Vadim on 15 Oct 2026.
+// Nothing here talks to a payment system yet: Stripe (web) and RevenueCat
+// (native) arrive with M10 and replace `requestTrial` on each platform.
+
+export type PlanId = "yearly" | "monthly";
+
+export interface Plan {
+  id: PlanId;
+  /** "£39.99" */
+  price: string;
+  period: "year" | "month";
+  /** The yearly plan's monthly equivalent, for comparison. */
+  perMonth?: string;
+  badge?: string;
+}
+
+export const TRIAL_DAYS = 7;
+
+export const PLANS: Record<PlanId, Plan> = {
+  monthly: { id: "monthly", period: "month", price: "£4.99" },
+  yearly: {
+    badge: "Save 33%",
+    id: "yearly",
+    perMonth: "£3.33",
+    period: "year",
+    price: "£39.99",
+  },
+};
+
+/** The line under the trial button: what happens after the trial. */
+export function trialTerms(plan: PlanId): string {
+  const { period, price } = PLANS[plan];
+  return `${TRIAL_DAYS} days free, then ${price} a ${period}. Cancel any time before the trial ends and you won’t be charged.`;
+}
+
+/** What Premium adds on top of the free core (§8). */
+export const PREMIUM_FEATURES = [
+  {
+    detail: "Match and more, without touching your schedule.",
+    key: "practice",
+    title: "Practice games",
+  },
+  {
+    detail: "Every set, from Food to Feelings. Free has three.",
+    key: "sets",
+    title: "All Explore sets",
+  },
+  {
+    detail: "Spell words from memory and train your ear.",
+    key: "typing",
+    soon: true,
+    title: "Typing and listening",
+  },
+  {
+    detail: "Reviews and new words stay free, forever.",
+    key: "free",
+    title: "Your words are always yours",
+  },
+] as const;
+
+/** Result of asking for a trial before payments exist. */
+export type TrialResult = "started" | "unavailable" | "cancelled";

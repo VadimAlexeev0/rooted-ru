@@ -1,3 +1,4 @@
+import { MOTIVATIONS } from "@rooted-ru/content";
 import { z } from "zod";
 
 import { deleteAccount } from "../account";
@@ -24,14 +25,7 @@ const startingPoint = z.enum(["none", "basics", "conversational"]);
 const dailyGoal = z.number().int().min(1).max(3);
 const sessionLength = z.enum(["short", "standard", "long"]);
 const targetRecall = z.number().min(0.8).max(0.95);
-const motivation = z.enum([
-  "travel",
-  "family",
-  "partner",
-  "work",
-  "culture",
-  "curious",
-]);
+const motivation = z.enum(MOTIVATIONS);
 const commitDays = z.number().int().min(3).max(30);
 
 export const profileRouter = {

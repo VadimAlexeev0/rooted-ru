@@ -83,6 +83,9 @@ function Onboarding() {
         analytics().track("onboarding_completed", {
           cyrillic: input.cyrillic,
           daily_goal: input.dailyGoal,
+          motivation: input.motivation ?? null,
+          pledged: input.commitDays !== undefined,
+          reminder: false,
           starting_point: input.startingPoint,
         });
         firstRound(profile);

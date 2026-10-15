@@ -12,6 +12,7 @@ import { useCSSVariable } from "uniwind";
 
 import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
+import { takeFirstRoundOffer } from "@/lib/billing";
 import { newSessionId } from "@/lib/session-id";
 import { orpc, timeZone } from "@/utils/orpc";
 
@@ -54,6 +55,15 @@ function RecallFigure({
       </Text>
     </View>
   );
+}
+
+/** Back to Today; after the very first round, by way of Premium. */
+async function done() {
+  if (await takeFirstRoundOffer()) {
+    router.replace({ params: { from: "first_round" }, pathname: "/premium" });
+    return;
+  }
+  router.dismissTo("/today");
 }
 
 /** After a guest's round: keep it by making an account (§7.1 step 6). */
@@ -190,7 +200,7 @@ export function SessionEnd({
         <SaveProgress />
 
         <View className="mt-auto gap-3">
-          <BigButton label="Done" onPress={() => router.dismissTo("/today")} />
+          <BigButton label="Done" onPress={done} />
           <BigButton
             label="Another round"
             onPress={() =>

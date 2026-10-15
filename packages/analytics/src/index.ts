@@ -7,7 +7,16 @@ export interface AnalyticsEvents {
     cyrillic: "yes" | "little" | "no";
     starting_point: "none" | "basics" | "conversational";
     daily_goal: number;
+    motivation: string | null;
+    pledged: boolean;
+    reminder: boolean;
   };
+  /** Each onboarding step reached, to see where learners drop off. */
+  onboarding_step: { step: string; index: number };
+  paywall_viewed: { from: PaywallSource };
+  paywall_dismissed: { from: PaywallSource };
+  /** "Start free trial" pressed; payments aren't live yet (M10). */
+  trial_requested: { from: PaywallSource; plan: "monthly" | "yearly" };
   onboarding_skipped: Record<string, never>;
   study_round_completed: {
     answered: number;
@@ -25,6 +34,9 @@ export interface AnalyticsEvents {
 }
 
 export type AnalyticsEvent = keyof AnalyticsEvents;
+
+/** Where the paywall was opened from. */
+export type PaywallSource = "onboarding" | "first_round" | "settings";
 
 /** What each platform's PostHog client is adapted to. */
 export interface AnalyticsSink {

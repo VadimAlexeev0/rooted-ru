@@ -7,7 +7,6 @@ import {
   Settings,
   Shuffle,
 } from "lucide-react-native";
-import { useEffect } from "react";
 import { RefreshControl, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
@@ -246,20 +245,7 @@ export default function Today() {
     orpc.study.today.queryOptions({ input: { timeZone: timeZone() } })
   );
   const { data } = today;
-  const profile = useQuery(orpc.profile.get.queryOptions());
   const muted = useCSSVariable("--muted");
-
-  // A learner who hasn't studied or answered the onboarding questions yet
-  // gets them first (product spec §7.1).
-  const needsOnboarding =
-    profile.data?.onboarded === false &&
-    data?.studiedWords === 0 &&
-    !data.activeSession;
-  useEffect(() => {
-    if (needsOnboarding) {
-      router.replace("/onboarding");
-    }
-  }, [needsOnboarding]);
 
   if (!data) {
     return <TodaySkeleton />;

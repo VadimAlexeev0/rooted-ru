@@ -1,3 +1,5 @@
+import { MOTIVATION } from "@rooted-ru/content";
+import type { Motivation } from "@rooted-ru/content";
 import type { Database } from "@rooted-ru/db";
 import { collection, collectionWord, word } from "@rooted-ru/db/schema/content";
 import {
@@ -5,7 +7,7 @@ import {
   studyQueue,
   userWordState,
 } from "@rooted-ru/db/schema/study";
-import type { CYRILLIC_LEVELS, MOTIVATIONS } from "@rooted-ru/db/schema/study";
+import type { CYRILLIC_LEVELS } from "@rooted-ru/db/schema/study";
 import { frontierRank } from "@rooted-ru/study-engine";
 import type { SessionLength, StartingPoint } from "@rooted-ru/study-engine";
 import { and, asc, eq, max, sql } from "drizzle-orm";
@@ -18,17 +20,7 @@ import { configFor, defaultProfile, levelOf, loadProfile } from "./state";
 // a settings change or the first session.
 
 export type Cyrillic = (typeof CYRILLIC_LEVELS)[number];
-export type Motivation = (typeof MOTIVATIONS)[number];
 
-/** The Explore set each motivation starts from. */
-const STARTER_SETS: Record<Motivation, string> = {
-  culture: "music",
-  curious: "time",
-  family: "family",
-  partner: "feelings",
-  travel: "getting-around",
-  work: "jobs",
-};
 /** Starter words queued from that set: enough to colour the first rounds. */
 const STARTER_WORDS = 5;
 
@@ -109,7 +101,7 @@ async function queueStarterWords(
         collection,
         and(
           eq(collection.id, collectionWord.collectionId),
-          eq(collection.slug, STARTER_SETS[motivation]),
+          eq(collection.slug, MOTIVATION[motivation].starterSet),
           eq(collection.review, "approved")
         )
       )

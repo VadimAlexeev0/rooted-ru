@@ -1,3 +1,4 @@
+import { MOTIVATIONS } from "@rooted-ru/content";
 import { sql } from "drizzle-orm";
 import {
   index,
@@ -24,15 +25,8 @@ export const MEMORY_PHASES = ["learning", "review", "relearning"] as const;
 export const SESSION_LENGTHS = ["short", "standard", "long"] as const;
 export const STARTING_POINTS = ["none", "basics", "conversational"] as const;
 export const CYRILLIC_LEVELS = ["yes", "little", "no"] as const;
-/** "Why Russian?" from onboarding; picks a starter set and the plan's copy. */
-export const MOTIVATIONS = [
-  "travel",
-  "family",
-  "partner",
-  "work",
-  "culture",
-  "curious",
-] as const;
+/** "Why Russian?" from onboarding, defined with the plan copy in content. */
+export { MOTIVATIONS } from "@rooted-ru/content";
 export const SESSION_STATUSES = ["active", "completed", "expired"] as const;
 export const CARD_PROMPTS = ["intro", "check", "recall"] as const;
 export const CARD_SOURCES = ["due", "new", "repeat"] as const;

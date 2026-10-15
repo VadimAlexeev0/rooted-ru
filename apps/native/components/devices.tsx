@@ -3,8 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Skeleton, useToast } from "heroui-native";
 import { Laptop, Smartphone } from "lucide-react-native";
 import { Text, View } from "react-native";
-import { useCSSVariable } from "uniwind";
 
+import { Icon } from "@/components/ui/icon";
 import { authClient } from "@/lib/auth-client";
 
 const SESSIONS = ["auth", "sessions"] as const;
@@ -23,7 +23,6 @@ async function unwrap<T>(
 export function Devices() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const muted = useCSSVariable("--muted");
   const { data: session } = authClient.useSession();
   const sessions = useQuery({
     queryFn: () => unwrap(authClient.listSessions()),
@@ -63,10 +62,14 @@ export function Devices() {
       {items.map((item) => {
         const name = describeDevice(item.userAgent);
         const current = item.id === session?.session.id;
-        const Icon = /app|iOS|Android/u.test(name) ? Smartphone : Laptop;
+        const Glyph = /app|iOS|Android/u.test(name) ? Smartphone : Laptop;
         return (
           <View className="flex-row items-center gap-3" key={item.id}>
-            <Icon color={String(muted)} size={22} strokeWidth={1.75} />
+            <Icon
+              colorClassName="accent-muted-foreground"
+              icon={Glyph}
+              size={22}
+            />
             <View className="flex-1 gap-0.5">
               <Text
                 className="text-foreground font-sans-medium text-[15px]"

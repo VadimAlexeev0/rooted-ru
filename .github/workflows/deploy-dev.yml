@@ -18,11 +18,11 @@ jobs:
     name: ${{ github.event_name == 'pull_request' && 'Plan' || 'Deploy' }} the dev stage
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Alchemy ${{ github.event_name == 'pull_request' && 'plan' || 'deploy' }}
@@ -53,7 +53,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       SEED_BUCKET: rooted-ru-seed
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Check whether the seed changed
@@ -67,14 +67,14 @@ jobs:
           else
             echo "No seed or content schema changes; skipping."
           fi
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         if: steps.changed.outputs.seed == 'true'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.changed.outputs.seed == 'true'
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: steps.changed.outputs.seed == 'true'
         with:
           python-version: "3.13"
@@ -88,16 +88,4 @@ jobs:
           pnpm --filter @rooted-ru/seed sql --approve
       - name: Load it into the dev database
         if: steps.changed.outputs.seed == 'true'
-        working-directory: seed
-        run: |
-          name=$(pnpm exec wrangler d1 list --json \
-            | jq -r '[.[] | select(.name | startswith("rooted-ru-database-dev-"))] | if length == 1 then .[0].name else error("expected one dev database, found \(length)") end')
-          pnpm exec wrangler d1 execute "$name" --remote --yes --file build/seed.sql
-      - name: Show why the load failed
-        if: failure() && steps.changed.outputs.seed == 'true'
-        working-directory: seed
-        run: |
-          echo "statements: $(wc -l < build/seed.sql), bytes: $(wc -c < build/seed.sql)"
-          awk '{ print length($0), NR }' build/seed.sql | sort -rn | head -5
-          sed -n '50,58p' build/seed.sql | cut -c1-300
-          tail -n 200 ~/.config/.wrangler/logs/*.log || true
+        run: pnpm --filter @rooted-ru/seed load --database rooted-ru-database-dev-

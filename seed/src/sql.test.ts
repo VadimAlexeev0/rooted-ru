@@ -51,7 +51,11 @@ describe("searchTerms", () => {
       throw new Error("fixture is missing читать");
     }
     const terms = searchTerms(chitat);
-    expect(terms).toContainEqual({ kind: "russian", term: "читать", weight: 0 });
+    expect(terms).toContainEqual({
+      kind: "russian",
+      term: "читать",
+      weight: 0,
+    });
     expect(terms).toContainEqual({ kind: "russian", term: "читаю", weight: 1 });
     expect(terms).toContainEqual({ kind: "latin", term: "citat", weight: 0 });
     expect(terms).toContainEqual({ kind: "english", term: "read", weight: 0 });
@@ -105,14 +109,16 @@ describe("buildSeedSql", () => {
     seed(db, "run-1", true);
     const before = one(db, "SELECT id, review FROM word WHERE slug = 'kniga'");
     expect(before).toMatchObject({ review: "approved" });
-    expect(
-      one(db, "SELECT review FROM word WHERE slug = 'moskva'")
-    ).toEqual({ review: "pending" });
+    expect(one(db, "SELECT review FROM word WHERE slug = 'moskva'")).toEqual({
+      review: "pending",
+    });
 
     db.exec(
       "UPDATE word SET lemma = 'кни́жища', edited_at = 1 WHERE slug = 'kniga';"
     );
-    db.exec("DELETE FROM sense WHERE word_id = (SELECT id FROM word WHERE slug = 'kniga');");
+    db.exec(
+      "DELETE FROM sense WHERE word_id = (SELECT id FROM word WHERE slug = 'kniga');"
+    );
     seed(db, "run-2");
 
     expect(one(db, "SELECT id, review FROM word WHERE slug = 'kniga'")).toEqual(
@@ -145,7 +151,10 @@ describe("buildSeedSql", () => {
       db.exec(statement);
     }
     expect(
-      all(db, "SELECT slug, review, held_reason FROM word WHERE bare = 'замок' ORDER BY slug")
+      all(
+        db,
+        "SELECT slug, review, held_reason FROM word WHERE bare = 'замок' ORDER BY slug"
+      )
     ).toEqual([
       { held_reason: "not-in-seed", review: "rejected", slug: "zamok" },
       { held_reason: "not-in-seed", review: "rejected", slug: "zamok-2" },
@@ -161,7 +170,9 @@ describe("buildSeedSql", () => {
     for (const statement of statements) {
       db.exec(statement);
     }
-    const inserts = statements.filter((s) => s.startsWith("INSERT INTO word_form"));
+    const inserts = statements.filter((s) =>
+      s.startsWith("INSERT INTO word_form")
+    );
     expect(inserts.length).toBeGreaterThan(1);
     expect(one(db, "SELECT count(*) AS n FROM word_form")).toEqual({ n: 5 });
   });

@@ -1,30 +1,45 @@
 import { Button } from "@rooted-ru/ui/components/button";
-import {
-  Link,
-  createFileRoute,
-  redirect,
-  useNavigate,
-} from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 
-import { Wordmark } from "@/components/wordmark";
+import { RootFamily } from "@/components/welcome/root-family";
+import { SiteFooter } from "@/components/welcome/site-footer";
+import { SiteHeader } from "@/components/welcome/site-header";
+import { StageDepth } from "@/components/welcome/stage-depth";
 import { authClient } from "@/lib/auth-client";
+import { SITE_URL } from "@/lib/site";
+
+const TITLE = "Rooted Russian: Russian words that stay";
+const DESCRIPTION =
+  "Learn Russian vocabulary a few minutes a day. Each word comes back just before you'd forget it, next to the words it grows from. No account needed to start.";
 
 export const Route = createFileRoute("/")({
-  beforeLoad: async () => {
-    const session = await authClient.getSession();
-    if (session.data) {
-      throw redirect({ to: "/today" });
-    }
-  },
   component: Welcome,
-  ssr: false,
+  head: () => ({
+    links: [{ href: `${SITE_URL}/`, rel: "canonical" }],
+    meta: [
+      { title: TITLE },
+      { content: DESCRIPTION, name: "description" },
+      { content: TITLE, property: "og:title" },
+      { content: DESCRIPTION, property: "og:description" },
+      { content: "website", property: "og:type" },
+    ],
+  }),
 });
 
-/** Welcome: studying within a minute, no account needed (product spec §7.1). */
+/** Welcome (product spec §7.1): studying within a minute, no account needed. */
 function Welcome() {
   const navigate = useNavigate();
+  const { data: session } = authClient.useSession();
   const [starting, setStarting] = useState(false);
+
+  // Signed-in learners go straight to Today. Rendered on the server for
+  // everyone else, so the page is real HTML before any script runs.
+  useEffect(() => {
+    if (session) {
+      void navigate({ replace: true, to: "/today" });
+    }
+  }, [session, navigate]);
 
   const start = async () => {
     setStarting(true);
@@ -37,25 +52,72 @@ function Welcome() {
   };
 
   return (
-    <main className="mx-auto grid min-h-svh max-w-md content-center gap-10 px-6 py-12 text-center">
-      <div className="grid justify-items-center gap-4">
-        <Wordmark className="scale-150" />
-        <p className="font-headword text-2xl/9">
-          A few minutes a day, and the words stay.
-        </p>
-      </div>
-      <div className="grid gap-3">
-        <Button disabled={starting} onClick={start} size="xl">
-          Start learning
-        </Button>
-        <Button
-          nativeButton={false}
-          render={<Link to="/login" />}
-          variant="link"
+    <>
+      <SiteHeader />
+
+      <main id="main">
+        <section
+          aria-labelledby="pitch"
+          className="mx-auto grid max-w-[1200px] gap-6 px-4 pt-10 pb-12 sm:grid-cols-12 sm:px-6 sm:pt-16"
         >
-          I have an account
-        </Button>
-      </div>
-    </main>
+          <h1
+            className="font-headword text-[clamp(2.75rem,8vw,7rem)] leading-[1] font-medium tracking-[-0.025em] text-balance sm:col-span-11"
+            id="pitch"
+          >
+            A few minutes a day, and the words stay.
+          </h1>
+          <p className="text-muted-foreground max-w-xl text-[17px]/[26px] sm:col-span-7">
+            Each word comes back just before you’d forget it, next to the words
+            it grows from. Russian builds most of its vocabulary from roots, so
+            every word you keep makes the next one easier.
+          </p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 sm:col-span-12">
+            <Button disabled={starting} onClick={start} size="xl">
+              Start learning
+            </Button>
+            <span className="text-muted-foreground text-sm text-pretty">
+              No account needed. Your first round starts straight away.
+            </span>
+          </div>
+        </section>
+
+        <section aria-labelledby="family" className="relative pb-8 sm:pb-12">
+          <div aria-hidden className="bg-primary/40 h-px w-full" />
+          <div className="mx-auto max-w-[1200px] px-4 pt-6 sm:px-6">
+            <h2 className="sr-only" id="family">
+              One root, many words
+            </h2>
+            <RootFamily />
+            <p className="text-muted-foreground mx-auto mt-2 max-w-md text-center text-sm text-balance">
+              <span lang="ru">Ход</span> means going. Know one of these words
+              and the other six are already half familiar.
+            </p>
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="stages"
+          className="mx-auto grid max-w-[1200px] gap-8 px-4 pt-12 pb-16 sm:grid-cols-12 sm:px-6 sm:pt-16 sm:pb-24"
+        >
+          <div className="grid content-start gap-3 sm:col-span-5">
+            <h2
+              className="font-headword text-[clamp(1.75rem,3.5vw,2.5rem)] leading-[1.1] font-medium tracking-[-0.01em]"
+              id="stages"
+            >
+              How a word takes root
+            </h2>
+            <p className="text-muted-foreground max-w-sm">
+              The gaps between reviews grow as the word gets stronger. You
+              always see where each word stands.
+            </p>
+          </div>
+          <div className="sm:col-span-6 sm:col-start-7">
+            <StageDepth />
+          </div>
+        </section>
+      </main>
+
+      <SiteFooter />
+    </>
   );
 }

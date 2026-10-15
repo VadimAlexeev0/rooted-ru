@@ -38,7 +38,7 @@ export default function UserMenu() {
     return (
       <Button
         nativeButton={false}
-        render={<Link to="/login" />}
+        render={<Link search={{ mode: "signup" }} to="/login" />}
         size="sm"
         variant="outline"
       >

@@ -1,0 +1,278 @@
+import { describeDevice } from "@rooted-ru/client/account/devices";
+import { roughRank } from "@rooted-ru/client/progress/charts";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { Skeleton, useToast } from "heroui-native";
+import { Sparkles, User } from "lucide-react-native";
+import { useState } from "react";
+import { Text, View } from "react-native";
+
+import { PalettePicker } from "@/components/palette-picker";
+import { Icon } from "@/components/ui/icon";
+import { ListGroup, ListRow } from "@/components/ui/list";
+import { Screen } from "@/components/ui/screen";
+import { currentAppearance, setPalette as savePalette } from "@/lib/appearance";
+import type { Palette } from "@/lib/appearance";
+import { authClient } from "@/lib/auth-client";
+import {
+  currentReminder,
+  formatTime,
+  remindersSupported,
+} from "@/lib/reminders";
+import {
+  currentLabel,
+  REMINDER_KEY,
+  SESSIONS_KEY,
+} from "@/lib/settings-options";
+import type { StudyOptionKey } from "@/lib/settings-options";
+import { orpc } from "@/utils/orpc";
+
+const MODE_LABELS = { dark: "Dark", light: "Light", system: "System" };
+
+const open = (option: string) =>
+  router.push({ params: { option }, pathname: "/settings/[option]" });
+
+function Avatar({ name }: { name?: string | null }) {
+  const initial = name?.trim().charAt(0).toUpperCase();
+  return (
+    <View className="bg-primary my-1 size-[42px] items-center justify-center rounded-full">
+      {initial ? (
+        <Text className="text-primary-foreground font-sans-semibold text-[17px]">
+          {initial}
+        </Text>
+      ) : (
+        <Icon
+          colorClassName="accent-primary-foreground"
+          icon={User}
+          size={20}
+        />
+      )}
+    </View>
+  );
+}
+
+/** Who's signed in, or the guest's way to keep their words. */
+function Profile() {
+  const { data: session } = authClient.useSession();
+  if (!session) {
+    return <Skeleton className="h-[68px] w-full rounded-[16px]" />;
+  }
+  const { user } = session;
+  if (user.isAnonymous) {
+    return (
+      <ListGroup footer="A free account keeps your words on every device and on the web.">
+        <ListRow
+          chevron
+          detail="Studying as a guest"
+          label={user.name || "Save your progress"}
+          leading={<Avatar name={user.name} />}
+          onPress={() =>
+            router.push({ params: { mode: "signup" }, pathname: "/login" })
+          }
+          value={<Text className="text-primary font-sans-medium">Save</Text>}
+        />
+      </ListGroup>
+    );
+  }
+  return (
+    <ListGroup>
+      <ListRow
+        detail={user.email}
+        label={
+          <Text className="text-foreground font-sans-semibold text-[17px]">
+            {user.name || "Your account"}
+          </Text>
+        }
+        leading={<Avatar name={user.name} />}
+      />
+    </ListGroup>
+  );
+}
+
+function Appearance() {
+  const [palette, setPalette] = useState<Palette>(
+    () => currentAppearance().palette
+  );
+  const mode = currentAppearance().appearance;
+  return (
+    <ListGroup header="Appearance">
+      <ListRow
+        label="Palette"
+        value={
+          <PalettePicker
+            onChange={async (next) => {
+              setPalette(next);
+              await savePalette(next);
+            }}
+            value={palette}
+          />
+        }
+      />
+      <ListRow
+        chevron
+        label="Mode"
+        onPress={() => open("mode")}
+        value={MODE_LABELS[mode]}
+      />
+    </ListGroup>
+  );
+}
+
+function Study() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { data: profile } = useQuery(orpc.profile.get.queryOptions());
+  const reminder = useQuery({
+    enabled: remindersSupported,
+    queryFn: currentReminder,
+    queryKey: REMINDER_KEY,
+  });
+  const reset = useMutation(
+    orpc.profile.resetLevel.mutationOptions({
+      onError: (error) =>
+        toast.show({ label: error.message, variant: "danger" }),
+      onSuccess: async (next) => {
+        queryClient.setQueryData(orpc.profile.get.queryKey(), next);
+        await queryClient.invalidateQueries({ queryKey: orpc.study.key() });
+        toast.show({ label: "Level estimate reset", variant: "success" });
+      },
+    })
+  );
+  if (!profile) {
+    return <Skeleton className="h-[200px] w-full rounded-[16px]" />;
+  }
+  const row = (key: StudyOptionKey, label: string) => (
+    <ListRow
+      chevron
+      label={label}
+      onPress={() => open(key)}
+      value={currentLabel(key, profile)}
+    />
+  );
+  const footer = profile.level ? (
+    <Text className="text-muted-foreground px-4 font-sans text-[13px] leading-[18px]">
+      You know roughly the top {roughRank(profile.level.frontier)} words.{" "}
+      <Text
+        accessibilityRole="button"
+        className="text-primary font-sans-medium"
+        disabled={reset.isPending}
+        onPress={() => reset.mutate({})}
+      >
+        Reset estimate
+      </Text>
+    </Text>
+  ) : (
+    "Your level shows up after a round or two of new words."
+  );
+  return (
+    <ListGroup footer={footer} header="Study">
+      {row("round-length", "Round length")}
+      {row("daily-goal", "Daily goal")}
+      {row("target-recall", "Target recall")}
+      {remindersSupported ? (
+        <ListRow
+          chevron
+          label="Daily reminder"
+          onPress={() => open("reminder")}
+          value={reminder.data ? formatTime(reminder.data) : "Off"}
+        />
+      ) : null}
+    </ListGroup>
+  );
+}
+
+function More() {
+  const { data: session } = authClient.useSession();
+  const signedIn = session && !session.user.isAnonymous;
+  const sessions = useQuery({
+    enabled: Boolean(signedIn),
+    queryFn: async () => {
+      const { data } = await authClient.listSessions();
+      return data ?? [];
+    },
+    queryKey: SESSIONS_KEY,
+  });
+  return (
+    <ListGroup>
+      <ListRow
+        chevron
+        label="The alphabet"
+        onPress={() => router.push("/alphabet")}
+      />
+      {signedIn ? (
+        <ListRow
+          chevron
+          label="Devices"
+          onPress={() => router.push("/settings/devices")}
+          value={
+            sessions.data
+              ? String(
+                  new Set(sessions.data.map((s) => describeDevice(s.userAgent)))
+                    .size
+                )
+              : undefined
+          }
+        />
+      ) : null}
+    </ListGroup>
+  );
+}
+
+function AccountActions() {
+  const queryClient = useQueryClient();
+  const { data: session } = authClient.useSession();
+  if (!session) {
+    return null;
+  }
+  return (
+    <ListGroup>
+      {session.user.isAnonymous ? null : (
+        <ListRow
+          label="Sign out"
+          onPress={async () => {
+            await authClient.signOut();
+            queryClient.clear();
+          }}
+          tone="primary"
+        />
+      )}
+      <ListRow
+        label="Delete account"
+        onPress={() => router.push("/settings/delete-account")}
+        tone="danger"
+      />
+    </ListGroup>
+  );
+}
+
+/** Settings (spec §7.8, deck redesign): grouped rows, one page per choice. */
+export default function Settings() {
+  return (
+    <Screen back className="gap-[26px]" title="Settings">
+      <Profile />
+      <ListGroup>
+        <ListRow
+          chevron
+          label="Rooted Premium"
+          leading={
+            <View className="bg-primary size-[30px] items-center justify-center rounded-[8px]">
+              <Icon
+                colorClassName="accent-primary-foreground"
+                icon={Sparkles}
+                size={17}
+              />
+            </View>
+          }
+          onPress={() =>
+            router.push({ params: { from: "settings" }, pathname: "/premium" })
+          }
+          value="7 days free"
+        />
+      </ListGroup>
+      <Appearance />
+      <Study />
+      <More />
+      <AccountActions />
+    </Screen>
+  );
+}

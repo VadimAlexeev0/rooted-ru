@@ -21,17 +21,18 @@ import Animated, {
   ZoomIn,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useCSSVariable } from "uniwind";
 
 import { Stressed } from "@/components/stressed";
 import { BigButton } from "@/components/ui/big-button";
+import { Icon } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
 import { analytics } from "@/lib/analytics";
 import { client } from "@/utils/orpc";
 
 type Tone = "idle" | "selected" | "wrong" | "matched";
 
 const TILE: Record<Tone, string> = {
-  idle: "bg-card border-border",
+  idle: "bg-card border-transparent",
   matched: "bg-primary/8 border-transparent",
   selected: "bg-primary/12 border-primary",
   wrong: "bg-forgot/10 border-forgot",
@@ -79,7 +80,7 @@ function Tile({
           selected: tone === "selected",
         }}
         className={cn(
-          "min-h-[88px] flex-1 justify-center rounded-[16px] border-2 px-3 py-2.5",
+          "min-h-[88px] flex-1 justify-center rounded-[18px] border-2 px-3.5 py-2.5",
           TILE[tone],
           matched && "opacity-40"
         )}
@@ -185,7 +186,6 @@ function Board({
 }
 
 function Finished({ again, state }: { state: MatchState; again: () => void }) {
-  const primary = useCSSVariable("--accent");
   const right = firstTry(state);
   const total = state.words.length;
   const time = clock((state.finishedAt ?? state.startedAt) - state.startedAt);
@@ -196,9 +196,14 @@ function Finished({ again, state }: { state: MatchState; again: () => void }) {
         entering={ZoomIn.duration(320)}
       >
         <View className="bg-primary/12 size-16 items-center justify-center rounded-full">
-          <Check color={String(primary)} size={30} strokeWidth={2} />
+          <Icon
+            colorClassName="accent-primary"
+            icon={Check}
+            size={30}
+            strokeWidth={2}
+          />
         </View>
-        <Text className="font-headword text-foreground text-center text-[40px] leading-[60px]">
+        <Text className="font-headword-semibold text-foreground text-center text-[40px] leading-[56px]">
           All matched.
         </Text>
         <Text className="text-muted-foreground text-center font-sans text-[17px] leading-[24px]">
@@ -249,7 +254,6 @@ function Notice({
 /** Match (product spec §7.10): pair words with meanings, logged as practice. */
 export function MatchGame() {
   const insets = useSafeAreaInsets();
-  const foreground = useCSSVariable("--foreground");
   const { again, game, load, pick } = useMatchRound({
     client,
     onFinished: (finished) => {
@@ -279,15 +283,12 @@ export function MatchGame() {
       style={{ paddingBottom: insets.bottom + 12, paddingTop: insets.top + 4 }}
     >
       <View className="h-12 flex-row items-center gap-3 px-3">
-        <PressableFeedback
-          accessibilityLabel="Close"
-          accessibilityRole="button"
-          className="size-11 items-center justify-center rounded-full"
-          hitSlop={6}
+        <IconButton
+          icon={X}
+          label="Close"
           onPress={() => router.back()}
-        >
-          <X color={String(foreground)} size={22} strokeWidth={1.75} />
-        </PressableFeedback>
+          size={16}
+        />
         <View
           accessibilityLabel={`${done} of ${total} matched`}
           className="flex-1 flex-row gap-1.5"
@@ -296,7 +297,7 @@ export function MatchGame() {
             <View
               className={cn(
                 "h-1.5 flex-1 rounded-full",
-                index < done ? "bg-primary" : "bg-default"
+                index < done ? "bg-primary" : "bg-foreground/8"
               )}
               key={w.id}
             />

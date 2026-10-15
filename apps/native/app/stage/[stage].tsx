@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, Stack, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Skeleton } from "heroui-native";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
-import { Container } from "@/components/container";
 import { STAGE_LABELS } from "@/components/stage-dot";
+import { StageGlyph } from "@/components/stage-glyph";
 import { Stressed } from "@/components/stressed";
+import { ListGroup, ListRow } from "@/components/ui/list";
+import { Screen } from "@/components/ui/screen";
 import { orpc } from "@/utils/orpc";
 
 const STAGES = ["learning", "growing", "solid", "rooted"] as const;
@@ -17,7 +19,14 @@ const DUE = new Intl.DateTimeFormat("en-GB", {
 });
 
 const dueLabel = (due: Date) =>
-  due.getTime() <= Date.now() ? "Due now" : `Due ${DUE.format(due)}`;
+  due.getTime() <= Date.now() ? "Due now" : DUE.format(due);
+
+const ABOUT: Record<StudiedStage, string> = {
+  growing: "Recalled a few times; the gaps between reviews are widening.",
+  learning: "New or recently forgotten. These come back within days.",
+  rooted: "Held for months. They come back rarely, to stay put.",
+  solid: "Reliable for weeks at a time.",
+};
 
 /** The words in one stage, soonest due first. */
 export default function StageWords() {
@@ -30,54 +39,57 @@ export default function StageWords() {
   );
 
   return (
-    <Container>
-      <Stack.Screen
-        options={{
-          title: data
-            ? `${STAGE_LABELS[stage]} · ${data.total}`
-            : STAGE_LABELS[stage],
-        }}
-      />
-      <View className="px-4 pt-2 pb-10">
-        {data ? null : <Skeleton className="h-64 w-full rounded-lg" />}
-        {data && data.items.length === 0 ? (
-          <Text className="text-muted-foreground font-sans">
-            No words here yet.
-          </Text>
-        ) : null}
-        {data && data.items.length > 0 ? (
-          <View className="bg-card border-border rounded-lg border">
-            {data.items.map((word, index) => (
-              <Link
-                asChild
-                href={{
-                  params: { slug: word.slug },
-                  pathname: "/words/[slug]",
-                }}
-                key={word.slug}
-              >
-                <Pressable
-                  className={`flex-row items-baseline gap-3 px-4 py-3 active:opacity-60 ${index > 0 ? "border-border border-t" : ""}`}
-                >
+    <Screen
+      back
+      eyebrow={data ? `${data.total} words` : " "}
+      title={STAGE_LABELS[stage]}
+    >
+      <View className="-mt-2 flex-row items-center gap-2.5">
+        <StageGlyph size={16} stage={stage} />
+        <Text className="text-muted-foreground flex-1 font-sans text-[15px] leading-[21px]">
+          {ABOUT[stage]}
+        </Text>
+      </View>
+      {data ? null : <Skeleton className="h-64 w-full rounded-[16px]" />}
+      {data && data.items.length === 0 ? (
+        <Text className="text-muted-foreground font-sans text-[15px]">
+          No words here yet.
+        </Text>
+      ) : null}
+      {data && data.items.length > 0 ? (
+        <ListGroup>
+          {data.items.map((word) => (
+            <ListRow
+              key={word.slug}
+              label={
+                <View className="flex-row items-baseline gap-3">
                   <Stressed
-                    className="font-headword text-lg leading-[27px]"
+                    className="font-headword text-[20px] leading-[29px]"
                     text={word.lemma}
                   />
                   <Text
-                    className="text-muted-foreground flex-1 font-sans text-sm"
+                    className="text-muted-foreground flex-1 font-sans text-[15px]"
                     numberOfLines={1}
                   >
                     {word.gloss}
                   </Text>
-                  <Text className="text-muted-foreground font-sans text-xs">
-                    {dueLabel(word.due)}
-                  </Text>
-                </Pressable>
-              </Link>
-            ))}
-          </View>
-        ) : null}
-      </View>
-    </Container>
+                </View>
+              }
+              onPress={() =>
+                router.push({
+                  params: { slug: word.slug },
+                  pathname: "/words/[slug]",
+                })
+              }
+              value={
+                <Text className="text-muted-foreground font-sans text-[14px]">
+                  {dueLabel(word.due)}
+                </Text>
+              }
+            />
+          ))}
+        </ListGroup>
+      ) : null}
+    </Screen>
   );
 }

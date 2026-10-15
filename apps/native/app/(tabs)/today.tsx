@@ -1,25 +1,30 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, router } from "expo-router";
-import { cn, PressableFeedback, Skeleton } from "heroui-native";
+import { PressableFeedback, Skeleton } from "heroui-native";
 import {
   ArrowRight,
   ChevronRight,
-  Settings,
+  CirclePlus,
   Shuffle,
+  User,
 } from "lucide-react-native";
-import { useEffect } from "react";
 import { RefreshControl, Text, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
-import { useCSSVariable } from "uniwind";
+import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
-import { Container } from "@/components/container";
+import { DeckHeader, DeckStack, Headwords } from "@/components/deck/round-deck";
+import { StageGlyph } from "@/components/stage-glyph";
 import { StreakDots } from "@/components/streak-dots";
 import { Stressed } from "@/components/stressed";
-import { IconButton } from "@/components/ui/icon-button";
-import { ScreenTitle, SectionLabel } from "@/components/ui/screen-title";
+import { BigButton } from "@/components/ui/big-button";
+import { Icon } from "@/components/ui/icon";
+import { ListGroup, ListRow } from "@/components/ui/list";
+import { Screen } from "@/components/ui/screen";
 import { authClient } from "@/lib/auth-client";
-import { newSessionId } from "@/lib/session-id";
+import { startRound } from "@/lib/round";
+import type { client } from "@/utils/orpc";
 import { orpc, timeZone } from "@/utils/orpc";
+
+type TodayData = Awaited<ReturnType<typeof client.study.today>>;
 
 const DATE = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -28,375 +33,331 @@ const DATE = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",
 });
 
-const ROUND_SHADOW =
-  "0 1px 2px rgba(20, 50, 37, 0.18), 0 10px 28px rgba(20, 50, 37, 0.22)";
-
-function mixLine(next: {
-  reviews: number;
-  learning: number;
-  newWords: number;
-  estimatedMinutes: number;
-}) {
-  const parts: string[] = [];
-  const reviews = next.reviews + next.learning;
-  if (reviews > 0) {
-    parts.push(`${reviews} ${reviews === 1 ? "review" : "reviews"}`);
-  }
-  if (next.newWords > 0) {
-    parts.push(`${next.newWords} new`);
-  }
-  parts.push(`about ${next.estimatedMinutes} min`);
-  return parts.join(" · ");
-}
-
-function roundHeading(firstDay: boolean, goalMet: boolean) {
-  if (firstDay) {
-    return "Your first round is ready";
-  }
-  return goalMet ? "Goal met. One more?" : "Today's round";
-}
+/** Match needs a few studied words to deal a round. */
+const PRACTICE_MIN_WORDS = 3;
 
 const study = (id: string) =>
   router.push({ params: { id }, pathname: "/study" });
 
-/** Guests save their progress; everyone reaches settings (§3: top right). */
-function HeaderActions() {
+const plural = (count: number, one: string, many = `${one}s`) =>
+  `${count} ${count === 1 ? one : many}`;
+
+/** The learner's initial, top right; it opens Settings. */
+function Avatar() {
   const { data: session } = authClient.useSession();
+  const initial = session?.user.name?.trim().charAt(0).toUpperCase();
   return (
-    <View className="flex-row items-center gap-2">
-      {session?.user.isAnonymous ? (
-        <Link asChild href={{ params: { mode: "signup" }, pathname: "/login" }}>
-          <PressableFeedback
-            accessibilityRole="link"
-            className="bg-card border-border h-10 justify-center rounded-full border px-4"
-          >
-            <Text className="text-primary font-sans-semibold text-sm">
-              Save progress
-            </Text>
-          </PressableFeedback>
-        </Link>
-      ) : null}
-      <Link asChild href="/settings">
-        <IconButton icon={Settings} label="Settings" />
-      </Link>
-    </View>
-  );
-}
-
-/** The wordmark: "rooted" in the headword serif, "russian" quiet beside it. */
-function Wordmark() {
-  return (
-    <Text accessibilityLabel="Rooted Russian" className="text-foreground">
-      <Text className="font-headword-semibold text-[22px] leading-[33px]">
-        rooted
-      </Text>
-      <Text className="text-muted-foreground font-sans text-base">
-        {" "}
-        russian
-      </Text>
-    </Text>
-  );
-}
-
-/**
- * The one primary action on Today: forest ground, the card count in the
- * display serif, and a light button that reads as the next step. Once the
- * goal is met it turns quiet, so the screen stops asking for more.
- */
-function RoundCard({
-  action,
-  count,
-  countLabel,
-  heading,
-  line,
-  onPress,
-  quiet = false,
-}: {
-  heading: string;
-  count: number;
-  countLabel: string;
-  line: string;
-  action: string;
-  onPress: () => void;
-  quiet?: boolean;
-}) {
-  const [heroButton, onPrimary] = useCSSVariable([
-    "--hero-button-foreground",
-    "--accent-foreground",
-  ]);
-  const soft = quiet ? "text-muted-foreground" : "text-hero-foreground/75";
-  return (
-    <View
-      className={cn(
-        "gap-6 rounded-[24px] p-6",
-        quiet ? "bg-card border-border border" : "bg-hero"
-      )}
-      style={quiet ? undefined : { boxShadow: ROUND_SHADOW }}
-    >
-      <View className="gap-1">
-        <Text className={cn("font-sans-medium text-[15px]", soft)}>
-          {heading}
-        </Text>
-        <Text
-          className={cn(
-            "font-headword-semibold -my-3 text-[64px] leading-[96px]",
-            quiet ? "text-foreground" : "text-hero-foreground"
-          )}
-        >
-          {count}
-          <Text className={cn("font-sans text-xl", soft)}> {countLabel}</Text>
-        </Text>
-        <Text className={cn("font-sans text-[15px]", soft)}>{line}</Text>
-      </View>
+    <Link asChild href="/settings">
       <PressableFeedback
+        accessibilityLabel="Profile and settings"
         accessibilityRole="button"
-        className={cn(
-          "h-14 flex-row items-center justify-center gap-2 rounded-[14px]",
-          quiet ? "bg-primary" : "bg-hero-button"
-        )}
-        onPress={onPress}
+        className="bg-primary size-[38px] items-center justify-center rounded-full"
       >
-        <Text
-          className={cn(
-            "font-sans-semibold text-[17px]",
-            quiet ? "text-primary-foreground" : "text-hero-button-foreground"
-          )}
-        >
-          {action}
-        </Text>
-        <ArrowRight
-          color={String(quiet ? onPrimary : heroButton)}
-          size={20}
-          strokeWidth={2}
-        />
-      </PressableFeedback>
-    </View>
-  );
-}
-
-/** This week's dots with the streak in words beside them. */
-/** Match needs a few studied words to deal a round. */
-const PRACTICE_MIN_WORDS = 3;
-
-/**
- * Practice (product spec §7.10) appears once the day's goal is met or
- * nothing is due, so it never competes with the round that schedules.
- */
-function PracticeCard() {
-  const primary = useCSSVariable("--accent");
-  const muted = useCSSVariable("--muted");
-  return (
-    <Link asChild href="/practice">
-      <PressableFeedback className="bg-card border-border flex-row items-center gap-4 rounded-[16px] border p-5">
-        <View className="bg-primary/12 size-12 items-center justify-center rounded-full">
-          <Shuffle color={String(primary)} size={22} strokeWidth={1.75} />
-        </View>
-        <View className="flex-1 gap-0.5">
-          <Text className="font-sans-semibold text-foreground text-[17px]">
-            Practice: Match
+        {initial ? (
+          <Text className="text-primary-foreground font-sans-semibold text-[16px]">
+            {initial}
           </Text>
-          <Text className="text-muted-foreground font-sans text-[14px] leading-[19px]">
-            Pair words with their meanings. Doesn’t change your schedule.
-          </Text>
-        </View>
-        <ChevronRight color={String(muted)} size={18} />
+        ) : (
+          <Icon
+            colorClassName="accent-primary-foreground"
+            icon={User}
+            size={18}
+          />
+        )}
       </PressableFeedback>
     </Link>
   );
 }
 
-function WeekStrip({
-  streak,
-  week,
-}: {
-  streak: number;
-  week: { date: string; studied: boolean }[];
-}) {
+function rhythmCopy(data: TodayData, goalMet: boolean) {
+  const { commitment, streak } = data;
+  const studiedToday = data.week.at(-1)?.studied === true;
+  if (commitment) {
+    return {
+      hint: studiedToday
+        ? `${plural(commitment.studiedDays, "day")} kept of your pledge`
+        : "Today’s round keeps your pledge",
+      title: `Day ${commitment.day} of ${commitment.days}`,
+    };
+  }
+  if (streak > 0) {
+    return {
+      hint: goalMet
+        ? "Today is in. See you tomorrow"
+        : "One round today keeps it",
+      title: `${streak}-day streak`,
+    };
+  }
+  return { hint: "A round a day starts one", title: "No streak yet" };
+}
+
+/**
+ * The streak, or the pledge while it runs: "Day 3 of 7" says more to a new
+ * learner than a streak of two.
+ */
+function Rhythm({ data, goalMet }: { data: TodayData; goalMet: boolean }) {
+  const { hint, title } = rhythmCopy(data, goalMet);
   return (
-    <View className="bg-card border-border flex-row items-center justify-between gap-3 rounded-[16px] border px-4 py-3.5">
-      <View className="shrink gap-0.5">
-        <Text className="font-sans-semibold text-foreground text-[15px]">
-          {streak > 0 ? `${streak}-day streak` : "No streak yet"}
+    <View className="flex-row items-center justify-between gap-3">
+      <View className="shrink gap-px">
+        <Text className="text-foreground font-sans-semibold text-[17px]">
+          {title}
         </Text>
         <Text className="text-muted-foreground font-sans text-[13px]">
-          {streak > 0 ? "Keep it going today" : "A round a day starts one"}
+          {hint}
         </Text>
       </View>
-      <StreakDots week={week} />
+      <StreakDots today={data.date} week={data.week} />
     </View>
+  );
+}
+
+/** "8 reviews" with a strength glyph, "4 new" with a plus. */
+function Mix({ newWords, reviews }: { reviews: number; newWords: number }) {
+  return (
+    <View className="flex-row gap-4">
+      {reviews > 0 ? (
+        <View className="flex-row items-center gap-1.5">
+          <StageGlyph size={14} stage="solid" />
+          <Text className="text-muted-foreground font-sans text-[15px]">
+            {plural(reviews, "review")}
+          </Text>
+        </View>
+      ) : null}
+      {newWords > 0 ? (
+        <View className="flex-row items-center gap-1.5">
+          <Icon colorClassName="accent-stress" icon={CirclePlus} size={15} />
+          <Text className="text-muted-foreground font-sans text-[15px]">
+            {newWords} new
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function ActiveRound({
+  session,
+}: {
+  session: NonNullable<TodayData["activeSession"]>;
+}) {
+  return (
+    <DeckStack layers={session.remaining > 1}>
+      <DeckHeader
+        detail={`${session.remaining} of ${session.total} left`}
+        title="Round in progress"
+      />
+      <Headwords preview={session.deck.preview} total={session.deck.words} />
+      <Text className="text-muted-foreground font-sans text-[15px]">
+        Answers so far are saved.
+      </Text>
+      <BigButton
+        label="Continue round"
+        onPress={() => study(session.id)}
+        trailingIcon={ArrowRight}
+      />
+    </DeckStack>
+  );
+}
+
+/** The day's one primary action: the round, as a deck of its headwords. */
+function Round({ data, goalMet }: { data: TodayData; goalMet: boolean }) {
+  const { activeSession, next } = data;
+  if (activeSession) {
+    return <ActiveRound session={activeSession} />;
+  }
+  if (!next) {
+    return (
+      <View className="bg-card gap-1 rounded-[24px] p-[22px]">
+        <Text className="text-foreground font-sans-semibold text-[17px]">
+          All done for now
+        </Text>
+        <Text className="text-muted-foreground font-sans text-[15px] leading-[21px]">
+          Nothing is due. Words come back as they start to fade.
+        </Text>
+      </View>
+    );
+  }
+  let title = "Today’s round";
+  if (data.studiedWords === 0) {
+    title = "Your first round";
+  } else if (goalMet) {
+    title = "Goal met. One more?";
+  }
+  return (
+    <DeckStack>
+      <DeckHeader
+        detail={`${plural(next.deck.words, "word")} · ${next.estimatedMinutes} min`}
+        title={title}
+      />
+      <Headwords preview={next.deck.preview} total={next.deck.words} />
+      <Mix newWords={next.newWords} reviews={next.reviews + next.learning} />
+      <BigButton
+        label={goalMet ? "Another round" : "Start round"}
+        onPress={() => startRound()}
+        trailingIcon={ArrowRight}
+        variant={goalMet ? "secondary" : "primary"}
+      />
+    </DeckStack>
+  );
+}
+
+/** How much of what they've studied they'd recall right now. */
+function Recall({ recall, studied }: { recall: number; studied: number }) {
+  return (
+    <Link asChild href="/progress">
+      <PressableFeedback
+        accessibilityLabel={`Recall today: ${recall} of ${studied} words you’ve studied`}
+        accessibilityRole="link"
+        className="flex-row items-center gap-3.5 px-0.5"
+      >
+        <View className="flex-1">
+          <Text className="text-muted-foreground font-sans-semibold text-[13px]">
+            Recall today
+          </Text>
+          <View className="flex-row items-baseline gap-2">
+            <Text className="text-foreground font-headword-semibold text-[40px] leading-[56px] tracking-[-0.4px]">
+              {recall}
+            </Text>
+            <Text className="text-muted-foreground shrink font-sans text-[15px]">
+              of {plural(studied, "word")} you’ve studied
+            </Text>
+          </View>
+        </View>
+        <Icon
+          colorClassName="accent-muted-foreground"
+          icon={ChevronRight}
+          size={18}
+        />
+      </PressableFeedback>
+    </Link>
+  );
+}
+
+function WordsToWatch({ words }: { words: TodayData["wordsToWatch"] }) {
+  return (
+    <ListGroup header="Words to watch">
+      {words.map((word) => (
+        <ListRow
+          accessory={<StageGlyph stage={word.stage} />}
+          chevron
+          key={word.slug}
+          label={
+            <View className="flex-row items-baseline gap-3">
+              <Stressed
+                className="font-headword text-[21px] leading-[30px]"
+                text={word.lemma}
+              />
+              <Text
+                className="text-muted-foreground flex-1 font-sans text-[15px]"
+                numberOfLines={1}
+              >
+                {word.gloss}
+              </Text>
+            </View>
+          }
+          onPress={() =>
+            router.push({
+              params: { slug: word.slug },
+              pathname: "/words/[slug]",
+            })
+          }
+        />
+      ))}
+    </ListGroup>
   );
 }
 
 function TodaySkeleton() {
   return (
-    <Container safeTop>
-      <View className="gap-5 px-5">
-        <Skeleton className="h-10 w-40 rounded-md" />
-        <Skeleton className="h-16 w-full rounded-[16px]" />
-        <Skeleton className="h-64 w-full rounded-[24px]" />
-        <Skeleton className="h-28 w-full rounded-[16px]" />
-      </View>
-    </Container>
+    <Screen eyebrow=" " inTabs title="Today">
+      <Skeleton className="h-10 w-full rounded-[12px]" />
+      <Skeleton className="h-72 w-full rounded-[24px]" />
+      <Skeleton className="h-14 w-2/3 rounded-[12px]" />
+    </Screen>
   );
 }
 
-/** Today: one primary action, then recall and words to watch (spec §7.2). */
+/** Today (spec §7.2, deck redesign): the round first, then how memory holds. */
 export default function Today() {
   const today = useQuery(
     orpc.study.today.queryOptions({ input: { timeZone: timeZone() } })
   );
+  const { data: session } = authClient.useSession();
   const { data } = today;
-  const profile = useQuery(orpc.profile.get.queryOptions());
-  const muted = useCSSVariable("--muted");
-
-  // A learner who hasn't studied or answered the onboarding questions yet
-  // gets them first (product spec §7.1).
-  const needsOnboarding =
-    profile.data?.onboarded === false &&
-    data?.studiedWords === 0 &&
-    !data.activeSession;
-  useEffect(() => {
-    if (needsOnboarding) {
-      router.replace("/onboarding");
-    }
-  }, [needsOnboarding]);
 
   if (!data) {
     return <TodaySkeleton />;
   }
 
   const goalMet = data.goal.done >= data.goal.target;
-  const firstDay = data.studiedWords === 0 && !data.activeSession;
-  const { activeSession, next } = data;
+  const practice =
+    !data.activeSession &&
+    (goalMet || !data.next) &&
+    data.studiedWords >= PRACTICE_MIN_WORDS;
 
   return (
-    <Container
-      safeTop
-      scrollViewProps={{
-        refreshControl: (
-          <RefreshControl
-            onRefresh={() => {
-              void today.refetch();
-            }}
-            refreshing={today.isRefetching}
-          />
-        ),
-      }}
-    >
-      <Animated.View
-        className="gap-5 px-5 pb-10"
-        entering={FadeInDown.duration(240)}
-      >
-        <View className="h-11 flex-row items-center justify-between">
-          <Wordmark />
-          <HeaderActions />
-        </View>
-
-        <ScreenTitle
-          eyebrow={DATE.format(new Date(`${data.date}T00:00:00Z`))}
-          title="Today"
+    <Screen
+      actions={<Avatar />}
+      eyebrow={DATE.format(new Date(`${data.date}T00:00:00Z`))}
+      inTabs
+      refreshControl={
+        <RefreshControl
+          onRefresh={async () => {
+            await today.refetch();
+          }}
+          refreshing={today.isRefetching}
         />
-
-        <WeekStrip streak={data.streak} week={data.week} />
-
-        {activeSession ? (
-          <RoundCard
-            action="Continue"
-            count={activeSession.remaining}
-            countLabel="left"
-            heading="Your round is waiting"
-            line="Pick up where you stopped. Answers so far are saved."
-            onPress={() => study(activeSession.id)}
-          />
-        ) : null}
-        {!activeSession && next ? (
-          <RoundCard
-            action={goalMet ? "Another round" : "Start"}
-            count={next.reviews + next.learning + next.newWords}
-            countLabel="words"
-            heading={roundHeading(firstDay, goalMet)}
-            line={mixLine(next)}
-            onPress={() => study(newSessionId())}
-            quiet={goalMet}
-          />
-        ) : null}
-        {!activeSession && !next ? (
-          <View className="bg-card border-border gap-1 rounded-[24px] border p-6">
-            <Text className="font-sans-semibold text-foreground text-lg">
-              All done for now
-            </Text>
-            <Text className="text-muted-foreground font-sans text-[15px]">
-              Nothing is due. Words come back as they start to fade.
-            </Text>
-          </View>
-        ) : null}
-
-        {!activeSession &&
-        (goalMet || !next) &&
-        data.studiedWords >= PRACTICE_MIN_WORDS ? (
-          <PracticeCard />
-        ) : null}
-
-        {data.studiedWords > 0 ? (
-          <Link asChild href="/progress">
-            <PressableFeedback className="bg-card border-border flex-row items-center gap-4 rounded-[16px] border p-5">
-              <View className="flex-1 gap-1">
-                <Text className="text-muted-foreground font-sans-medium text-[13px]">
-                  Recall today
-                </Text>
-                <Text className="text-foreground font-sans text-[15px] leading-[21px]">
-                  You’d likely recall{" "}
-                  <Text className="font-sans-semibold">
-                    {data.recallToday} of {data.studiedWords}
-                  </Text>{" "}
-                  words you’ve studied.
-                </Text>
-              </View>
-              <Text className="font-headword-semibold text-foreground text-[40px] leading-[60px]">
-                {data.recallToday}
-              </Text>
-              <ChevronRight color={String(muted)} size={18} />
-            </PressableFeedback>
-          </Link>
-        ) : null}
-
-        {data.wordsToWatch.length > 0 ? (
-          <View className="gap-2">
-            <SectionLabel>Words to watch</SectionLabel>
-            <View className="bg-card border-border overflow-hidden rounded-[16px] border">
-              {data.wordsToWatch.map((word, index) => (
-                <Link
-                  asChild
-                  href={{
-                    params: { slug: word.slug },
-                    pathname: "/words/[slug]",
-                  }}
-                  key={word.slug}
-                >
-                  <PressableFeedback
-                    className={cn(
-                      "min-h-14 flex-row items-center gap-3 px-4 py-3",
-                      index > 0 && "border-border border-t"
-                    )}
-                  >
-                    <Stressed
-                      className="font-headword text-xl leading-[30px]"
-                      text={word.lemma}
-                    />
-                    <Text
-                      className="text-muted-foreground flex-1 font-sans text-[15px]"
-                      numberOfLines={1}
-                    >
-                      {word.gloss}
-                    </Text>
-                    <ChevronRight color={String(muted)} size={18} />
-                  </PressableFeedback>
-                </Link>
-              ))}
-            </View>
-          </View>
-        ) : null}
+      }
+      title="Today"
+    >
+      <Animated.View className="gap-[22px]" entering={FadeInDown.duration(260)}>
+        <Rhythm data={data} goalMet={goalMet} />
+        <Round data={data} goalMet={goalMet} />
       </Animated.View>
-    </Container>
+
+      {practice ? (
+        <Animated.View entering={FadeIn.delay(120)}>
+          <ListGroup>
+            <ListRow
+              chevron
+              detail="Pair words with their meanings. Your schedule stays as it is."
+              label="Practice: Match"
+              leading={
+                <View className="bg-primary/12 size-9 items-center justify-center rounded-full">
+                  <Icon
+                    colorClassName="accent-primary"
+                    icon={Shuffle}
+                    size={18}
+                  />
+                </View>
+              }
+              onPress={() => router.push("/practice")}
+            />
+          </ListGroup>
+        </Animated.View>
+      ) : null}
+
+      {data.studiedWords > 0 ? (
+        <Recall recall={data.recallToday} studied={data.studiedWords} />
+      ) : null}
+
+      {data.wordsToWatch.length > 0 ? (
+        <WordsToWatch words={data.wordsToWatch} />
+      ) : null}
+
+      {session?.user.isAnonymous && data.studiedWords > 0 ? (
+        <ListGroup footer="An account keeps your words if you change phones, and on the web.">
+          <ListRow
+            chevron
+            label="Save your progress"
+            onPress={() =>
+              router.push({ params: { mode: "signup" }, pathname: "/login" })
+            }
+            tone="primary"
+          />
+        </ListGroup>
+      ) : null}
+    </Screen>
   );
 }

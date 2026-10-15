@@ -1,13 +1,13 @@
 import { describeDevice, lastActive } from "@rooted-ru/client/account/devices";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Skeleton, useToast } from "heroui-native";
+import { Skeleton, useToast } from "heroui-native";
 import { Laptop, Smartphone } from "lucide-react-native";
-import { Text, View } from "react-native";
-import { useCSSVariable } from "uniwind";
+import { Pressable, Text } from "react-native";
 
+import { Icon } from "@/components/ui/icon";
+import { ListGroup, ListRow } from "@/components/ui/list";
 import { authClient } from "@/lib/auth-client";
-
-const SESSIONS = ["auth", "sessions"] as const;
+import { SESSIONS_KEY as SESSIONS } from "@/lib/settings-options";
 
 async function unwrap<T>(
   call: Promise<{ data: T | null; error: { message?: string } | null }>
@@ -23,7 +23,6 @@ async function unwrap<T>(
 export function Devices() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const muted = useCSSVariable("--muted");
   const { data: session } = authClient.useSession();
   const sessions = useQuery({
     queryFn: () => unwrap(authClient.listSessions()),
@@ -56,52 +55,52 @@ export function Devices() {
   const others = items.filter((item) => item.id !== session?.session.id);
 
   if (sessions.isPending) {
-    return <Skeleton className="h-24 w-full rounded-xl" />;
+    return <Skeleton className="h-32 w-full rounded-[16px]" />;
   }
   return (
-    <View className="gap-4">
+    <ListGroup footer="Signing a device out ends its session there; your words stay with your account.">
       {items.map((item) => {
         const name = describeDevice(item.userAgent);
         const current = item.id === session?.session.id;
-        const Icon = /app|iOS|Android/u.test(name) ? Smartphone : Laptop;
+        const glyph = /app|iOS|Android/u.test(name) ? Smartphone : Laptop;
         return (
-          <View className="flex-row items-center gap-3" key={item.id}>
-            <Icon color={String(muted)} size={22} strokeWidth={1.75} />
-            <View className="flex-1 gap-0.5">
-              <Text
-                className="text-foreground font-sans-medium text-[15px]"
-                numberOfLines={1}
-              >
-                {name}
-              </Text>
-              <Text className="text-muted-foreground font-sans text-[13px]">
-                {current ? "This device" : lastActive(item.updatedAt, now)}
-              </Text>
-            </View>
-            {current ? null : (
-              <Button
-                accessibilityLabel={`Sign out on ${name}`}
-                isDisabled={revoke.isPending}
-                onPress={() => revoke.mutate(item.token)}
-                size="sm"
-                variant="ghost"
-              >
-                <Button.Label>Sign out</Button.Label>
-              </Button>
-            )}
-          </View>
+          <ListRow
+            detail={current ? "This device" : lastActive(item.updatedAt, now)}
+            key={item.id}
+            label={name}
+            leading={
+              <Icon
+                colorClassName="accent-muted-foreground"
+                icon={glyph}
+                size={22}
+              />
+            }
+            value={
+              current ? null : (
+                <Pressable
+                  accessibilityLabel={`Sign out on ${name}`}
+                  accessibilityRole="button"
+                  className="active:opacity-60"
+                  disabled={revoke.isPending}
+                  hitSlop={10}
+                  onPress={() => revoke.mutate(item.token)}
+                >
+                  <Text className="text-forgot font-sans-medium text-[15px]">
+                    Sign out
+                  </Text>
+                </Pressable>
+              )
+            }
+          />
         );
       })}
       {others.length > 1 ? (
-        <Button
-          className="self-start"
-          isDisabled={revokeOthers.isPending}
+        <ListRow
+          label="Sign out everywhere else"
           onPress={() => revokeOthers.mutate()}
-          variant="outline"
-        >
-          <Button.Label>Sign out everywhere else</Button.Label>
-        </Button>
+          tone="danger"
+        />
       ) : null}
-    </View>
+    </ListGroup>
   );
 }

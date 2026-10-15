@@ -20,6 +20,9 @@ export interface AnsweredCard {
   rating: AnswerResult["rating"];
   /** Intro cards: whether the learner chose "Learn it" or "I know this". */
   introChoice: "learn" | "know" | null;
+  /** The word's stage before and after this answer. */
+  previousStage: AnswerResult["stage"];
+  stage: AnswerResult["stage"];
 }
 
 export interface StudyState {
@@ -107,6 +110,56 @@ export function summary(state: StudyState) {
   };
 }
 
+const STAGE_ORDER: Record<AnswerResult["stage"], number> = {
+  growing: 2,
+  learning: 1,
+  new: 0,
+  rooted: 4,
+  solid: 3,
+};
+
+export interface Landing {
+  word: CardWord;
+  stage: AnswerResult["stage"];
+  /** Which way the round moved it; new words count as arriving, not up. */
+  moved: "up" | "down" | "same" | "arrived";
+}
+
+/**
+ * Where each word in the round ended up (the round's end, "Where your words
+ * landed"): its stage after its last answer, compared with before its first.
+ */
+export function landings(state: StudyState): Landing[] {
+  const first = new Map<number, AnsweredCard>();
+  const last = new Map<number, AnsweredCard>();
+  for (const answer of state.answered) {
+    if (!first.has(answer.wordId)) {
+      first.set(answer.wordId, answer);
+    }
+    last.set(answer.wordId, answer);
+  }
+  const result: Landing[] = [];
+  for (const [wordId, end] of last) {
+    const word = state.words[wordId];
+    const start = first.get(wordId);
+    if (!word || !start) {
+      continue;
+    }
+    const from = STAGE_ORDER[start.previousStage];
+    const to = STAGE_ORDER[end.stage];
+    let moved: Landing["moved"] = "same";
+    if (start.previousStage === "new") {
+      moved = "arrived";
+    } else if (to > from) {
+      moved = "up";
+    } else if (to < from) {
+      moved = "down";
+    }
+    result.push({ moved, stage: end.stage, word });
+  }
+  return result;
+}
+
 function fromSession(state: StudyState, session: SessionView): StudyState {
   let status: StudyState["status"] = "studying";
   if (session.status === "expired") {
@@ -158,9 +211,11 @@ function saved(
         ...state.answered,
         {
           introChoice: answer.prompt === "intro" ? answer.choice : null,
+          previousStage: result.previousStage,
           prompt: card?.prompt ?? answer.prompt,
           rating: result.rating,
           seq,
+          stage: result.stage,
           wordId: card?.wordId ?? 0,
         },
       ];

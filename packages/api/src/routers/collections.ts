@@ -1,7 +1,8 @@
 import { ORPCError } from "@orpc/server";
 import type { Database } from "@rooted-ru/db";
 import { collection, collectionWord, word } from "@rooted-ru/db/schema/content";
-import { and, asc, count, eq } from "drizzle-orm";
+import { userWordState } from "@rooted-ru/db/schema/study";
+import { and, asc, count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { glossOf } from "../gloss";
@@ -11,13 +12,24 @@ import { queueCollection, withMarks } from "../study/library";
 // Explore sets. Only approved sets and approved words are listed. Premium
 // gating of non-starter sets arrives with entitlements in M10.
 
-export async function listCollections(db: Database) {
+/**
+ * Every approved set, with the first headword to show on its tile and how
+ * many of its words this learner has started.
+ */
+export async function listCollections(db: Database, userId: string) {
   return await db
     .select({
       description: collection.description,
+      headword: sql<string | null>`(
+        SELECT w.lemma FROM ${collectionWord} cw
+        JOIN ${word} w ON w.id = cw.word_id AND w.review = 'approved'
+        WHERE cw.collection_id = ${collection.id}
+        ORDER BY cw.position LIMIT 1
+      )`,
       id: collection.id,
       kind: collection.kind,
       slug: collection.slug,
+      started: sql<number>`count(${userWordState.wordId})`,
       starter: collection.starter,
       title: collection.title,
       wordCount: count(word.id),
@@ -27,6 +39,10 @@ export async function listCollections(db: Database) {
     .leftJoin(
       word,
       and(eq(word.id, collectionWord.wordId), eq(word.review, "approved"))
+    )
+    .leftJoin(
+      userWordState,
+      and(eq(userWordState.wordId, word.id), eq(userWordState.userId, userId))
     )
     .where(eq(collection.review, "approved"))
     .groupBy(collection.id)
@@ -83,7 +99,7 @@ export const collectionsRouter = {
       return { ...found, words };
     }),
   list: protectedProcedure.handler(({ context }) =>
-    listCollections(context.db)
+    listCollections(context.db, context.session.user.id)
   ),
   /** "Add set to study": queue its unseen words, in order. */
   study: protectedProcedure

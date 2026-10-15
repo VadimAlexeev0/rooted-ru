@@ -1,10 +1,10 @@
 import { Link, useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 
-import { Container } from "@/components/container";
 import { SignIn } from "@/components/sign-in";
 import { SignUp } from "@/components/sign-up";
 import { Stressed } from "@/components/stressed";
+import { Screen } from "@/components/ui/screen";
 import { authClient } from "@/lib/auth-client";
 
 /** Sign in, or save a guest's progress to a new account. */
@@ -22,35 +22,33 @@ export default function Login() {
   }
 
   return (
-    <Container>
-      <View className="gap-6 px-5 pt-4 pb-10">
-        <View className="gap-2">
-          <Stressed
-            className="font-headword text-stress text-xl leading-[30px]"
-            text="ко́рень"
-          />
-          <Text
-            accessibilityRole="header"
-            className="font-headword text-foreground text-[34px] leading-[51px]"
-          >
-            {signUp ? "Save your progress" : "Sign in"}
-          </Text>
-          <Text className="text-muted-foreground font-sans text-base">
-            {lede}
-          </Text>
-        </View>
-        {signUp ? <SignUp /> : <SignIn />}
-        <Link
-          className="text-primary font-sans-medium text-center text-sm"
-          href={{
-            params: { mode: signUp ? "signin" : "signup" },
-            pathname: "/login",
-          }}
-          replace
+    <Screen back className="gap-6 pt-2">
+      <View className="gap-1.5">
+        <Stressed
+          className="font-headword text-stress text-xl leading-[30px]"
+          text="ко́рень"
+        />
+        <Text
+          accessibilityRole="header"
+          className="font-headword-semibold text-foreground text-[36px] leading-[50px] tracking-[-0.5px]"
         >
-          {signUp ? "I already have an account" : "Create an account"}
-        </Link>
+          {signUp ? "Save your progress" : "Sign in"}
+        </Text>
+        <Text className="text-muted-foreground font-sans text-[17px] leading-[24px]">
+          {lede}
+        </Text>
       </View>
-    </Container>
+      {signUp ? <SignUp /> : <SignIn />}
+      <Link
+        className="text-primary font-sans-medium py-2 text-center text-[15px]"
+        href={{
+          params: { mode: signUp ? "signin" : "signup" },
+          pathname: "/login",
+        }}
+        replace
+      >
+        {signUp ? "I already have an account" : "Create an account"}
+      </Link>
+    </Screen>
   );
 }

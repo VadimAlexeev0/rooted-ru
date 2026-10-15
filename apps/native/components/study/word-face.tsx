@@ -1,25 +1,24 @@
 import type { CardWord } from "@rooted-ru/client/api";
 import { Link } from "expo-router";
 import { Text, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
 import { Stressed } from "../stressed";
-import { WordLabels } from "../word-labels";
+import { labelText } from "../word-labels";
 
 /** The headword in the display serif, the hero of every card. */
 export function Headword({ word }: { word: CardWord }) {
   return (
-    <View className="items-center gap-2">
+    <View className="items-center gap-1.5">
       <Stressed
         adjustsFontSizeToFit
-        className="font-headword text-center text-[52px] leading-[78px]"
+        className="font-headword text-center text-[52px] leading-[73px]"
         numberOfLines={2}
         text={word.lemma}
       />
-      <Text className="text-muted-foreground font-sans text-base">
-        {word.translit}
+      <Text className="text-muted-foreground text-center font-sans text-[15px]">
+        {word.translit} · {labelText(word)}
       </Text>
-      <WordLabels aspect={word.aspect} gender={word.gender} pos={word.pos} />
     </View>
   );
 }
@@ -31,68 +30,65 @@ function sensesShown(senses: readonly string[]) {
   return (senses[0]?.length ?? 0) <= SHORT_GLOSS ? 3 : 2;
 }
 
-function senseClass(index: number, sense: string) {
-  if (index > 0) {
-    return "text-muted-foreground text-center font-sans text-[15px] leading-[21px]";
-  }
-  return sense.length <= SHORT_GLOSS
-    ? "text-foreground text-center font-sans-medium text-[24px] leading-[30px]"
-    : "text-foreground text-center font-sans text-[18px] leading-[26px]";
-}
-
-/** Meaning, one example and the root link, shown on Intro and after Show. */
+/**
+ * Meaning, one example and the root link, under the card's divider. Shown
+ * on a new word straight away, and on a review once it's turned over.
+ */
 export function WordMeaning({ word }: { word: CardWord }) {
+  const [first, ...rest] = word.senses.slice(0, sensesShown(word.senses));
   return (
-    <Animated.View
-      className="items-center gap-5"
-      entering={FadeInDown.duration(200)}
-    >
-      <View className="items-center gap-2">
-        {word.senses.slice(0, sensesShown(word.senses)).map((sense, index) => (
+    <Animated.View className="gap-3.5" entering={FadeInDown.duration(220)}>
+      <View className="gap-1">
+        {first ? (
           <Text
-            className={senseClass(index, sense)}
-            key={index}
-            numberOfLines={index === 0 ? undefined : 2}
+            className={
+              first.length <= SHORT_GLOSS
+                ? "text-foreground font-sans-semibold text-[24px] leading-[30px]"
+                : "text-foreground font-sans-medium text-[19px] leading-[26px]"
+            }
           >
-            {sense}
+            {first}
           </Text>
-        ))}
+        ) : null}
+        {rest.length > 0 ? (
+          <Text
+            className="text-muted-foreground font-sans text-[15px] leading-[21px]"
+            numberOfLines={2}
+          >
+            {rest.join("; ")}
+          </Text>
+        ) : null}
       </View>
       {word.example ? (
-        <View className="bg-card border-border w-full gap-1.5 rounded-[16px] border px-5 py-4">
+        <View className="bg-foreground/5 gap-[3px] rounded-[16px] px-4 py-3.5">
           <Stressed
-            className="font-headword-regular text-center text-[17px] leading-[26px]"
+            className="font-headword-regular text-[18px] leading-[26px]"
             text={word.example.ru}
           />
-          <Text className="text-muted-foreground text-center font-sans text-[13px] leading-[18px]">
+          <Text className="text-muted-foreground font-sans text-[15px] leading-[20px]">
             {word.example.en}
           </Text>
         </View>
       ) : null}
       {word.knownRelative ? (
-        <Link
-          href={{
-            params: { slug: word.knownRelative.slug },
-            pathname: "/words/[slug]",
-          }}
-        >
-          <Text className="text-center font-sans text-sm">
-            <Text className="text-stress font-sans-medium">Same root as </Text>
-            <Stressed
-              className="font-headword underline"
-              text={word.knownRelative.lemma}
-            />
-            {word.knownRelative.gloss ? (
-              <Text className="text-muted-foreground font-sans">
-                {" "}
-                ({word.knownRelative.gloss})
-              </Text>
-            ) : null}
-            <Text className="text-muted-foreground font-sans">
-              , which you know.
+        <Animated.View entering={FadeIn.delay(160)}>
+          <Link
+            href={{
+              params: { slug: word.knownRelative.slug },
+              pathname: "/words/[slug]",
+            }}
+          >
+            <Text className="text-muted-foreground font-sans text-[14px] leading-[22px]">
+              Same root as{" "}
+              <Stressed
+                className="font-headword text-foreground text-[16px]"
+                text={word.knownRelative.lemma}
+              />
+              {word.knownRelative.gloss ? ` (${word.knownRelative.gloss})` : ""}
+              , which you know
             </Text>
-          </Text>
-        </Link>
+          </Link>
+        </Animated.View>
       ) : null}
     </Animated.View>
   );

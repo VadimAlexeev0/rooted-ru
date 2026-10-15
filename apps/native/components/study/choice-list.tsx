@@ -1,7 +1,8 @@
 import { cn } from "heroui-native";
 import { Check, X } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
-import { useCSSVariable } from "uniwind";
+
+import { Icon } from "../ui/icon";
 
 /**
  * The four meanings for a Check. After an answer the right one is outlined
@@ -20,7 +21,6 @@ export function ChoiceList({
   correctOption: number | null;
   disabled: boolean;
 }) {
-  const [primary, forgot] = useCSSVariable(["--accent", "--danger"]);
   const answered = picked !== null && correctOption !== null;
   return (
     <View className="gap-2">
@@ -40,10 +40,10 @@ export function ChoiceList({
             accessibilityRole="button"
             accessibilityState={{ disabled: disabled || answered }}
             className={cn(
-              "bg-card border-border min-h-[52px] flex-row items-center gap-3 rounded-[14px] border px-4 py-3 active:opacity-70",
-              isRight && "border-primary bg-primary/10 border-2",
-              isWrongPick && "border-forgot bg-forgot/10",
-              answered && !isRight && !isWrongPick && "opacity-60"
+              "bg-card min-h-[54px] flex-row items-center gap-3 rounded-[16px] border-2 border-transparent px-4 py-3 active:scale-[0.99]",
+              isRight && "border-primary bg-primary/8",
+              isWrongPick && "border-forgot bg-forgot/8",
+              answered && !isRight && !isWrongPick && "opacity-50"
             )}
             disabled={disabled || answered}
             key={index}
@@ -57,8 +57,22 @@ export function ChoiceList({
             >
               {option.gloss ?? "—"}
             </Text>
-            {isRight ? <Check color={String(primary)} size={20} /> : null}
-            {isWrongPick ? <X color={String(forgot)} size={20} /> : null}
+            {isRight ? (
+              <Icon
+                colorClassName="accent-primary"
+                icon={Check}
+                size={20}
+                strokeWidth={2.25}
+              />
+            ) : null}
+            {isWrongPick ? (
+              <Icon
+                colorClassName="accent-forgot"
+                icon={X}
+                size={20}
+                strokeWidth={2.25}
+              />
+            ) : null}
           </Pressable>
         );
       })}

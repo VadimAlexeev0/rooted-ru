@@ -15,7 +15,10 @@ export function Stressed({
 }: {
   className?: string;
   text: string;
-} & Pick<TextProps, "adjustsFontSizeToFit" | "numberOfLines">) {
+} & Pick<
+  TextProps,
+  "accessibilityRole" | "adjustsFontSizeToFit" | "numberOfLines"
+>) {
   return (
     <Text
       {...props}

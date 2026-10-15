@@ -11,10 +11,11 @@ import { Link } from "expo-router";
 import { cn } from "heroui-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import Svg, { Line, Path } from "react-native-svg";
+import Svg, { Defs, Line, LinearGradient, Path, Stop } from "react-native-svg";
 import { useCSSVariable } from "uniwind";
 
 import { STAGE_LABELS } from "../stage-dot";
+import { StageGlyph } from "../stage-glyph";
 
 type ProgressView = ApiOutputs["progress"]["get"];
 
@@ -29,7 +30,28 @@ const WEEKDAY = new Intl.DateTimeFormat("en-GB", {
 });
 const dateOf = (day: string) => new Date(`${day}T00:00:00Z`);
 
-const HEIGHT = 120;
+const HEIGHT = 96;
+
+const MONTH = new Intl.DateTimeFormat("en-GB", {
+  month: "long",
+  timeZone: "UTC",
+});
+
+/** Month names across the chart's span, ending at "Today". */
+function monthTicks(history: ProgressView["recallHistory"]) {
+  const months: string[] = [];
+  for (const point of history.slice(0, -1)) {
+    const month = MONTH.format(dateOf(point.date));
+    if (!months.includes(month)) {
+      months.push(month);
+    }
+  }
+  if (months.length < 2) {
+    const [first] = history;
+    return [first ? SHORT_DATE.format(dateOf(first.date)) : "", "Today"];
+  }
+  return [...months.slice(-3), "Today"];
+}
 
 /** Recall at the end of each day since the learner started (up to 90). */
 export function RecallChart({
@@ -38,7 +60,7 @@ export function RecallChart({
   history: ProgressView["recallHistory"];
 }) {
   const [width, setWidth] = useState(0);
-  const [primary, border] = useCSSVariable(["--accent", "--border"]);
+  const [solid, border] = useCSSVariable(["--stage-solid", "--border"]);
   const values = history.map((point) => point.recall);
   const [first] = history;
   const last = history.at(-1);
@@ -53,6 +75,21 @@ export function RecallChart({
       >
         {width > 0 ? (
           <Svg height={HEIGHT} width={width}>
+            <Defs>
+              <LinearGradient id="recall" x1="0" x2="0" y1="0" y2="1">
+                <Stop offset="0" stopColor={String(solid)} stopOpacity={0.22} />
+                <Stop offset="1" stopColor={String(solid)} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            <Path d={areaPath(values, box)} fill="url(#recall)" />
+            <Path
+              d={linePath(values, box)}
+              fill="none"
+              stroke={String(solid)}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2.5}
+            />
             <Line
               stroke={String(border)}
               strokeWidth={1}
@@ -61,26 +98,18 @@ export function RecallChart({
               y1={HEIGHT - 0.5}
               y2={HEIGHT - 0.5}
             />
-            <Path
-              d={areaPath(values, box)}
-              fill={String(primary)}
-              fillOpacity={0.12}
-            />
-            <Path
-              d={linePath(values, box)}
-              fill="none"
-              stroke={String(primary)}
-              strokeLinejoin="round"
-              strokeWidth={2}
-            />
           </Svg>
         ) : null}
       </View>
       <View className="flex-row justify-between">
-        <Text className="text-muted-foreground font-sans text-xs">
-          {first ? SHORT_DATE.format(dateOf(first.date)) : ""}
-        </Text>
-        <Text className="text-muted-foreground font-sans text-xs">Today</Text>
+        {monthTicks(history).map((label) => (
+          <Text
+            className="text-muted-foreground font-sans text-[12px]"
+            key={label}
+          >
+            {label}
+          </Text>
+        ))}
       </View>
     </View>
   );
@@ -93,22 +122,32 @@ const STAGE_BG = {
   solid: "bg-stage-solid",
 } as const;
 
-/** One horizontal bar split by stage; each stage opens its words. */
+/**
+ * Stages as one segmented bar, then a legend of four counts; each count
+ * opens its words.
+ */
 export function StageBar({ stages }: { stages: ProgressView["stages"] }) {
+  const shares = stageShares(stages).filter(({ share }) => share > 0);
   return (
     <View className="gap-3">
-      <View className="bg-default h-3 w-full flex-row overflow-hidden rounded-full">
-        {stageShares(stages).map(({ share, stage }) =>
-          share > 0 ? (
-            <View
-              className={cn("h-full", STAGE_BG[stage])}
-              key={stage}
-              style={{ width: `${share * 100}%` }}
-            />
-          ) : null
-        )}
+      <View aria-hidden className="h-3 flex-row gap-[3px]">
+        {shares.length === 0 ? (
+          <View className="bg-foreground/8 flex-1 rounded-full" />
+        ) : null}
+        {shares.map(({ share, stage }, index) => (
+          <View
+            className={cn(
+              "h-full rounded-[2px]",
+              STAGE_BG[stage],
+              index === 0 && "rounded-l-full",
+              index === shares.length - 1 && "rounded-r-full"
+            )}
+            key={stage}
+            style={{ flexGrow: share }}
+          />
+        ))}
       </View>
-      <View className="flex-row flex-wrap gap-2">
+      <View className="flex-row">
         {STUDIED_STAGES.map((stage) => (
           <Link
             asChild
@@ -117,15 +156,18 @@ export function StageBar({ stages }: { stages: ProgressView["stages"] }) {
           >
             <Pressable
               accessibilityLabel={`${STAGE_LABELS[stage]}: ${stages[stage]} words`}
-              className="border-border w-[48.5%] flex-row items-center gap-2 rounded-md border px-3 py-2.5 active:opacity-60"
+              accessibilityRole="link"
+              className="flex-1 gap-0.5 active:opacity-60"
             >
-              <View className={cn("size-2.5 rounded-full", STAGE_BG[stage])} />
-              <Text className="text-foreground flex-1 font-sans text-sm">
-                {STAGE_LABELS[stage]}
-              </Text>
-              <Text className="text-foreground font-sans-semibold text-sm">
+              <Text className="text-foreground font-headword-semibold text-[22px] leading-[31px]">
                 {stages[stage]}
               </Text>
+              <View className="flex-row items-center gap-1.5">
+                <StageGlyph size={11} stage={stage} />
+                <Text className="text-muted-foreground font-sans text-[13px]">
+                  {STAGE_LABELS[stage]}
+                </Text>
+              </View>
             </Pressable>
           </Link>
         ))}
@@ -135,10 +177,10 @@ export function StageBar({ stages }: { stages: ProgressView["stages"] }) {
 }
 
 const HEAT = [
-  "bg-default",
-  "bg-primary/35",
-  "bg-primary/65",
-  "bg-primary",
+  "bg-foreground/7",
+  "bg-stage-growing/70",
+  "bg-stage-solid",
+  "bg-stage-rooted",
 ] as const;
 
 /** Sixteen weeks of finished sessions, one column per week. */
@@ -159,7 +201,7 @@ export function StreakCalendar({
           {week.map((day) => (
             <View
               className={cn(
-                "size-3.5 rounded-[3px]",
+                "size-3.5 rounded-[4px]",
                 HEAT[heatLevel(day.sessions)]
               )}
               key={day.date}
@@ -179,7 +221,7 @@ export function ForecastBars({
 }) {
   const top = Math.max(1, ...forecast.map((day) => day.due));
   return (
-    <View className="h-36 flex-row items-end gap-2">
+    <View className="h-32 flex-row items-end gap-2">
       {forecast.map((day, index) => (
         <View
           accessibilityLabel={`${index === 0 ? "Today" : WEEKDAY.format(dateOf(day.date))}: ${day.due} due`}
@@ -189,14 +231,14 @@ export function ForecastBars({
         >
           <View className="flex-1 justify-end">
             <View
-              className="bg-primary/70 w-full rounded-t-sm"
+              className="bg-stage-solid/75 w-full rounded-[4px]"
               style={{ height: `${Math.max(2, (day.due / top) * 100)}%` }}
             />
           </View>
-          <Text className="text-foreground font-sans-semibold text-center text-sm">
+          <Text className="text-foreground font-sans-semibold text-center text-[13px]">
             {day.due}
           </Text>
-          <Text className="text-muted-foreground text-center font-sans text-xs">
+          <Text className="text-muted-foreground text-center font-sans text-[12px]">
             {index === 0 ? "Today" : WEEKDAY.format(dateOf(day.date))}
           </Text>
         </View>

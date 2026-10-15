@@ -1,23 +1,43 @@
-import { Tabs } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
+import { Redirect, Tabs } from "expo-router";
 import { BookOpen, ChartNoAxesColumn, Sun } from "lucide-react-native";
+import { View } from "react-native";
 import type { ColorValue } from "react-native";
 import { useCSSVariable } from "uniwind";
 
+import { orpc } from "@/utils/orpc";
+
 interface IconProps {
   color: ColorValue;
+  focused: boolean;
   size: number;
 }
 
-const TodayIcon = ({ color, size }: IconProps) => (
-  <Sun color={String(color)} size={size} />
+// The active tab's glyph fills in and thickens (deck redesign), so the
+// current section reads without relying on colour alone.
+const TodayIcon = ({ color, focused, size }: IconProps) => (
+  <Sun
+    color={String(color)}
+    fill={focused ? String(color) : "none"}
+    size={size + 2}
+    strokeWidth={focused ? 2 : 1.75}
+  />
 );
 
-const WordsIcon = ({ color, size }: IconProps) => (
-  <BookOpen color={String(color)} size={size} />
+const WordsIcon = ({ color, focused, size }: IconProps) => (
+  <BookOpen
+    color={String(color)}
+    size={size + 2}
+    strokeWidth={focused ? 2.25 : 1.75}
+  />
 );
 
-const ProgressIcon = ({ color, size }: IconProps) => (
-  <ChartNoAxesColumn color={String(color)} size={size} />
+const ProgressIcon = ({ color, focused, size }: IconProps) => (
+  <ChartNoAxesColumn
+    color={String(color)}
+    size={size + 2}
+    strokeWidth={focused ? 2.5 : 1.75}
+  />
 );
 
 /** Today, Words and Progress (product spec §3). */
@@ -28,16 +48,27 @@ export default function TabsLayout() {
     "--background",
     "--border",
   ]);
+  const profile = useQuery(orpc.profile.get.queryOptions());
+  // New learners answer the onboarding questions before Today ever renders
+  // (product spec §7.1), so it never flashes and redirects.
+  if (profile.data?.onboarded === false) {
+    return <Redirect href="/onboarding" />;
+  }
+  if (!profile.data && profile.isPending) {
+    return <View className="bg-background flex-1" />;
+  }
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: String(primary),
         tabBarInactiveTintColor: String(muted),
-        tabBarLabelStyle: { fontFamily: "GolosText_500Medium" },
+        tabBarLabelStyle: { fontFamily: "GolosText_500Medium", fontSize: 11 },
         tabBarStyle: {
           backgroundColor: String(background),
           borderTopColor: String(border),
+          borderTopWidth: 0.5,
+          elevation: 0,
         },
       }}
     >

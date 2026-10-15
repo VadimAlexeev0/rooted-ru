@@ -22,7 +22,7 @@ import {
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { HeroUINativeProvider } from "heroui-native";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -30,6 +30,7 @@ import { useCSSVariable, useUniwind } from "uniwind";
 import { analytics } from "@/lib/analytics";
 import { isDarkTheme, restoreAppearance } from "@/lib/appearance";
 import { authClient } from "@/lib/auth-client";
+import { useOnboardingActive } from "@/lib/onboarding-session";
 import { queryClient } from "@/utils/orpc";
 
 void SplashScreen.preventAutoHideAsync();
@@ -75,7 +76,21 @@ function Screens() {
     Literata_500Medium,
     Literata_600SemiBold,
   });
-  const ready = fontsLoaded && !isPending;
+  // The splash waits for fonts and the first session check only. Later
+  // checks (signing in or out) leave the navigator mounted, or every screen
+  // would remount and lose its state.
+  const [booted, setBooted] = useState(false);
+  const ready = booted || (fontsLoaded && !isPending);
+  if (ready && !booted) {
+    setBooted(true);
+  }
+  const [settledSignedIn, setSettledSignedIn] = useState(false);
+  if (!isPending && settledSignedIn !== Boolean(session)) {
+    setSettledSignedIn(Boolean(session));
+  }
+  // Onboarding signs the learner in at its end; Welcome stays allowed until
+  // it hands over, so the guard flip doesn't move the router.
+  const onboarding = useOnboardingActive();
   const navigationTheme = useNavigationTheme();
 
   useEffect(() => {
@@ -96,6 +111,19 @@ function Screens() {
   // Ties analytics to the learner, and forgets them on sign-out.
   const userId = session?.user.id;
   const anonymous = session?.user.isAnonymous === true;
+  // Another learner's cached Today must never show: drop the cache when the
+  // account changes (not on the first sign-in, which onboarding pre-fills).
+  const lastUser = useRef(userId);
+  useEffect(() => {
+    if (isPending) {
+      return;
+    }
+    if (lastUser.current && lastUser.current !== userId) {
+      queryClient.clear();
+    }
+    lastUser.current = userId;
+  }, [isPending, userId]);
+
   useEffect(() => {
     if (userId) {
       analytics.identify(userId, { anonymous });
@@ -108,7 +136,8 @@ function Screens() {
     return null;
   }
 
-  const signedIn = Boolean(session);
+  // While a check is in flight, keep the last settled answer.
+  const signedIn = isPending ? settledSignedIn : Boolean(session);
   // Signed-in screens come first: when a guard flips, the router lands on
   // the first screen still available (Today after signing in, Welcome after
   // signing out).
@@ -131,19 +160,44 @@ function Screens() {
             options={{ headerShown: false, presentation: "fullScreenModal" }}
           />
           <Stack.Screen
-            name="onboarding"
-            options={{ gestureEnabled: false, headerShown: false }}
+            name="premium"
+            options={{ headerShown: false, presentation: "fullScreenModal" }}
           />
-          <Stack.Screen name="words/[slug]" options={{ title: "" }} />
-          <Stack.Screen name="stage/[stage]" options={{ title: "" }} />
-          <Stack.Screen name="sets/[slug]" options={{ title: "" }} />
-          <Stack.Screen name="settings" options={{ title: "Settings" }} />
-          <Stack.Screen name="alphabet" options={{ title: "The alphabet" }} />
+          <Stack.Screen name="words/[slug]" options={{ headerShown: false }} />
+          <Stack.Screen name="stage/[stage]" options={{ headerShown: false }} />
+          <Stack.Screen name="sets/[slug]" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="settings/index"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="settings/[option]"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="settings/devices"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="settings/delete-account"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen name="alphabet" options={{ headerShown: false }} />
         </Stack.Protected>
-        <Stack.Protected guard={!signedIn}>
+        <Stack.Protected guard={!signedIn || onboarding}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
         </Stack.Protected>
-        <Stack.Screen name="login" options={{ title: "" }} />
+        {/* Outside the guards: onboarding signs the learner in at its end,
+            and must not be swapped out when that happens. */}
+        <Stack.Screen
+          name="onboarding"
+          options={{
+            animation: "fade_from_bottom",
+            gestureEnabled: false,
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack>
     </ThemeProvider>
   );

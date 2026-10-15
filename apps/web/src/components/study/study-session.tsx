@@ -15,6 +15,7 @@ import {
   ListChecks,
   Loader2,
   Repeat,
+  RotateCcw,
   X,
 } from "lucide-react";
 import {
@@ -25,7 +26,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
+import type { ReactNode } from "react";
 
 import { SpeakButton } from "@/components/speak-button";
 import { say } from "@/lib/speech";
@@ -332,6 +333,53 @@ function CardBody({
   return <SelfGraded actions={actions} card={card} state={state} word={word} />;
 }
 
+/** Undo sits in the top bar for a few seconds after each answer (Z too). */
+function UndoPill({
+  fallback,
+  state,
+  undo,
+}: {
+  state: StudyState;
+  undo: () => Promise<unknown>;
+  /** What sits there when there's nothing to undo: the count. */
+  fallback: ReactNode;
+}) {
+  const key = state.undo ? `${state.undo.seq}:${state.undo.at}` : null;
+  // The answer this pill was hidden for, by a tap or by the window ending.
+  const [hiddenFor, setHiddenFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (key === null) {
+      return;
+    }
+    const timer = setTimeout(() => setHiddenFor(key), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [key]);
+  const showing =
+    key !== null && hiddenFor !== key && state.status === "studying";
+  return (
+    <span className="flex min-w-14 justify-end">
+      {showing ? (
+        <button
+          className="bg-foreground/[0.07] hover:bg-foreground/10 focus-visible:ring-ring/50 animate-in fade-in flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium outline-none focus-visible:ring-2"
+          onClick={() => {
+            setHiddenFor(key);
+            void undo();
+          }}
+          type="button"
+        >
+          <RotateCcw aria-hidden className="size-3.5" strokeWidth={2} />
+          Undo
+          <kbd className="text-muted-foreground hidden text-xs sm:inline">
+            Z
+          </kbd>
+        </button>
+      ) : (
+        fallback
+      )}
+    </span>
+  );
+}
+
 /** "Leave? Your answers so far are saved." Asked once per session. */
 function LeaveDialog({ onCancel }: { onCancel: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -435,29 +483,6 @@ export function StudySession({ sessionId }: { sessionId: string }) {
     return () => clearTimeout(timer);
   }, [state.feedback, advance]);
 
-  // Undo toast after each answer that can still be undone.
-  // Keyed on the answer time too, so a re-answered card shows it again.
-  const undoKey = state.undo ? `${state.undo.seq}:${state.undo.at}` : null;
-  const studying = state.status === "studying";
-  useEffect(() => {
-    if (undoKey === null || !studying) {
-      return;
-    }
-    const id = toast("Answer saved", {
-      action: {
-        label: "Undo",
-        onClick: () => {
-          void undo();
-        },
-      },
-      duration: UNDO_MS,
-      id: "undo",
-    });
-    return () => {
-      toast.dismiss(id);
-    };
-  }, [undoKey, studying, undo]);
-
   if (state.status === "complete") {
     return <SessionEnd recallBefore={recallBefore} state={state} />;
   }
@@ -482,9 +507,15 @@ export function StudySession({ sessionId }: { sessionId: string }) {
           <X aria-hidden className="size-4" strokeWidth={2.25} />
         </button>
         <SessionProgress done={done} total={total} />
-        <span className="text-muted-foreground min-w-14 text-right text-[15px] tabular-nums">
-          {Math.min(done + 1, Math.max(total, 1))} of {total}
-        </span>
+        <UndoPill
+          fallback={
+            <span className="text-muted-foreground text-[15px] tabular-nums">
+              {Math.min(done + 1, Math.max(total, 1))} of {total}
+            </span>
+          }
+          state={state}
+          undo={undo}
+        />
       </div>
       <div
         aria-live="polite"

@@ -89,7 +89,7 @@ export function TypeCard({
               }
             }}
           >
-            <label className="grid gap-2">
+            <label className="grid min-w-0 gap-2">
               <span className="sr-only">The Russian word</span>
               <input
                 autoCapitalize="none"
@@ -98,7 +98,7 @@ export function TypeCard({
                 // The card's one control; it's what the learner came to do.
                 // oxlint-disable-next-line jsx-a11y/no-autofocus
                 autoFocus
-                className="bg-background focus-visible:ring-ring/50 font-headword h-16 rounded-2xl border px-5 text-center text-[26px] outline-none focus-visible:ring-2"
+                className="bg-background focus-visible:ring-ring/50 font-headword h-16 w-full min-w-0 rounded-2xl border px-5 text-center text-[26px] outline-none focus-visible:ring-2"
                 disabled={busy}
                 lang="ru"
                 onChange={(event) => setTyped(event.target.value)}

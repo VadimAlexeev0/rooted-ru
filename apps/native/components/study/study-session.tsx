@@ -6,23 +6,35 @@ import {
   useStudySession,
 } from "@rooted-ru/client/study/use-study-session";
 import { useQueryClient } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { Dialog, PressableFeedback, Spinner } from "heroui-native";
-import { Check, Eye, RotateCcw, X } from "lucide-react-native";
+import {
+  Check,
+  CirclePlus,
+  Eye,
+  ListChecks,
+  Repeat,
+  RotateCcw,
+  X,
+} from "lucide-react-native";
+import type { LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BackHandler, Pressable, ScrollView, Text, View } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
   FadeOut,
-  SlideInDown,
-  SlideOutUp,
+  Keyframe,
+  useAnimatedStyle,
+  withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useCSSVariable } from "uniwind";
 
+import { SpeakButton } from "@/components/speak-button";
 import { BigButton } from "@/components/ui/big-button";
+import { Icon } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
+import { haptic } from "@/lib/haptics";
 import { client, orpc, timeZone } from "@/utils/orpc";
 
 import { ChoiceList } from "./choice-list";
@@ -33,24 +45,46 @@ import { Headword, WordMeaning } from "./word-face";
 const FEEDBACK_RIGHT_MS = 1200;
 const FEEDBACK_WRONG_MS = 2600;
 
-// Each word rises in from below and the answered one leaves upwards, like a
-// feed. Reanimated skips layout animations under reduced motion.
-const ENTER = SlideInDown.duration(420).easing(Easing.out(Easing.exp));
-const EXIT = SlideOutUp.duration(300).easing(Easing.in(Easing.cubic));
+// A round is a deck: the answered card is tossed off to the side and the
+// next rises off the pile beneath. Reanimated skips layout animations under
+// reduced motion.
+const DEAL_IN = new Keyframe({
+  0: { opacity: 0.4, transform: [{ translateY: 22 }, { scale: 0.94 }] },
+  100: {
+    easing: Easing.out(Easing.cubic),
+    opacity: 1,
+    transform: [{ translateY: 0 }, { scale: 1 }],
+  },
+}).duration(380);
+const TOSS = new Keyframe({
+  0: { opacity: 1, transform: [{ translateX: 0 }, { rotate: "0deg" }] },
+  100: {
+    easing: Easing.in(Easing.cubic),
+    opacity: 0,
+    transform: [{ translateX: -440 }, { rotate: "-9deg" }],
+  },
+}).duration(300);
 
-const KIND: Record<StudyCard["prompt"], string> = {
-  check: "Quick check",
-  intro: "New word",
-  recall: "Review",
+const KIND: Record<
+  StudyCard["prompt"],
+  { label: string; icon: LucideIcon; tone: string }
+> = {
+  check: { icon: ListChecks, label: "Quick check", tone: "accent-primary" },
+  intro: { icon: CirclePlus, label: "New word", tone: "accent-stress" },
+  recall: { icon: Repeat, label: "Review", tone: "accent-primary" },
+};
+
+const KIND_TEXT: Record<StudyCard["prompt"], string> = {
+  check: "text-primary",
+  intro: "text-stress",
+  recall: "text-primary",
 };
 
 type Actions = ReturnType<typeof useStudySession>;
 
-function tap() {
-  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-}
+const { tap } = haptic;
 
-/** The word, centred in the screen: the hero of every card. */
+/** The card on top of the deck: kind, headword, then the meaning. */
 function CardFace({
   actions,
   card,
@@ -64,34 +98,59 @@ function CardFace({
 }) {
   const showMeaning = card.prompt === "intro" || state.revealed;
   const canReveal = card.prompt === "recall" && !state.revealed;
+  const kind = KIND[card.prompt];
   return (
-    <ScrollView
-      contentContainerClassName="grow justify-center gap-8 px-6 py-6"
-      showsVerticalScrollIndicator={false}
+    <Pressable
+      accessibilityHint={canReveal ? "Shows the meaning" : undefined}
+      className="bg-card border-border flex-1 rounded-[30px] border"
+      disabled={!canReveal}
+      onPress={() => {
+        tap();
+        actions.reveal();
+      }}
+      style={{ boxShadow: "0 10px 30px rgba(28,33,29,0.08)" }}
     >
-      <Pressable
-        accessibilityHint={canReveal ? "Shows the meaning" : undefined}
-        className="items-center gap-5"
-        disabled={!canReveal}
-        onPress={() => {
-          tap();
-          actions.reveal();
-        }}
+      <ScrollView
+        contentContainerClassName="grow px-6 pt-[26px] pb-6"
+        showsVerticalScrollIndicator={false}
       >
-        <View className="bg-default rounded-full px-3 py-1">
-          <Text className="text-muted-foreground font-sans-medium text-xs tracking-wide">
-            {KIND[card.prompt]}
+        <View className="flex-row items-center gap-[7px]">
+          <Icon
+            colorClassName={kind.tone}
+            icon={kind.icon}
+            size={15}
+            strokeWidth={2}
+          />
+          <Text
+            className={`font-sans-semibold text-[13px] ${KIND_TEXT[card.prompt]}`}
+          >
+            {kind.label}
           </Text>
         </View>
-        <Headword word={word} />
+        <View
+          className={
+            showMeaning ? "pt-10 pb-[26px]" : "flex-1 justify-center pb-10"
+          }
+        >
+          <Headword word={word} />
+        </View>
+        {showMeaning ? (
+          <>
+            <View className="bg-border mb-[22px] h-px" />
+            <WordMeaning word={word} />
+          </>
+        ) : null}
         {canReveal ? (
-          <Text className="text-muted-foreground font-sans text-sm">
-            Try to recall it, then tap to check
+          <Text className="text-muted-foreground text-center font-sans text-[14px]">
+            Recall it, then tap the card
           </Text>
         ) : null}
-      </Pressable>
-      {showMeaning ? <WordMeaning word={word} /> : null}
-    </ScrollView>
+      </ScrollView>
+      <SpeakButton
+        className="absolute right-3.5 bottom-3.5"
+        text={word.lemma}
+      />
+    </Pressable>
   );
 }
 
@@ -222,30 +281,35 @@ function Notice({ body, title }: { title: string; body: string }) {
 
 function ProgressBar({ done, total }: { done: number; total: number }) {
   const share = total > 0 ? done / total : 0;
+  const fill = useAnimatedStyle(() => ({
+    width: withTiming(`${share * 100}%`, {
+      duration: 360,
+      easing: Easing.out(Easing.cubic),
+    }),
+  }));
   return (
     <View
-      accessibilityLabel="Session progress"
+      accessibilityLabel="Round progress"
       accessibilityRole="progressbar"
       accessibilityValue={{ max: total, min: 0, now: done }}
-      className="bg-default h-1.5 flex-1 overflow-hidden rounded-full"
+      className="bg-foreground/8 h-1.5 flex-1 overflow-hidden rounded-full"
     >
-      <View
-        className="bg-primary h-1.5 rounded-full"
-        style={{ width: `${share * 100}%` }}
-      />
+      <Animated.View className="bg-primary h-1.5 rounded-full" style={fill} />
     </View>
   );
 }
 
 /** Undo sits in the top bar for a few seconds after each answer. */
 function UndoPill({
+  fallback,
   state,
   undo,
 }: {
   state: StudyState;
   undo: () => Promise<unknown>;
+  /** What sits there when there's nothing to undo: the count. */
+  fallback: React.ReactNode;
 }) {
-  const foreground = useCSSVariable("--foreground");
   const key = state.undo ? `${state.undo.seq}:${state.undo.at}` : null;
   // The answer this pill was hidden for, by a tap or by the undo window ending.
   const [hiddenFor, setHiddenFor] = useState<string | null>(null);
@@ -257,21 +321,21 @@ function UndoPill({
     return () => clearTimeout(timer);
   }, [key]);
   if (key === null || hiddenFor === key) {
-    return null;
+    return fallback;
   }
   return (
     <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut}>
       <PressableFeedback
         accessibilityLabel="Undo last answer"
         accessibilityRole="button"
-        className="bg-card border-border h-9 flex-row items-center gap-1.5 rounded-full border px-3"
+        className="bg-foreground/7 h-9 flex-row items-center gap-1.5 rounded-full px-3"
         onPress={() => {
           tap();
           setHiddenFor(key);
           void undo();
         }}
       >
-        <RotateCcw color={String(foreground)} size={14} strokeWidth={2} />
+        <Icon icon={RotateCcw} size={14} strokeWidth={2} />
         <Text className="text-foreground font-sans-medium text-[13px]">
           Undo
         </Text>
@@ -320,7 +384,6 @@ function LeaveDialog({
 export function StudySession({ sessionId }: { sessionId: string }) {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
-  const foreground = useCSSVariable("--foreground");
   const zone = useMemo(() => timeZone(), []);
   const [leaving, setLeaving] = useState(false);
   // "Recall today, before → after" on the end screen: read once, before the
@@ -352,11 +415,11 @@ export function StudySession({ sessionId }: { sessionId: string }) {
       return;
     }
     const wrong = state.feedback.result.correct === false;
-    void Haptics.notificationAsync(
-      wrong
-        ? Haptics.NotificationFeedbackType.Warning
-        : Haptics.NotificationFeedbackType.Success
-    );
+    if (wrong) {
+      haptic.warning();
+    } else {
+      haptic.success();
+    }
     const timer = setTimeout(
       advance,
       wrong ? FEEDBACK_WRONG_MS : FEEDBACK_RIGHT_MS
@@ -392,19 +455,21 @@ export function StudySession({ sessionId }: { sessionId: string }) {
       className="bg-background flex-1"
       style={{ paddingBottom: insets.bottom + 12, paddingTop: insets.top + 4 }}
     >
-      <View className="h-12 flex-row items-center gap-3 px-3">
-        <PressableFeedback
-          accessibilityLabel="Close"
-          accessibilityRole="button"
-          className="size-11 items-center justify-center rounded-full"
-          hitSlop={6}
-          onPress={close}
-        >
-          <X color={String(foreground)} size={22} strokeWidth={1.75} />
-        </PressableFeedback>
+      <View className="h-12 flex-row items-center gap-3.5 px-4">
+        <IconButton icon={X} label="Close round" onPress={close} size={16} />
         <ProgressBar done={done} total={total} />
-        <View className="min-w-[52px] items-end pr-2">
-          {studying ? <UndoPill state={state} undo={undo} /> : null}
+        <View className="min-w-[56px] items-end">
+          {studying ? (
+            <UndoPill
+              fallback={
+                <Text className="text-muted-foreground font-sans-medium text-[15px]">
+                  {Math.min(done + 1, total)} of {total}
+                </Text>
+              }
+              state={state}
+              undo={undo}
+            />
+          ) : null}
         </View>
       </View>
       {state.save === "retrying" ? (
@@ -433,11 +498,24 @@ export function StudySession({ sessionId }: { sessionId: string }) {
 
       {studying && card && word ? (
         <>
-          <View className="flex-1 overflow-hidden">
+          <View className="flex-1 px-4 pt-[18px] pb-3.5">
+            {/* The rest of the deck, peeking out under the top card. */}
+            {total - done > 1 ? (
+              <>
+                <View
+                  aria-hidden
+                  className="bg-foreground/5 absolute inset-x-10 top-10 bottom-0 rounded-[30px]"
+                />
+                <View
+                  aria-hidden
+                  className="bg-foreground/4 absolute inset-x-7 top-[30px] bottom-[7px] rounded-[30px]"
+                />
+              </>
+            ) : null}
             <Animated.View
-              className="absolute inset-0"
-              entering={ENTER}
-              exiting={EXIT}
+              className="flex-1"
+              entering={DEAL_IN}
+              exiting={TOSS}
               key={card.seq}
             >
               <CardFace
@@ -448,7 +526,7 @@ export function StudySession({ sessionId }: { sessionId: string }) {
               />
             </Animated.View>
           </View>
-          <View className="px-5 pt-3">
+          <View className="px-4 pt-4">
             <AnswerBar actions={actions} card={card} state={state} />
           </View>
         </>

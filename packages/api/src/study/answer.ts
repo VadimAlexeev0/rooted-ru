@@ -74,6 +74,8 @@ export interface AnswerResult {
   correctOption: number | null;
   /** The word's stage after the answer, for "Back to Learning" and the like. */
   stage: Stage;
+  /** Its stage before, so the round's end can show which way it moved. */
+  previousStage: Stage;
   due: Date | null;
   /** The in-session repeat this answer added, if any. */
   addedCard: CardView | null;
@@ -191,6 +193,8 @@ async function replayAnswer(
     correct: isCheck ? card.options?.[answer.choice] === card.wordId : null,
     correctOption: isCheck ? correctIndex(card) : null,
     due: state?.due ?? null,
+    // A replay only has the state after; "unchanged" is the safe reading.
+    previousStage: deriveStage(state, configFor(profile)),
     rating: logged.rating,
     replayed: true,
     seq: card.seq,
@@ -534,6 +538,7 @@ export async function answerCard(
     correct,
     correctOption: correct === null ? null : correctIndex(card),
     due: result.state?.due ?? null,
+    previousStage: deriveStage(before, config),
     rating: result.rating,
     replayed: false,
     seq: card.seq,

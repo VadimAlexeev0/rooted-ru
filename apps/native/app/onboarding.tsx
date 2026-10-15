@@ -199,7 +199,7 @@ function Heading({ hint, title }: { title: string; hint?: string }) {
     <View className="gap-2">
       <Text
         accessibilityRole="header"
-        className="text-foreground font-headword-semibold text-[30px] leading-[38px] tracking-[-0.3px]"
+        className="text-foreground font-headword-semibold text-[30px] leading-[42px] tracking-[-0.3px]"
       >
         {title}
       </Text>
@@ -580,7 +580,7 @@ function planStep({ answers, name, next }: StepProps): StepView {
             <Text className="text-muted-foreground font-sans-semibold text-[13px]">
               In {PLAN_DAYS} days
             </Text>
-            <Text className="text-foreground font-headword-semibold text-[34px] leading-[42px]">
+            <Text className="text-foreground font-headword-semibold text-[34px] leading-[48px]">
               about {words} words
             </Text>
           </View>

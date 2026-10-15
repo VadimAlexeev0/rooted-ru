@@ -4,6 +4,7 @@ import type { AnswerResult, SessionView, StudyCard } from "../api";
 import {
   currentCard,
   initialStudyState,
+  landings,
   progress,
   studyReducer,
   summary,
@@ -55,6 +56,7 @@ const result = (overrides: Partial<AnswerResult> = {}): AnswerResult => ({
   correct: null,
   correctOption: null,
   due: null,
+  previousStage: "new",
   rating: null,
   replayed: false,
   seq: 1,
@@ -210,5 +212,51 @@ describe("study state", () => {
     ]);
     expect(summary(state).newWords.map((w) => w.id)).toEqual([1]);
     expect(summary(state).rememberedShare).toBeNull();
+  });
+
+  it("shows where each word landed, and which way it moved", () => {
+    const loaded = run([
+      {
+        session: session([
+          card(1, "intro"),
+          card(2, "recall"),
+          card(3, "recall"),
+        ]),
+        type: "loaded",
+      },
+    ]);
+    const answer = (
+      state: typeof loaded,
+      seq: number,
+      previousStage: AnswerResult["stage"],
+      stage: AnswerResult["stage"]
+    ) =>
+      studyReducer(
+        studyReducer(state, {
+          answer: { prompt: "recall", remembered: true },
+          type: "submit",
+        }),
+        {
+          answer: { prompt: "recall", remembered: true },
+          at: 0,
+          result: result({ previousStage, seq, stage }),
+          seq,
+          type: "saved",
+        }
+      );
+    let state = answer(loaded, 1, "new", "learning");
+    state = answer(state, 2, "growing", "solid");
+    state = answer(state, 3, "solid", "learning");
+    expect(
+      landings(state).map((landing) => [
+        landing.word.id,
+        landing.stage,
+        landing.moved,
+      ])
+    ).toEqual([
+      [1, "learning", "arrived"],
+      [2, "solid", "up"],
+      [3, "learning", "down"],
+    ]);
   });
 });

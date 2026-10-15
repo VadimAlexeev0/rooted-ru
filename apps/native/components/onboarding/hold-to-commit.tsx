@@ -247,7 +247,7 @@ export function HoldToCommit({
     center = (
       <View className="items-center">
         <Animated.Text
-          className="text-primary-foreground font-headword-semibold text-[52px] leading-[60px]"
+          className="text-primary-foreground font-headword-semibold text-[52px] leading-[73px]"
           entering={ZoomIn.duration(160)}
           key={day}
         >

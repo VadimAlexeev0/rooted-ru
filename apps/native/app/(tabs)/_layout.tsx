@@ -9,19 +9,35 @@ import { orpc } from "@/utils/orpc";
 
 interface IconProps {
   color: ColorValue;
+  focused: boolean;
   size: number;
 }
 
-const TodayIcon = ({ color, size }: IconProps) => (
-  <Sun color={String(color)} size={size} />
+// The active tab's glyph fills in and thickens (deck redesign), so the
+// current section reads without relying on colour alone.
+const TodayIcon = ({ color, focused, size }: IconProps) => (
+  <Sun
+    color={String(color)}
+    fill={focused ? String(color) : "none"}
+    size={size + 2}
+    strokeWidth={focused ? 2 : 1.75}
+  />
 );
 
-const WordsIcon = ({ color, size }: IconProps) => (
-  <BookOpen color={String(color)} size={size} />
+const WordsIcon = ({ color, focused, size }: IconProps) => (
+  <BookOpen
+    color={String(color)}
+    size={size + 2}
+    strokeWidth={focused ? 2.25 : 1.75}
+  />
 );
 
-const ProgressIcon = ({ color, size }: IconProps) => (
-  <ChartNoAxesColumn color={String(color)} size={size} />
+const ProgressIcon = ({ color, focused, size }: IconProps) => (
+  <ChartNoAxesColumn
+    color={String(color)}
+    size={size + 2}
+    strokeWidth={focused ? 2.5 : 1.75}
+  />
 );
 
 /** Today, Words and Progress (product spec §3). */
@@ -47,10 +63,12 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: String(primary),
         tabBarInactiveTintColor: String(muted),
-        tabBarLabelStyle: { fontFamily: "GolosText_500Medium" },
+        tabBarLabelStyle: { fontFamily: "GolosText_500Medium", fontSize: 11 },
         tabBarStyle: {
           backgroundColor: String(background),
           borderTopColor: String(border),
+          borderTopWidth: 0.5,
+          elevation: 0,
         },
       }}
     >

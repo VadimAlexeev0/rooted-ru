@@ -64,7 +64,7 @@ function Fan() {
             }}
           >
             <Stressed
-              className="font-headword text-[26px] leading-[36px]"
+              className="font-headword text-[26px] leading-[37px]"
               text={card.word}
             />
           </View>
@@ -189,7 +189,7 @@ export function Paywall({
           </Text>
           <Text
             accessibilityRole="header"
-            className="text-foreground font-headword-semibold text-[32px] leading-[40px] tracking-[-0.4px]"
+            className="text-foreground font-headword-semibold text-[32px] leading-[45px] tracking-[-0.4px]"
           >
             Go further with every word
           </Text>

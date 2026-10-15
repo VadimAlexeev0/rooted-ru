@@ -7,7 +7,8 @@ import {
   studySessionCard,
   userWordState,
 } from "@rooted-ru/db/schema/study";
-import { recallToday } from "@rooted-ru/study-engine";
+import { deriveStage, recallToday } from "@rooted-ru/study-engine";
+import type { Stage } from "@rooted-ru/study-engine";
 import {
   and,
   asc,
@@ -75,7 +76,12 @@ export interface TodayView {
    */
   commitment: { day: number; days: number; studiedDays: number } | null;
   /** Words the learner recently forgot. */
-  wordsToWatch: { slug: string; lemma: string; gloss: string | null }[];
+  wordsToWatch: {
+    slug: string;
+    lemma: string;
+    gloss: string | null;
+    stage: Stage;
+  }[];
 }
 
 /** "Day 3 of 7" while the onboarding pledge runs, else null. */
@@ -175,6 +181,7 @@ export async function today(
         lemma: word.lemma,
         reviewedAt: reviewLog.reviewedAt,
         slug: word.slug,
+        wordId: word.id,
       })
       .from(reviewLog)
       .innerJoin(word, and(eq(word.id, reviewLog.wordId), approvedWord))
@@ -265,13 +272,20 @@ export async function today(
       )
     );
 
+  const stateOf = new Map(states.map((state) => [state.wordId, state]));
   const wordsToWatch: TodayView["wordsToWatch"] = [];
   for (const row of forgotten) {
     if (wordsToWatch.length >= WATCH_COUNT) {
       break;
     }
     if (!wordsToWatch.some((w) => w.slug === row.slug)) {
-      wordsToWatch.push({ gloss: row.gloss, lemma: row.lemma, slug: row.slug });
+      const state = stateOf.get(row.wordId);
+      wordsToWatch.push({
+        gloss: row.gloss,
+        lemma: row.lemma,
+        slug: row.slug,
+        stage: deriveStage(state ? toWordState(state) : null, config),
+      });
     }
   }
 

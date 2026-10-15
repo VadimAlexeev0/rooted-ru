@@ -4,11 +4,18 @@ import type { ComponentProps } from "react";
 import { Text } from "react-native";
 import { useCSSVariable } from "uniwind";
 
-type Variant = "primary" | "secondary" | "outline" | "forgot" | "light";
+type Variant =
+  | "primary"
+  | "secondary"
+  | "outline"
+  | "forgot"
+  | "light"
+  | "light-primary";
 
 const ROOT: Record<Variant, string> = {
   forgot: "bg-forgot/12",
   light: "bg-card",
+  "light-primary": "bg-primary/12",
   outline: "bg-card border-border border",
   primary: "bg-primary",
   secondary: "bg-default",
@@ -17,6 +24,7 @@ const ROOT: Record<Variant, string> = {
 const LABEL: Record<Variant, string> = {
   forgot: "text-forgot",
   light: "text-primary",
+  "light-primary": "text-primary",
   outline: "text-foreground",
   primary: "text-primary-foreground",
   secondary: "text-foreground",
@@ -25,6 +33,7 @@ const LABEL: Record<Variant, string> = {
 const ICON: Record<Variant, string> = {
   forgot: "--danger",
   light: "--accent",
+  "light-primary": "--accent",
   outline: "--foreground",
   primary: "--accent-foreground",
   secondary: "--foreground",

@@ -1,13 +1,8 @@
-import { createORPCClient } from "@orpc/client";
-import { RPCLink } from "@orpc/client/fetch";
-import { createTanstackQueryUtils } from "@orpc/tanstack-query";
-import type { AppRouterClient } from "@rooted-ru/api/routers/index";
+import { createApiClient } from "@rooted-ru/client/api";
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { ENV } from "../env.public";
-
-const TRAILING_SLASH = /\/$/u;
 
 export function createQueryClient() {
   return new QueryClient({
@@ -27,16 +22,11 @@ export function createQueryClient() {
   });
 }
 
-const link = new RPCLink({
-  fetch(url, options) {
-    return fetch(url, {
-      ...options,
-      credentials: "include",
-    });
-  },
-  url: `${ENV.VITE_SERVER_URL.replace(TRAILING_SLASH, "")}/rpc`,
+// The session cookie lives on the API's domain, so every call sends it.
+export const { client, orpc } = createApiClient({
+  fetch: (request, init) => fetch(request, { ...init, credentials: "include" }),
+  url: ENV.VITE_SERVER_URL,
 });
 
-export const client: AppRouterClient = createORPCClient(link);
-
-export const orpc = createTanstackQueryUtils(client);
+/** The learner's IANA time zone, for days, streaks and session expiry. */
+export const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;

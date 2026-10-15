@@ -5,6 +5,7 @@ import { answerCard, undoAnswer } from "../study/answer";
 import { getSession, startSession } from "../study/session";
 import { isTimeZone } from "../study/time";
 import { queueWord, today, unqueueWord } from "../study/today";
+import { wordProgress } from "../study/word";
 
 // The study API (M3). Every procedure acts on the signed-in learner only.
 // `now` is read once per call and passed down, like the engine expects.
@@ -82,5 +83,11 @@ export const studyRouter = {
     .input(z.object({ wordId: z.number().int().min(1) }))
     .handler(({ context, input }) =>
       unqueueWord(context.db, context.session.user.id, input.wordId)
+    ),
+  /** The learner's stage for one word, for word detail. */
+  word: protectedProcedure
+    .input(z.object({ wordId: z.number().int().min(1) }))
+    .handler(({ context, input }) =>
+      wordProgress(context.db, context.session.user.id, input.wordId)
     ),
 };

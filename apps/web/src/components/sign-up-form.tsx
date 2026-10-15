@@ -39,7 +39,7 @@ export default function SignUpForm({
           },
           onSuccess: () => {
             navigate({
-              to: "/dashboard",
+              to: "/today",
             });
             toast.success("Sign up successful");
           },

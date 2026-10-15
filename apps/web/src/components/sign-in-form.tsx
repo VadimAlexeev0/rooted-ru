@@ -37,7 +37,7 @@ export default function SignInForm({
           },
           onSuccess: () => {
             navigate({
-              to: "/dashboard",
+              to: "/today",
             });
             toast.success("Sign in successful");
           },

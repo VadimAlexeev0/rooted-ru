@@ -29,11 +29,10 @@ export function ChoiceList({
           <li key={index}>
             <button
               className={cn(
-                "bg-card hover:bg-muted focus-visible:ring-ring/50 flex min-h-14 w-full items-center gap-3 rounded-md border px-4 py-3 text-left text-base transition-colors outline-none focus-visible:ring-2 disabled:cursor-default",
-                isRight && "border-primary ring-primary/40 ring-1",
-                isWrongPick &&
-                  "border-forgot text-muted-foreground line-through",
-                answered && !isRight && !isWrongPick && "opacity-60"
+                "bg-background hover:bg-foreground/[0.04] focus-visible:ring-ring/50 flex min-h-[54px] w-full items-center gap-3 rounded-2xl border-2 border-transparent px-4 py-3 text-left text-[17px] transition-colors outline-none focus-visible:ring-2 disabled:cursor-default",
+                isRight && "border-primary bg-primary/8",
+                isWrongPick && "border-forgot bg-forgot/8",
+                answered && !isRight && !isWrongPick && "opacity-50"
               )}
               disabled={disabled || answered}
               onClick={() => onPick(index)}

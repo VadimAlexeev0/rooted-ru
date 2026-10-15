@@ -8,7 +8,7 @@ import {
 import { Button } from "@rooted-ru/ui/components/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Loader2, X } from "lucide-react";
+import { CirclePlus, ListChecks, Loader2, Repeat, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -19,6 +19,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 
+import { SpeakButton } from "@/components/speak-button";
 import { client, orpc, timeZone } from "@/utils/orpc";
 
 import { ChoiceList } from "./choice-list";
@@ -115,6 +116,26 @@ function useStudyKeys(
   }, []);
 }
 
+const KIND = {
+  check: { icon: ListChecks, label: "Quick check", tone: "text-primary" },
+  intro: { icon: CirclePlus, label: "New word", tone: "text-stress" },
+  recall: { icon: Repeat, label: "Review", tone: "text-primary" },
+} as const;
+
+/** "New word", "Review" or "Quick check", above the headword. */
+function CardKind({ prompt }: { prompt: StudyCard["prompt"] }) {
+  const kind = KIND[prompt];
+  const Glyph = kind.icon;
+  return (
+    <p
+      className={`flex items-center gap-2 text-[15px] font-semibold ${kind.tone}`}
+    >
+      <Glyph aria-hidden className="size-4" strokeWidth={2} />
+      {kind.label}
+    </p>
+  );
+}
+
 function CardBody({
   actions,
   card,
@@ -134,10 +155,10 @@ function CardBody({
       <>
         <Headword word={word} />
         <div className="mt-auto grid gap-3">
-          <p className="text-muted-foreground text-center text-sm">
+          <p className="text-muted-foreground text-center text-[15px]">
             {feedback?.result.correct === false
-              ? "Not quite. It'll come round again in a moment."
-              : "What does it mean?"}
+              ? "Not quite. It’ll come round again in a moment."
+              : "Which meaning is it?"}
           </p>
           <ChoiceList
             correctOption={feedback?.result.correctOption ?? null}
@@ -197,7 +218,10 @@ function CardBody({
             size="xl"
             variant="secondary"
           >
-            Show
+            Show meaning
+            <kbd className="text-muted-foreground ml-1 hidden text-xs sm:inline">
+              Space
+            </kbd>
           </Button>
         ) : null}
         {card.prompt === "recall" && state.revealed ? (
@@ -340,10 +364,18 @@ export function StudySession({ sessionId }: { sessionId: string }) {
   return (
     <div className="mx-auto flex min-h-svh max-w-xl flex-col px-4 pt-3 pb-6 sm:px-6">
       <div className="flex items-center gap-3">
+        <button
+          aria-label="Close round"
+          className="bg-foreground/[0.07] hover:bg-foreground/10 focus-visible:ring-ring/50 grid size-9 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2"
+          onClick={close}
+          type="button"
+        >
+          <X aria-hidden className="size-4" strokeWidth={2.25} />
+        </button>
         <SessionProgress done={done} total={total} />
-        <Button aria-label="Close" onClick={close} size="icon" variant="ghost">
-          <X />
-        </Button>
+        <span className="text-muted-foreground min-w-14 text-right text-[15px] tabular-nums">
+          {Math.min(done + 1, Math.max(total, 1))} of {total}
+        </span>
       </div>
       <div
         aria-live="polite"
@@ -380,13 +412,31 @@ export function StudySession({ sessionId }: { sessionId: string }) {
         </div>
       ) : null}
       {state.status === "studying" && card && word ? (
-        <section
-          aria-label="Card"
-          className="bg-card shadow-raised mt-4 flex flex-1 flex-col gap-8 rounded-xl border px-5 pt-10 pb-5 sm:px-8"
-          key={card.seq}
-        >
-          <CardBody actions={actions} card={card} state={state} word={word} />
-        </section>
+        <div className="relative mt-4 flex flex-1 flex-col pb-3">
+          {total - done > 1 ? (
+            <>
+              <div
+                aria-hidden
+                className="bg-foreground/[0.06] absolute inset-x-6 bottom-0 h-12 rounded-[30px]"
+              />
+              <div
+                aria-hidden
+                className="bg-foreground/[0.04] absolute inset-x-3 bottom-1.5 h-12 rounded-[30px]"
+              />
+            </>
+          ) : null}
+          <section
+            aria-label="Card"
+            className="bg-card animate-in fade-in zoom-in-95 slide-in-from-bottom-4 relative flex flex-1 flex-col gap-8 rounded-[30px] px-5 pt-6 pb-5 shadow-[0_1px_2px_rgba(28,33,29,0.06),0_12px_32px_rgba(28,33,29,0.08)] duration-300 sm:px-8"
+            key={card.seq}
+          >
+            <div className="flex items-start justify-between">
+              <CardKind prompt={card.prompt} />
+              <SpeakButton className="-mt-2 -mr-2" text={word.lemma} />
+            </div>
+            <CardBody actions={actions} card={card} state={state} word={word} />
+          </section>
+        </div>
       ) : null}
       {leaving ? <LeaveDialog onCancel={() => setLeaving(false)} /> : null}
     </div>

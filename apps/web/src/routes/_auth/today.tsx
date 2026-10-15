@@ -2,14 +2,19 @@ import type { TodayView } from "@rooted-ru/client/api";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
-import { cn } from "@rooted-ru/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, ChevronRight, Shuffle } from "lucide-react";
+import { ArrowRight, ChevronRight, CirclePlus, Shuffle } from "lucide-react";
 import { useEffect } from "react";
 
 import { AppShell } from "@/components/app-shell";
+import { DeckHeader, DeckStack, Headwords } from "@/components/deck";
+import { ListGroup, ListRow } from "@/components/list";
+import { PageHeader } from "@/components/page-header";
+import { StageGlyph } from "@/components/stage-glyph";
 import { StreakDots } from "@/components/streak-dots";
+import { authClient } from "@/lib/auth-client";
+import { newRound } from "@/lib/round";
 import { orpc, timeZone } from "@/utils/orpc";
 
 export const Route = createFileRoute("/_auth/today")({
@@ -35,121 +40,133 @@ function practiceOpen(data: TodayView, goalMet: boolean) {
   );
 }
 
-function mixLine(next: {
-  reviews: number;
-  learning: number;
-  newWords: number;
-  estimatedMinutes: number;
-}) {
-  const parts: string[] = [];
-  const reviews = next.reviews + next.learning;
-  if (reviews > 0) {
-    parts.push(`${reviews} ${reviews === 1 ? "review" : "reviews"}`);
-  }
-  if (next.newWords > 0) {
-    parts.push(`${next.newWords} new`);
-  }
-  parts.push(`about ${next.estimatedMinutes} min`);
-  return parts.join(" · ");
-}
+const plural = (count: number, one: string, many = `${one}s`) =>
+  `${count} ${count === 1 ? one : many}`;
 
-function roundHeading(firstDay: boolean, goalMet: boolean) {
-  if (firstDay) {
-    return "Your first round is ready";
+function rhythmCopy(data: TodayView, goalMet: boolean) {
+  const { commitment, streak } = data;
+  const studiedToday = data.week.at(-1)?.studied === true;
+  if (commitment) {
+    return {
+      hint: studiedToday
+        ? `${plural(commitment.studiedDays, "day")} kept of your pledge`
+        : "Today’s round keeps your pledge",
+      title: `Day ${commitment.day} of ${commitment.days}`,
+    };
   }
-  return goalMet ? "Goal met. One more?" : "Today's round";
-}
-
-/** The streak and the last seven days, in one quiet card. */
-function WeekStrip({ streak, week }: Pick<TodayView, "streak" | "week">) {
-  let line = "Study today to start a streak";
   if (streak > 0) {
-    line = week.at(-1)?.studied ? "Studied today" : "Keep it going today";
+    return {
+      hint: goalMet
+        ? "Today is in. See you tomorrow"
+        : "One round today keeps it",
+      title: `${streak}-day streak`,
+    };
   }
+  return { hint: "A round a day starts one", title: "No streak yet" };
+}
+
+/**
+ * The streak, or the pledge while it runs: "Day 3 of 7" says more to a new
+ * learner than a streak of two.
+ */
+function Rhythm({ data, goalMet }: { data: TodayView; goalMet: boolean }) {
+  const { hint, title } = rhythmCopy(data, goalMet);
   return (
-    <section className="bg-card flex flex-wrap items-center justify-between gap-4 rounded-2xl border px-5 py-4">
-      <div className="grid gap-0.5">
-        <h2 className="font-semibold">
-          {streak > 0 ? `${streak}-day streak` : "No streak yet"}
-        </h2>
-        <p className="text-muted-foreground text-sm">{line}</p>
+    <section className="flex flex-wrap items-center justify-between gap-3">
+      <div className="grid gap-px">
+        <h2 className="text-[17px] font-semibold">{title}</h2>
+        <p className="text-muted-foreground text-[13px]">{hint}</p>
       </div>
-      <StreakDots week={week} />
+      <StreakDots today={data.date} week={data.week} />
     </section>
   );
 }
 
-/**
- * The day's one big action. Solid in the palette's colour until the goal is
- * met, then quiet, so the screen stops asking for more.
- */
-function RoundCard({
-  action,
-  count,
-  countLabel,
-  heading,
-  id,
-  line,
-  quiet = false,
-}: {
-  action: string;
-  count: number;
-  countLabel: string;
-  heading: string;
-  line: string;
-  id?: string;
-  quiet?: boolean;
-}) {
+/** "8 reviews" with a strength glyph, "4 new" with a plus. */
+function Mix({ newWords, reviews }: { reviews: number; newWords: number }) {
   return (
-    <section
-      className={cn(
-        "grid gap-5 rounded-3xl p-6 sm:p-7",
-        quiet ? "bg-card border" : "bg-hero text-hero-foreground shadow-raised"
-      )}
-    >
-      <div className="grid gap-1">
-        <h2
-          className={cn(
-            "font-medium",
-            quiet ? "text-muted-foreground" : "text-hero-foreground/80"
-          )}
-        >
-          {heading}
-        </h2>
-        <p className="flex items-baseline gap-2">
-          <span className="font-headword text-[64px]/[1.25] font-semibold tracking-tight">
-            {count}
-          </span>
-          <span
-            className={cn(
-              "text-xl",
-              quiet ? "text-muted-foreground" : "text-hero-foreground/80"
-            )}
-          >
-            {countLabel}
-          </span>
+    <p className="text-muted-foreground flex gap-4 text-[15px]">
+      {reviews > 0 ? (
+        <span className="inline-flex items-center gap-1.5">
+          <StageGlyph stage="solid" />
+          {plural(reviews, "review")}
+        </span>
+      ) : null}
+      {newWords > 0 ? (
+        <span className="inline-flex items-center gap-1.5">
+          <CirclePlus aria-hidden className="text-stress size-[15px]" />
+          {newWords} new
+        </span>
+      ) : null}
+    </p>
+  );
+}
+
+const ROUND_BUTTON =
+  "h-14 w-full rounded-2xl text-[17px] font-semibold [&_svg]:size-5";
+
+/** The day's one primary action: the round, as a deck of its headwords. */
+function Round({ data, goalMet }: { data: TodayView; goalMet: boolean }) {
+  const navigate = useNavigate();
+  const { activeSession, next } = data;
+  if (activeSession) {
+    return (
+      <DeckStack layers={activeSession.remaining > 1}>
+        <DeckHeader
+          detail={`${activeSession.remaining} of ${activeSession.total} left`}
+          title="Round in progress"
+        />
+        <Headwords
+          preview={activeSession.deck.preview}
+          total={activeSession.deck.words}
+        />
+        <p className="text-muted-foreground text-[15px]">
+          Answers so far are saved.
         </p>
-        <p
-          className={
-            quiet ? "text-muted-foreground" : "text-hero-foreground/80"
-          }
+        <Button
+          className={ROUND_BUTTON}
+          nativeButton={false}
+          render={<Link search={{ id: activeSession.id }} to="/study" />}
         >
-          {line}
+          Continue round
+          <ArrowRight />
+        </Button>
+      </DeckStack>
+    );
+  }
+  if (!next) {
+    return (
+      <section className="bg-card grid gap-1 rounded-3xl p-[22px]">
+        <h2 className="text-[17px] font-semibold">All done for now</h2>
+        <p className="text-muted-foreground text-[15px]">
+          Nothing is due. Words come back as they start to fade.
         </p>
-      </div>
+      </section>
+    );
+  }
+  let title = "Today’s round";
+  if (data.studiedWords === 0) {
+    title = "Your first round";
+  } else if (goalMet) {
+    title = "Goal met. One more?";
+  }
+  return (
+    <DeckStack>
+      <DeckHeader
+        detail={`${plural(next.deck.words, "word")} · ${next.estimatedMinutes} min`}
+        title={title}
+      />
+      <Headwords preview={next.deck.preview} total={next.deck.words} />
+      <Mix newWords={next.newWords} reviews={next.reviews + next.learning} />
       <Button
-        className={cn(
-          "h-14 rounded-2xl text-[17px]",
-          !quiet &&
-            "bg-hero-button text-hero-button-foreground hover:bg-hero-button/90"
-        )}
-        nativeButton={false}
-        render={<Link search={{ id: id ?? crypto.randomUUID() }} to="/study" />}
+        className={ROUND_BUTTON}
+        onClick={() => navigate({ search: { id: newRound() }, to: "/study" })}
+        variant={goalMet ? "secondary" : "default"}
       >
-        {action}
-        <ArrowRight className="size-5" />
+        {goalMet ? "Another round" : "Start round"}
+        <ArrowRight />
       </Button>
-    </section>
+    </DeckStack>
   );
 }
 
@@ -161,6 +178,8 @@ function Today() {
   const { data } = today;
   const profile = useQuery(orpc.profile.get.queryOptions());
   const navigate = useNavigate();
+  const { data: session } = authClient.useSession();
+  const isGuest = session?.user.isAnonymous === true;
 
   // A learner who hasn't studied or answered the onboarding questions yet
   // gets them first (product spec §7.1).
@@ -177,128 +196,106 @@ function Today() {
   if (!data) {
     return (
       <AppShell>
-        <div className="grid gap-4 pt-6">
-          <Skeleton className="h-6 w-48" />
-          <Skeleton className="h-40 w-full" />
-          <Skeleton className="h-28 w-full" />
+        <div className="grid gap-5 pt-6">
+          <Skeleton className="h-12 w-48" />
+          <Skeleton className="h-10 w-full rounded-xl" />
+          <Skeleton className="h-72 w-full rounded-3xl" />
         </div>
       </AppShell>
     );
   }
 
   const goalMet = data.goal.done >= data.goal.target;
-  const firstDay = data.studiedWords === 0 && !data.activeSession;
-  const { activeSession, next } = data;
 
   return (
     <AppShell>
-      <div className="grid gap-5 pt-2 sm:pt-4">
-        <header className="grid gap-0.5">
-          <p className="text-muted-foreground text-sm font-medium">
-            {DATE.format(new Date(`${data.date}T00:00:00Z`))}
-          </p>
-          <h1 className="text-[32px]/10 font-semibold tracking-tight">Today</h1>
-        </header>
+      <div className="grid gap-7">
+        <PageHeader
+          eyebrow={DATE.format(new Date(`${data.date}T00:00:00Z`))}
+          title="Today"
+        />
 
-        <WeekStrip streak={data.streak} week={data.week} />
-
-        {activeSession ? (
-          <RoundCard
-            action="Continue"
-            count={activeSession.remaining}
-            countLabel="left"
-            heading="Your round is waiting"
-            id={activeSession.id}
-            line="Pick up where you stopped. Answers so far are saved."
-          />
-        ) : null}
-        {!activeSession && next ? (
-          <RoundCard
-            action={goalMet ? "Another round" : "Start"}
-            count={next.reviews + next.learning + next.newWords}
-            countLabel="words"
-            heading={roundHeading(firstDay, goalMet)}
-            line={mixLine(next)}
-            quiet={goalMet}
-          />
-        ) : null}
-        {!activeSession && !next ? (
-          <section className="bg-card grid gap-1 rounded-3xl border p-6">
-            <h2 className="text-lg font-semibold">All done for now</h2>
-            <p className="text-muted-foreground">
-              Nothing is due. Words come back as they start to fade.
-            </p>
-          </section>
-        ) : null}
+        <div className="grid gap-[22px]">
+          <Rhythm data={data} goalMet={goalMet} />
+          <Round data={data} goalMet={goalMet} />
+        </div>
 
         {practiceOpen(data, goalMet) ? (
-          <Link
-            className="bg-card hover:border-primary/50 focus-visible:ring-ring flex items-center gap-4 rounded-2xl border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-            to="/practice"
-          >
-            <span className="bg-primary/12 text-primary grid size-12 shrink-0 place-items-center rounded-full">
-              <Shuffle className="size-5" />
-            </span>
-            <span className="grid flex-1 gap-0.5">
-              <span className="font-semibold">Practice: Match</span>
-              <span className="text-muted-foreground text-sm">
-                Pair words with their meanings. Doesn’t change your schedule.
-              </span>
-            </span>
-            <ChevronRight className="text-muted-foreground size-4" />
-          </Link>
+          <ListGroup>
+            <ListRow
+              chevron
+              detail="Pair words with their meanings. Your schedule stays as it is."
+              label="Practice: Match"
+              leading={
+                <span className="bg-primary/12 text-primary grid size-9 place-items-center rounded-full">
+                  <Shuffle aria-hidden className="size-[18px]" />
+                </span>
+              }
+              to="/practice"
+            />
+          </ListGroup>
         ) : null}
 
         {data.studiedWords > 0 ? (
           <Link
-            className="bg-card hover:border-primary/50 focus-visible:ring-ring flex items-center gap-4 rounded-2xl border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="focus-visible:ring-ring/50 flex items-center gap-3.5 rounded-xl px-0.5 outline-none focus-visible:ring-2"
             to="/progress"
           >
-            <span className="grid flex-1 gap-1">
-              <span className="text-muted-foreground text-[13px] font-medium">
+            <span className="grid flex-1">
+              <span className="text-muted-foreground text-[13px] font-semibold">
                 Recall today
               </span>
-              <span className="text-[15px]">
-                You’d likely recall{" "}
-                <strong className="font-semibold">
-                  {data.recallToday} of {data.studiedWords}
-                </strong>{" "}
-                words you’ve studied.
+              <span className="flex items-baseline gap-2">
+                <span className="font-headword text-[40px]/[56px] font-semibold tracking-[-0.01em]">
+                  {data.recallToday}
+                </span>
+                <span className="text-muted-foreground text-[15px]">
+                  of {plural(data.studiedWords, "word")} you’ve studied
+                </span>
               </span>
             </span>
-            <span className="font-headword text-[40px]/[1.5] font-semibold">
-              {data.recallToday}
-            </span>
-            <ChevronRight className="text-muted-foreground size-4" />
+            <ChevronRight
+              aria-hidden
+              className="text-muted-foreground size-[18px]"
+            />
           </Link>
         ) : null}
 
         {data.wordsToWatch.length > 0 ? (
-          <section className="grid gap-2">
-            <h2 className="text-muted-foreground text-[13px] font-medium">
-              Words to watch
-            </h2>
-            <ul className="bg-card divide-y overflow-hidden rounded-2xl border">
-              {data.wordsToWatch.map((word) => (
-                <li key={word.slug}>
-                  <Link
-                    className="hover:bg-muted flex min-h-14 items-center gap-3 px-4 py-3"
-                    params={{ slug: word.slug }}
-                    to="/words/$slug"
-                  >
+          <ListGroup header="Words to watch">
+            {data.wordsToWatch.map((word) => (
+              <ListRow
+                accessory={<StageGlyph stage={word.stage} />}
+                chevron
+                key={word.slug}
+                label={
+                  <span className="flex items-baseline gap-3">
                     <Stressed
-                      className="font-headword text-xl/[1.5]"
+                      className="font-headword text-[21px]/[30px]"
                       text={word.lemma}
                     />
                     <span className="text-muted-foreground flex-1 truncate text-[15px]">
                       {word.gloss}
                     </span>
-                    <ChevronRight className="text-muted-foreground size-4" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
+                  </span>
+                }
+                params={{ slug: word.slug }}
+                to="/words/$slug"
+              />
+            ))}
+          </ListGroup>
+        ) : null}
+
+        {isGuest && data.studiedWords > 0 ? (
+          <ListGroup footer="An account keeps your words on every device.">
+            <ListRow
+              chevron
+              label="Save your progress"
+              search={{ mode: "signup" }}
+              to="/login"
+              tone="primary"
+            />
+          </ListGroup>
         ) : null}
       </div>
     </AppShell>

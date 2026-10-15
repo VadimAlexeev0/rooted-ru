@@ -2,17 +2,18 @@ import type { CardWord } from "@rooted-ru/client/api";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { Link } from "@tanstack/react-router";
 
-import { WordLabels } from "../word-labels";
+import { labelText } from "../word-labels";
 
 /** The headword in the display serif, the hero of every card. */
 export function Headword({ word }: { word: CardWord }) {
   return (
-    <div className="grid justify-items-center gap-2 text-center">
-      <h2 className="font-headword text-[44px]/[52px] font-medium sm:text-[56px]/[64px]">
+    <div className="grid justify-items-center gap-1 pt-4 text-center sm:pt-8">
+      <h2 className="font-headword text-[52px]/[1.4] font-medium sm:text-[60px]">
         <Stressed text={word.lemma} />
       </h2>
-      <p className="text-muted-foreground text-sm">{word.translit}</p>
-      <WordLabels aspect={word.aspect} gender={word.gender} pos={word.pos} />
+      <p className="text-muted-foreground text-[17px]">
+        {word.translit} · {labelText(word)}
+      </p>
     </div>
   );
 }
@@ -20,19 +21,26 @@ export function Headword({ word }: { word: CardWord }) {
 /** Meaning, one example and the root chip, shown on Intro and after Show. */
 export function WordMeaning({ word }: { word: CardWord }) {
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-2 grid gap-4 text-center duration-150">
-      <ol className="grid gap-1">
-        {word.senses.map((sense, index) => (
-          <li
-            className={index === 0 ? "text-lg" : "text-muted-foreground"}
-            key={index}
-          >
-            {sense}
-          </li>
-        ))}
-      </ol>
+    <div className="animate-in fade-in slide-in-from-bottom-2 grid gap-4 duration-200">
+      <hr className="border-border" />
+      <div className="grid gap-1">
+        <p
+          className={
+            (word.senses[0]?.length ?? 0) > 40
+              ? "text-[19px]/[26px] font-semibold"
+              : "text-2xl/[30px] font-semibold"
+          }
+        >
+          {word.senses[0]}
+        </p>
+        {word.senses.length > 1 ? (
+          <p className="text-muted-foreground text-[15px]">
+            {word.senses.slice(1).join("; ")}
+          </p>
+        ) : null}
+      </div>
       {word.example ? (
-        <figure className="bg-muted/60 mx-auto grid max-w-md gap-1 rounded-lg px-4 py-3">
+        <figure className="bg-foreground/5 grid gap-1 rounded-2xl px-4 py-3">
           <blockquote className="font-headword text-[17px]/[26px]">
             <Stressed text={word.example.ru} />
           </blockquote>
@@ -42,7 +50,7 @@ export function WordMeaning({ word }: { word: CardWord }) {
         </figure>
       ) : null}
       {word.knownRelative ? (
-        <p className="text-sm">
+        <p className="text-[15px]">
           <span className="text-stress font-medium">Same root as </span>
           <Link
             className="underline-offset-4 hover:underline"

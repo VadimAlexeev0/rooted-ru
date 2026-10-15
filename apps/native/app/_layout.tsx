@@ -182,7 +182,7 @@ function Screens() {
             name="settings/delete-account"
             options={{ headerShown: false }}
           />
-          <Stack.Screen name="alphabet" options={{ title: "The alphabet" }} />
+          <Stack.Screen name="alphabet" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn || onboarding}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -197,7 +197,7 @@ function Screens() {
             headerShown: false,
           }}
         />
-        <Stack.Screen name="login" options={{ title: "" }} />
+        <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack>
     </ThemeProvider>
   );

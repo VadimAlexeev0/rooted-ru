@@ -1,0 +1,772 @@
+import type { Database } from "@rooted-ru/db";
+import { word } from "@rooted-ru/db/schema/content";
+import {
+  learnerProfile,
+  reviewLog,
+  studyQueue,
+  studySession,
+  studySessionCard,
+  userWordState,
+} from "@rooted-ru/db/schema/study";
+import {
+  deriveStage,
+  levelSignalFor,
+  reviewWord,
+  shouldRepeat,
+  updateLevelEstimate,
+} from "@rooted-ru/study-engine";
+import type {
+  Answer,
+  LevelEstimate,
+  Rating,
+  RepeatInSession,
+  ReviewResult,
+  Stage,
+  WordState,
+} from "@rooted-ru/study-engine";
+import { and, asc, eq, gt, isNull, max, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
+
+import {
+  badRequest,
+  conflict,
+  isStaleWrite,
+  isUniqueViolation,
+  notFound,
+} from "./errors";
+import { buildOptions } from "./plan";
+import { findSession, settleExpiry } from "./session";
+import {
+  configFor,
+  defaultProfile,
+  levelOf,
+  loadProfile,
+  loadWordState,
+  stateColumns,
+  storeWordState,
+  toWordState,
+} from "./state";
+import type { StateRow } from "./state";
+import { cardView, glossesFor, loadCards, sessionView } from "./view";
+import type { CardRow, CardView, SessionRow, SessionView } from "./view";
+
+/** What the learner did, as the client sends it. Checks are graded here. */
+export type CardAnswer =
+  | { prompt: "intro"; choice: "learn" | "know" }
+  | { prompt: "check"; choice: number }
+  | { prompt: "recall"; remembered: boolean };
+
+export interface AnswerInput {
+  sessionId: string;
+  seq: number;
+  /** 0, or 1 when answering again after an undo. */
+  attempt: number;
+  answer: CardAnswer;
+  durationMs?: number;
+}
+
+export interface AnswerResult {
+  seq: number;
+  attempt: number;
+  rating: Rating | null;
+  /** Check cards: whether the pick was right, and which option was. */
+  correct: boolean | null;
+  correctOption: number | null;
+  /** The word's stage after the answer, for "Back to Learning" and the like. */
+  stage: Stage;
+  due: Date | null;
+  /** The in-session repeat this answer added, if any. */
+  addedCard: CardView | null;
+  completed: boolean;
+  /** True when this was a retry of an answer already saved. */
+  replayed: boolean;
+}
+
+const writeKey = (
+  sessionId: string,
+  seq: number,
+  attempt: number,
+  kind: "answer" | "undo"
+) => `${sessionId}:${seq}:${attempt}:${kind}`;
+
+/** 1 when the learner's state row for the word carries this write key. */
+const appliedBy = (userId: string, wordId: number, key: string) =>
+  sql<number>`(select 1 from ${userWordState} where ${userWordState.userId} = ${userId} and ${userWordState.wordId} = ${wordId} and ${userWordState.writeKey} = ${key})`;
+
+/** 1 when the learner has no state row for the word. */
+const appliedByDelete = (userId: string, wordId: number) =>
+  sql<number>`(select 1 where not exists (select 1 from ${userWordState} where ${userWordState.userId} = ${userId} and ${userWordState.wordId} = ${wordId}))`;
+
+const correctIndex = (card: CardRow) =>
+  card.options ? card.options.indexOf(card.wordId) : -1;
+
+function toEngineAnswer(card: CardRow, answer: CardAnswer): Answer {
+  if (answer.prompt !== card.prompt) {
+    throw badRequest(`card ${card.seq} is a ${card.prompt} card`);
+  }
+  switch (answer.prompt) {
+    case "intro": {
+      return { choice: answer.choice, prompt: "intro" };
+    }
+    case "check": {
+      const options = card.options ?? [];
+      if (answer.choice < 0 || answer.choice >= options.length) {
+        throw badRequest("no such option");
+      }
+      return {
+        claimedKnown: card.claimedKnown,
+        correct: options[answer.choice] === card.wordId,
+        prompt: "check",
+      };
+    }
+    case "recall": {
+      return { prompt: "recall", remembered: answer.remembered };
+    }
+    default: {
+      const unknown: never = answer;
+      throw badRequest(`unknown answer ${JSON.stringify(unknown)}`);
+    }
+  }
+}
+
+/** Where a repeat shown after `afterCards` more cards sorts. */
+function repeatSortKey(
+  current: CardRow,
+  upcoming: CardRow[],
+  afterCards: number
+): number {
+  const before = afterCards === 0 ? current : upcoming[afterCards - 1];
+  const after = upcoming[afterCards];
+  if (!before) {
+    const last = upcoming.at(-1) ?? current;
+    return last.sortKey + 1;
+  }
+  return after ? (before.sortKey + after.sortKey) / 2 : before.sortKey + 1;
+}
+
+async function replayAnswer(
+  db: Database,
+  session: SessionRow,
+  card: CardRow,
+  attempt: number
+): Promise<AnswerResult | null> {
+  const [logged] = await db
+    .select()
+    .from(reviewLog)
+    .where(
+      and(
+        eq(reviewLog.sessionId, session.id),
+        eq(reviewLog.seq, card.seq),
+        eq(reviewLog.attempt, attempt),
+        eq(reviewLog.kind, "answer")
+      )
+    )
+    .limit(1);
+  if (!logged) {
+    return null;
+  }
+  const [[added], [current]] = await db.batch([
+    db
+      .select()
+      .from(studySessionCard)
+      .where(
+        and(
+          eq(studySessionCard.sessionId, session.id),
+          eq(studySessionCard.addedBy, card.seq)
+        )
+      )
+      .limit(1),
+    db.select().from(studySession).where(eq(studySession.id, session.id)),
+  ]);
+  const profile =
+    (await loadProfile(db, session.userId)) ?? defaultProfile(session.userId);
+  const state = logged.state ? loadWordState(logged.state) : null;
+  const answer = logged.answer as CardAnswer | null;
+  const isCheck = answer?.prompt === "check";
+  const glosses = added ? await glossesFor(db, added.options ?? []) : new Map();
+  return {
+    addedCard: added ? cardView(added, glosses) : null,
+    attempt,
+    completed: current?.status === "completed",
+    correct: isCheck ? card.options?.[answer.choice] === card.wordId : null,
+    correctOption: isCheck ? correctIndex(card) : null,
+    due: state?.due ?? null,
+    rating: logged.rating,
+    replayed: true,
+    seq: card.seq,
+    stage: deriveStage(state, configFor(profile)),
+  };
+}
+
+async function loadAnswerContext(
+  db: Database,
+  userId: string,
+  sessionId: string,
+  seq: number,
+  now: Date
+) {
+  const session = await settleExpiry(
+    db,
+    await findSession(db, userId, sessionId),
+    now
+  );
+  const cards = await loadCards(db, sessionId);
+  const card = cards.find((c) => c.seq === seq);
+  if (!card) {
+    throw notFound();
+  }
+  return { card, cards, session };
+}
+
+type NewCard = typeof studySessionCard.$inferInsert;
+
+/** Refuses answers the session can't take; returns the cards still to come. */
+async function assertAnswerable(
+  db: Database,
+  session: SessionRow,
+  card: CardRow,
+  cards: CardRow[],
+  attempt: number
+): Promise<CardRow[]> {
+  if (session.status === "expired") {
+    throw conflict("session-expired");
+  }
+  if (session.status === "completed") {
+    throw conflict("session-closed");
+  }
+  if (card.answeredAt) {
+    throw conflict("already-answered");
+  }
+  const [undo] = await db
+    .select({ id: reviewLog.id })
+    .from(reviewLog)
+    .where(
+      and(
+        eq(reviewLog.sessionId, session.id),
+        eq(reviewLog.seq, card.seq),
+        eq(reviewLog.kind, "undo")
+      )
+    )
+    .limit(1);
+  const expected = undo ? 1 : 0;
+  if (attempt !== expected) {
+    throw badRequest(`expected attempt ${expected}`);
+  }
+  const pending = cards.filter((c) => c.answeredAt === null);
+  if (pending[0]?.seq !== card.seq) {
+    throw conflict("not-next");
+  }
+  return pending.slice(1);
+}
+
+/** The in-session repeat to add after this answer, if the budget allows. */
+async function planRepeat(
+  db: Database,
+  session: SessionRow,
+  card: CardRow,
+  upcoming: CardRow[],
+  repeat: RepeatInSession | null
+): Promise<NewCard | null> {
+  if (
+    !(repeat && shouldRepeat(repeat, session.repeatsUsed, session.repeatBudget))
+  ) {
+    return null;
+  }
+  const [last] = await db
+    .select({ maxSeq: max(studySessionCard.seq) })
+    .from(studySessionCard)
+    .where(eq(studySessionCard.sessionId, session.id));
+  const seq = (last?.maxSeq ?? 0) + 1;
+  const key = `${session.id}:${seq}`;
+  const options =
+    repeat.prompt === "check"
+      ? await buildOptions(db, [{ key, wordId: card.wordId }])
+      : null;
+  return {
+    addedBy: card.seq,
+    claimedKnown: repeat.claimedKnown ?? false,
+    options: options?.get(key) ?? null,
+    planned: repeat.planned,
+    prompt: repeat.prompt,
+    seq,
+    sessionId: session.id,
+    sortKey: repeatSortKey(card, upcoming, repeat.afterCards),
+    source: "repeat",
+    wordId: card.wordId,
+  };
+}
+
+interface AnswerPlan {
+  userId: string;
+  session: SessionRow;
+  card: CardRow;
+  input: AnswerInput;
+  now: Date;
+  stateRow: StateRow | undefined;
+  before: WordState | null;
+  result: ReviewResult;
+  levelBefore: LevelEstimate | null;
+  levelAfter: LevelEstimate | null;
+  added: NewCard | null;
+  completed: boolean;
+}
+
+/** The user_word_state write for a rated answer, and its applied check. */
+function stateWrite(db: Database, plan: AnswerPlan) {
+  const { card, result, stateRow, userId } = plan;
+  if (!(result.rating && result.state)) {
+    return { applied: sql<number>`1`, writes: [] };
+  }
+  const key = writeKey(plan.session.id, card.seq, plan.input.attempt, "answer");
+  const columns = {
+    ...stateColumns(result.state),
+    engineVersion: result.engineVersion,
+    writeKey: key,
+  };
+  const write = stateRow
+    ? db
+        .update(userWordState)
+        .set({ ...columns, rowVersion: stateRow.rowVersion + 1 })
+        .where(
+          and(
+            eq(userWordState.userId, userId),
+            eq(userWordState.wordId, card.wordId),
+            eq(userWordState.rowVersion, stateRow.rowVersion)
+          )
+        )
+    : db
+        .insert(userWordState)
+        .values({ ...columns, userId, wordId: card.wordId });
+  // A rated word is no longer waiting in the learner's queue.
+  const unqueue = db
+    .delete(studyQueue)
+    .where(
+      and(eq(studyQueue.userId, userId), eq(studyQueue.wordId, card.wordId))
+    );
+  return {
+    applied: appliedBy(userId, card.wordId, key),
+    writes: [write, unqueue],
+  };
+}
+
+function answerWrites(db: Database, plan: AnswerPlan): BatchItem<"sqlite">[] {
+  const { added, card, input, levelAfter, now, result, session, userId } = plan;
+  const state = stateWrite(db, plan);
+  const writes: BatchItem<"sqlite">[] = [
+    ...state.writes,
+    db.insert(reviewLog).values({
+      answer: input.answer,
+      attempt: input.attempt,
+      before: plan.before ? storeWordState(plan.before) : null,
+      durationMs: input.durationMs ?? null,
+      elapsedDays: result.elapsedDays,
+      engineVersion: result.engineVersion,
+      kind: "answer",
+      levelBefore: levelAfter ? { estimate: plan.levelBefore } : null,
+      prompt: card.prompt,
+      rating: result.rating,
+      reviewedAt: now,
+      seq: card.seq,
+      sessionId: session.id,
+      state: result.state ? storeWordState(result.state) : null,
+      stateApplied: state.applied,
+      userId,
+      wordId: card.wordId,
+    }),
+    db
+      .update(studySessionCard)
+      .set({ answeredAt: now })
+      .where(
+        and(
+          eq(studySessionCard.sessionId, session.id),
+          eq(studySessionCard.seq, card.seq),
+          isNull(studySessionCard.answeredAt)
+        )
+      ),
+  ];
+  if (added) {
+    writes.push(db.insert(studySessionCard).values(added));
+  }
+  const repeatsUsed = session.repeatsUsed + (added && !added.planned ? 1 : 0);
+  writes.push(
+    db
+      .update(studySession)
+      .set(
+        plan.completed
+          ? { completedAt: now, repeatsUsed, status: "completed" }
+          : { repeatsUsed }
+      )
+      .where(eq(studySession.id, session.id))
+  );
+  if (levelAfter) {
+    writes.push(
+      db
+        .update(learnerProfile)
+        .set({ levelSignals: levelAfter.signals, levelTheta: levelAfter.theta })
+        .where(eq(learnerProfile.userId, userId))
+    );
+  }
+  return writes;
+}
+
+/** Runs writes as one D1 batch, which D1 applies as a transaction. */
+async function runBatch(db: Database, writes: BatchItem<"sqlite">[]) {
+  const [first, ...rest] = writes;
+  if (first) {
+    await db.batch([first, ...rest]);
+  }
+}
+
+const newCardRow = (added: NewCard): CardRow => ({
+  ...added,
+  addedBy: added.addedBy ?? null,
+  answeredAt: null,
+  claimedKnown: added.claimedKnown ?? false,
+  options: added.options ?? null,
+  planned: added.planned ?? false,
+});
+
+/**
+ * Applies one answer. Every write happens in one D1 batch (a transaction):
+ * the review_log row, the user_word_state write guarded on the row version it
+ * read, the card, any in-session repeat, the session and the level estimate.
+ * A retried submit hits review_log's unique key and returns the saved result.
+ */
+export async function answerCard(
+  db: Database,
+  userId: string,
+  input: AnswerInput,
+  now: Date
+): Promise<AnswerResult> {
+  const { card, cards, session } = await loadAnswerContext(
+    db,
+    userId,
+    input.sessionId,
+    input.seq,
+    now
+  );
+  const replay = await replayAnswer(db, session, card, input.attempt);
+  if (replay) {
+    return replay;
+  }
+  const upcoming = await assertAnswerable(
+    db,
+    session,
+    card,
+    cards,
+    input.attempt
+  );
+
+  const engineAnswer = toEngineAnswer(card, input.answer);
+  const profile = (await loadProfile(db, userId)) ?? defaultProfile(userId);
+  const config = configFor(profile);
+  const [[stateRow], [target]] = await db.batch([
+    db
+      .select()
+      .from(userWordState)
+      .where(
+        and(
+          eq(userWordState.userId, userId),
+          eq(userWordState.wordId, card.wordId)
+        )
+      )
+      .limit(1),
+    db
+      .select({ frequencyRank: word.frequencyRank })
+      .from(word)
+      .where(eq(word.id, card.wordId))
+      .limit(1),
+  ]);
+  const before = stateRow ? toWordState(stateRow) : null;
+  const result = reviewWord(before, engineAnswer, now, config);
+  // Level estimate: only first meetings with a word carry a signal.
+  const signal = levelSignalFor(
+    before,
+    engineAnswer,
+    target?.frequencyRank ?? 1
+  );
+  const levelBefore = levelOf(profile, config);
+  const added = await planRepeat(
+    db,
+    session,
+    card,
+    upcoming,
+    result.repeatInSession
+  );
+  const plan: AnswerPlan = {
+    added,
+    before,
+    card,
+    completed: upcoming.length === 0 && added === null,
+    input,
+    levelAfter: signal
+      ? updateLevelEstimate(levelBefore, signal, config)
+      : null,
+    levelBefore,
+    now,
+    result,
+    session,
+    stateRow,
+    userId,
+  };
+
+  try {
+    await runBatch(db, answerWrites(db, plan));
+  } catch (error) {
+    const saved = isUniqueViolation(error, "review_log")
+      ? await replayAnswer(db, session, card, input.attempt)
+      : null;
+    if (saved) {
+      return saved;
+    }
+    if (isStaleWrite(error)) {
+      throw conflict("state-changed");
+    }
+    throw error;
+  }
+
+  const glosses = await glossesFor(db, added?.options ?? []);
+  const correct = engineAnswer.prompt === "check" ? engineAnswer.correct : null;
+  return {
+    addedCard: added ? cardView(newCardRow(added), glosses) : null,
+    attempt: input.attempt,
+    completed: plan.completed,
+    correct,
+    correctOption: correct === null ? null : correctIndex(card),
+    due: result.state?.due ?? null,
+    rating: result.rating,
+    replayed: false,
+    seq: card.seq,
+    stage: deriveStage(result.state, config),
+  };
+}
+
+export interface UndoInput {
+  sessionId: string;
+  seq: number;
+}
+
+type LogRow = typeof reviewLog.$inferSelect;
+
+/**
+ * The answer an undo applies to: attempt 0 of the session's latest answer.
+ * Null when it was already undone (a retried undo).
+ */
+async function findUndoable(
+  db: Database,
+  session: SessionRow,
+  card: CardRow
+): Promise<LogRow | null> {
+  const logs = await db
+    .select()
+    .from(reviewLog)
+    .where(
+      and(eq(reviewLog.sessionId, session.id), eq(reviewLog.seq, card.seq))
+    )
+    .orderBy(asc(reviewLog.id));
+  const answer = logs.find((l) => l.kind === "answer" && l.attempt === 0);
+  if (!answer) {
+    throw notFound();
+  }
+  if (logs.some((l) => l.kind === "undo")) {
+    if (logs.some((l) => l.kind === "answer" && l.attempt === 1)) {
+      throw conflict("already-corrected");
+    }
+    return null;
+  }
+  if (session.status === "expired") {
+    throw conflict("session-expired");
+  }
+  const [later] = await db
+    .select({ id: reviewLog.id })
+    .from(reviewLog)
+    .where(
+      and(
+        eq(reviewLog.sessionId, session.id),
+        eq(reviewLog.kind, "answer"),
+        gt(reviewLog.id, answer.id)
+      )
+    )
+    .limit(1);
+  if (later) {
+    throw conflict("too-late");
+  }
+  return answer;
+}
+
+/** Restores the word's state and logs the undo, guarded like an answer. */
+function undoStateWrites(
+  db: Database,
+  userId: string,
+  card: CardRow,
+  answer: LogRow,
+  now: Date,
+  engineVersion: string
+): BatchItem<"sqlite">[] {
+  const answerKey = writeKey(card.sessionId, card.seq, 0, "answer");
+  const undoKey = writeKey(card.sessionId, card.seq, 0, "undo");
+  const writes: BatchItem<"sqlite">[] = [];
+  let stateApplied = sql<number>`1`;
+  if (answer.rating) {
+    const written = and(
+      eq(userWordState.userId, userId),
+      eq(userWordState.wordId, card.wordId),
+      eq(userWordState.writeKey, answerKey)
+    );
+    if (answer.before) {
+      writes.push(
+        db
+          .update(userWordState)
+          .set({
+            ...stateColumns(loadWordState(answer.before)),
+            rowVersion: sql`${userWordState.rowVersion} + 1`,
+            writeKey: undoKey,
+          })
+          .where(written)
+      );
+      stateApplied = appliedBy(userId, card.wordId, undoKey);
+    } else {
+      // The answer created the state, so undoing it leaves the word new.
+      writes.push(db.delete(userWordState).where(written));
+      stateApplied = appliedByDelete(userId, card.wordId);
+    }
+  }
+  writes.push(
+    db.insert(reviewLog).values({
+      answer: null,
+      attempt: 0,
+      before: answer.state,
+      engineVersion,
+      kind: "undo",
+      levelBefore: null,
+      prompt: card.prompt,
+      rating: null,
+      reviewedAt: now,
+      seq: card.seq,
+      sessionId: card.sessionId,
+      state: answer.before,
+      stateApplied,
+      userId,
+      wordId: card.wordId,
+    })
+  );
+  return writes;
+}
+
+/** Reopens the card, drops the repeat it added and restores the level. */
+function undoSessionWrites(
+  db: Database,
+  session: SessionRow,
+  card: CardRow,
+  added: CardRow | undefined,
+  answer: LogRow,
+  userId: string
+): BatchItem<"sqlite">[] {
+  const writes: BatchItem<"sqlite">[] = [
+    db
+      .update(studySessionCard)
+      .set({ answeredAt: null })
+      .where(
+        and(
+          eq(studySessionCard.sessionId, session.id),
+          eq(studySessionCard.seq, card.seq)
+        )
+      ),
+  ];
+  if (added) {
+    writes.push(
+      db
+        .delete(studySessionCard)
+        .where(
+          and(
+            eq(studySessionCard.sessionId, session.id),
+            eq(studySessionCard.seq, added.seq),
+            isNull(studySessionCard.answeredAt)
+          )
+        )
+    );
+  }
+  writes.push(
+    db
+      .update(studySession)
+      .set({
+        completedAt: null,
+        repeatsUsed: session.repeatsUsed - (added && !added.planned ? 1 : 0),
+        status: "active",
+      })
+      .where(eq(studySession.id, session.id))
+  );
+  const level = answer.levelBefore;
+  if (level) {
+    writes.push(
+      db
+        .update(learnerProfile)
+        .set({
+          levelSignals: level.estimate?.signals ?? 0,
+          levelTheta: level.estimate?.theta ?? null,
+        })
+        .where(eq(learnerProfile.userId, userId))
+    );
+  }
+  return writes;
+}
+
+/**
+ * Undoes the session's latest answer, once (product spec §4.4). The word's
+ * state goes back to the `before` stored in review_log (or is deleted if the
+ * answer created it), the repeat it added is removed, and the card can be
+ * answered again as attempt 1. An undo is logged, never erased, so the log
+ * stays append-only. A retried undo returns the session unchanged.
+ */
+export async function undoAnswer(
+  db: Database,
+  userId: string,
+  input: UndoInput,
+  now: Date
+): Promise<SessionView> {
+  const { card, session } = await loadAnswerContext(
+    db,
+    userId,
+    input.sessionId,
+    input.seq,
+    now
+  );
+  const answer = await findUndoable(db, session, card);
+  if (!answer) {
+    // Already undone: a retry.
+    return sessionView(db, session);
+  }
+  const [added] = await db
+    .select()
+    .from(studySessionCard)
+    .where(
+      and(
+        eq(studySessionCard.sessionId, session.id),
+        eq(studySessionCard.addedBy, card.seq)
+      )
+    )
+    .limit(1);
+  const profile = (await loadProfile(db, userId)) ?? defaultProfile(userId);
+
+  try {
+    await runBatch(db, [
+      ...undoStateWrites(
+        db,
+        userId,
+        card,
+        answer,
+        now,
+        configFor(profile).version
+      ),
+      ...undoSessionWrites(db, session, card, added, answer, userId),
+    ]);
+  } catch (error) {
+    if (!isUniqueViolation(error, "review_log")) {
+      if (isStaleWrite(error) || isUniqueViolation(error, "study_session")) {
+        throw conflict("state-changed");
+      }
+      throw error;
+    }
+  }
+  return sessionView(db, await findSession(db, userId, session.id));
+}

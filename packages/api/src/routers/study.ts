@@ -1,0 +1,86 @@
+import { z } from "zod";
+
+import { protectedProcedure } from "../index";
+import { answerCard, undoAnswer } from "../study/answer";
+import { getSession, startSession } from "../study/session";
+import { isTimeZone } from "../study/time";
+import { queueWord, today, unqueueWord } from "../study/today";
+
+// The study API (M3). Every procedure acts on the signed-in learner only.
+// `now` is read once per call and passed down, like the engine expects.
+
+const timeZone = z
+  .string()
+  .max(64)
+  .refine(isTimeZone, { message: "unknown time zone" });
+const sessionId = z.uuid();
+const seq = z.number().int().min(1);
+
+const answer = z.discriminatedUnion("prompt", [
+  z.object({ choice: z.enum(["learn", "know"]), prompt: z.literal("intro") }),
+  z.object({
+    choice: z.number().int().min(0).max(9),
+    prompt: z.literal("check"),
+  }),
+  z.object({ prompt: z.literal("recall"), remembered: z.boolean() }),
+]);
+
+export const studyRouter = {
+  /** Records one answer. Safe to retry with the same (session, seq, attempt). */
+  answer: protectedProcedure
+    .input(
+      z.object({
+        answer,
+        attempt: z.number().int().min(0).max(1).default(0),
+        durationMs: z.number().int().min(0).max(3_600_000).optional(),
+        seq,
+        sessionId,
+      })
+    )
+    .handler(({ context, input }) =>
+      answerCard(context.db, context.session.user.id, input, new Date())
+    ),
+  /** "Study this word": queue a word to come first among new words. */
+  queue: protectedProcedure
+    .input(z.object({ wordId: z.number().int().min(1) }))
+    .handler(({ context, input }) =>
+      queueWord(context.db, context.session.user.id, input.wordId)
+    ),
+  /** A session by id, to resume it. */
+  session: protectedProcedure
+    .input(z.object({ sessionId }))
+    .handler(({ context, input }) =>
+      getSession(
+        context.db,
+        context.session.user.id,
+        input.sessionId,
+        new Date()
+      )
+    ),
+  /**
+   * Starts today's session with a client-generated id, or returns the session
+   * already running.
+   */
+  start: protectedProcedure
+    .input(z.object({ sessionId, timeZone }))
+    .handler(({ context, input }) =>
+      startSession(context.db, context.session.user.id, input, new Date())
+    ),
+  /** The Today screen: running session or next mix, goal, streak, recall. */
+  today: protectedProcedure
+    .input(z.object({ timeZone }))
+    .handler(({ context, input }) =>
+      today(context.db, context.session.user.id, input.timeZone, new Date())
+    ),
+  /** Undoes the session's latest answer, once. */
+  undo: protectedProcedure
+    .input(z.object({ seq, sessionId }))
+    .handler(({ context, input }) =>
+      undoAnswer(context.db, context.session.user.id, input, new Date())
+    ),
+  unqueue: protectedProcedure
+    .input(z.object({ wordId: z.number().int().min(1) }))
+    .handler(({ context, input }) =>
+      unqueueWord(context.db, context.session.user.id, input.wordId)
+    ),
+};

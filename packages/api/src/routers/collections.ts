@@ -1,14 +1,10 @@
 import { ORPCError } from "@orpc/server";
 import type { Database } from "@rooted-ru/db";
-import {
-  collection,
-  collectionWord,
-  sense,
-  word,
-} from "@rooted-ru/db/schema/content";
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { collection, collectionWord, word } from "@rooted-ru/db/schema/content";
+import { and, asc, count, eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { glossOf } from "../gloss";
 import { protectedProcedure } from "../index";
 
 // Explore sets. Only approved sets and approved words are listed. Premium
@@ -54,9 +50,7 @@ export async function getCollection(db: Database, slug: string) {
   }
   const words = await db
     .select({
-      gloss: sql<
-        string | null
-      >`(select ${sense.gloss} from ${sense} where ${sense.wordId} = ${word.id} order by ${sense.position} limit 1)`,
+      gloss: glossOf(word),
       id: word.id,
       lemma: word.lemma,
       pos: word.pos,

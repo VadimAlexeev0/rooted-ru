@@ -1,0 +1,228 @@
+import type { Database } from "@rooted-ru/db";
+import {
+  sense,
+  sentence,
+  sentenceWord,
+  word,
+  wordRoot,
+} from "@rooted-ru/db/schema/content";
+import type { studySession } from "@rooted-ru/db/schema/study";
+import { studySessionCard, userWordState } from "@rooted-ru/db/schema/study";
+import { and, asc, desc, eq, inArray, lt, ne, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+
+import { glossOf } from "../gloss";
+import { chunks } from "./plan";
+
+/** Senses shown on a card; word detail has the rest. */
+const CARD_SENSES = 3;
+
+export type SessionRow = typeof studySession.$inferSelect;
+export type CardRow = typeof studySessionCard.$inferSelect;
+
+/** A Check option. Only the meaning is sent, so the answer stays hidden. */
+export interface CardOption {
+  gloss: string | null;
+}
+
+export interface CardView {
+  seq: number;
+  prompt: CardRow["prompt"];
+  source: CardRow["source"];
+  wordId: number;
+  answered: boolean;
+  /** Check cards only: the meanings to pick from, in display order. */
+  options: CardOption[] | null;
+}
+
+/** What a card needs to show its word. */
+export interface CardWord {
+  id: number;
+  slug: string;
+  lemma: string;
+  translit: string;
+  pos: string;
+  gender: string | null;
+  aspect: string | null;
+  animate: boolean | null;
+  senses: string[];
+  example: { ru: string; en: string } | null;
+  /**
+   * A word from the same root family that the learner already knows, for the
+   * Intro card's "Same root as вы́ход (exit), which you know" (spec §6.4).
+   */
+  knownRelative: { slug: string; lemma: string; gloss: string | null } | null;
+}
+
+export interface SessionView {
+  id: string;
+  status: SessionRow["status"];
+  expiresAt: Date;
+  localDate: string;
+  plannedCards: number;
+  cards: CardView[];
+  words: CardWord[];
+}
+
+/** Session cards in display order. */
+export const loadCards = (db: Database, sessionId: string) =>
+  db
+    .select()
+    .from(studySessionCard)
+    .where(eq(studySessionCard.sessionId, sessionId))
+    .orderBy(asc(studySessionCard.sortKey));
+
+/** First glosses for words, e.g. option meanings. */
+export async function glossesFor(
+  db: Database,
+  wordIds: number[]
+): Promise<Map<number, string | null>> {
+  const parts = await Promise.all(
+    chunks(wordIds).map((part) =>
+      db
+        .select({ gloss: glossOf(word), id: word.id })
+        .from(word)
+        .where(inArray(word.id, part))
+    )
+  );
+  const rows = parts.flat();
+  return new Map(rows.map((row) => [row.id, row.gloss]));
+}
+
+export function cardView(
+  card: CardRow,
+  glosses: Map<number, string | null>
+): CardView {
+  return {
+    answered: card.answeredAt !== null,
+    options:
+      card.options?.map((wordId) => ({
+        gloss: glosses.get(wordId) ?? null,
+      })) ?? null,
+    prompt: card.prompt,
+    seq: card.seq,
+    source: card.source,
+    wordId: card.wordId,
+  };
+}
+
+async function cardWords(
+  db: Database,
+  userId: string,
+  wordIds: number[]
+): Promise<CardWord[]> {
+  const relative = alias(word, "relative");
+  const own = alias(wordRoot, "own");
+  const family = alias(wordRoot, "family");
+  const out: CardWord[] = [];
+  for (const part of chunks(wordIds)) {
+    // oxlint-disable-next-line no-await-in-loop -- one batch per chunk of ids
+    const [words, senses, examples, relatives] = await db.batch([
+      db
+        .select({
+          animate: word.animate,
+          aspect: word.aspect,
+          gender: word.gender,
+          id: word.id,
+          lemma: word.lemma,
+          pos: word.pos,
+          slug: word.slug,
+          translit: word.translit,
+        })
+        .from(word)
+        .where(inArray(word.id, part)),
+      db
+        .select({ gloss: sense.gloss, wordId: sense.wordId })
+        .from(sense)
+        .where(
+          and(inArray(sense.wordId, part), lt(sense.position, CARD_SENSES))
+        )
+        .orderBy(asc(sense.wordId), asc(sense.position)),
+      db
+        .select({
+          en: sentence.en,
+          ru: sentence.ru,
+          wordId: sentenceWord.wordId,
+        })
+        .from(sentenceWord)
+        .innerJoin(
+          sentence,
+          and(
+            eq(sentence.id, sentenceWord.sentenceId),
+            eq(sentence.review, "approved")
+          )
+        )
+        .where(inArray(sentenceWord.wordId, part))
+        .orderBy(
+          sql`${sentence.sourceId} = 'tatoeba' desc`,
+          asc(sentence.maxRank),
+          asc(sentence.id)
+        ),
+      db
+        .select({
+          gloss: glossOf(relative),
+          lemma: relative.lemma,
+          slug: relative.slug,
+          wordId: own.wordId,
+        })
+        .from(own)
+        .innerJoin(
+          family,
+          and(
+            eq(family.rootId, own.rootId),
+            ne(family.wordId, own.wordId),
+            eq(family.review, "approved")
+          )
+        )
+        .innerJoin(
+          userWordState,
+          and(
+            eq(userWordState.wordId, family.wordId),
+            eq(userWordState.userId, userId),
+            eq(userWordState.phase, "review")
+          )
+        )
+        .innerJoin(
+          relative,
+          and(eq(relative.id, family.wordId), eq(relative.review, "approved"))
+        )
+        .where(and(inArray(own.wordId, part), eq(own.review, "approved")))
+        .orderBy(desc(userWordState.stability)),
+    ]);
+    for (const row of words) {
+      const example = examples.find((e) => e.wordId === row.id);
+      const known = relatives.find((r) => r.wordId === row.id);
+      out.push({
+        ...row,
+        example: example ? { en: example.en, ru: example.ru } : null,
+        knownRelative: known
+          ? { gloss: known.gloss, lemma: known.lemma, slug: known.slug }
+          : null,
+        senses: senses.filter((s) => s.wordId === row.id).map((s) => s.gloss),
+      });
+    }
+  }
+  return out;
+}
+
+export async function sessionView(
+  db: Database,
+  session: SessionRow
+): Promise<SessionView> {
+  const cards = await loadCards(db, session.id);
+  const optionIds = cards.flatMap((card) => card.options ?? []);
+  const wordIds = [...new Set(cards.map((card) => card.wordId))];
+  const [glosses, words] = await Promise.all([
+    glossesFor(db, [...new Set(optionIds)]),
+    cardWords(db, session.userId, wordIds),
+  ]);
+  return {
+    cards: cards.map((card) => cardView(card, glosses)),
+    expiresAt: session.expiresAt,
+    id: session.id,
+    localDate: session.localDate,
+    plannedCards: session.plannedCards,
+    status: session.status,
+    words,
+  };
+}

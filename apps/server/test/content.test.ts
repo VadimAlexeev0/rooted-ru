@@ -111,6 +111,25 @@ describe("content procedures", () => {
     expect(await searchSlugs("?!")).toEqual([]);
   });
 
+  it("give each search result its own word's gloss", async () => {
+    // Regression: the gloss subquery once bound to sense.id instead of the
+    // word's id, so results showed another word's meaning.
+    for (const query of ["read", "zamok", "exit", "walk"]) {
+      // oxlint-disable-next-line no-await-in-loop -- a few small queries
+      const results = (await call("words/search", { query })) as {
+        gloss: string | null;
+        slug: string;
+      }[];
+      for (const result of results) {
+        // oxlint-disable-next-line no-await-in-loop
+        const detail = (await call("words/get", { slug: result.slug })) as {
+          senses: { gloss: string }[];
+        };
+        expect(result.gloss).toBe(detail.senses[0]?.gloss ?? null);
+      }
+    }
+  });
+
   it("list and open collections", async () => {
     const list = await call("collections/list");
     expect(list).toEqual([

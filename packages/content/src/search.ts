@@ -114,3 +114,50 @@ export function glossTerms(gloss: string): string[] {
   }
   return [...terms];
 }
+
+export interface SearchRow {
+  kind: "russian" | "latin" | "english";
+  term: string;
+  weight: number;
+}
+
+/** What search terms are built from: the lemma, its forms and its senses. */
+export interface SearchableWord {
+  lemma: string;
+  forms: readonly { form: string }[];
+  senses: readonly { gloss: string }[];
+}
+
+/**
+ * The search_term rows for one word (see packages/db search_term): Russian
+ * keys of the lemma (weight 0) and forms (1), Latin keys of the lemma (0),
+ * and English terms of the first gloss (0) and the next three (2).
+ */
+export function searchTerms(word: SearchableWord): SearchRow[] {
+  const best = new Map<string, SearchRow>();
+  const add = (kind: SearchRow["kind"], term: string, weight: number) => {
+    if (!term) {
+      return;
+    }
+    const id = `${kind}:${term}`;
+    const existing = best.get(id);
+    if (!existing || existing.weight > weight) {
+      best.set(id, { kind, term, weight });
+    }
+  };
+  add("russian", russianKey(word.lemma), 0);
+  for (const form of word.forms) {
+    add("russian", russianKey(form.form), 1);
+  }
+  for (const key of russianLatinKeys(word.lemma)) {
+    add("latin", key, 0);
+  }
+  for (const [index, sense] of word.senses.slice(0, 4).entries()) {
+    for (const term of glossTerms(sense.gloss)) {
+      add("english", term, index === 0 ? 0 : 2);
+    }
+  }
+  return [...best.values()].toSorted((a, b) =>
+    `${a.kind}:${a.term}`.localeCompare(`${b.kind}:${b.term}`)
+  );
+}

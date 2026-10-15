@@ -224,10 +224,15 @@ function prefixOf(kind: "russian" | "latin" | "english", key: string) {
   );
 }
 
-export async function searchWords(db: Database, query: string, limit: number) {
+/**
+ * The search_term rows a query matches, and how well each matches: an exact
+ * match beats a prefix match, a lemma or main gloss beats a form or side
+ * gloss. Null when the query has nothing to search by.
+ */
+export function searchMatch(query: string) {
   const keys = searchKeys(query);
   if (keys.kind === "empty") {
-    return [];
+    return null;
   }
   const exact =
     keys.kind === "russian"
@@ -240,16 +245,23 @@ export async function searchWords(db: Database, query: string, limit: number) {
           keys.latin ? prefixOf("latin", keys.latin) : undefined,
           keys.english ? prefixOf("english", keys.english) : undefined
         );
-  // An exact match beats a prefix match; a lemma or main gloss beats a form
-  // or side gloss; then more frequent words first.
   const score = sql<number>`min(${searchTerm.weight} * 2 + case when ${exact} then 0 else 1 end)`;
+  return { score, where };
+}
+
+export async function searchWords(db: Database, query: string, limit: number) {
+  const match = searchMatch(query);
+  if (!match) {
+    return [];
+  }
+  // Best match first, then more frequent words.
   return await db
     .select(wordSummary)
     .from(searchTerm)
     .innerJoin(word, and(eq(word.id, searchTerm.wordId), approved))
-    .where(where)
+    .where(match.where)
     .groupBy(word.id)
-    .orderBy(score, asc(word.frequencyRank), asc(word.id))
+    .orderBy(match.score, asc(word.frequencyRank), asc(word.id))
     .limit(limit);
 }
 

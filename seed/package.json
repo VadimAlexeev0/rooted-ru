@@ -10,6 +10,7 @@
     "check-types": "tsc --noEmit",
     "content": "uv run --with-requirements requirements.txt scripts/build_content.py",
     "load": "tsx src/load.ts",
+    "make-admin": "tsx src/admin.ts",
     "sql": "tsx src/cli.ts",
     "test": "vitest run"
   },

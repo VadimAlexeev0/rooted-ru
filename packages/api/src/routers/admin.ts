@@ -1,0 +1,195 @@
+import { ASPECTS, GENDERS, PARTS_OF_SPEECH } from "@rooted-ru/content";
+import { REVIEW_STATES } from "@rooted-ru/db/schema/content";
+import { z } from "zod";
+
+import {
+  createCollection,
+  getAdminCollection,
+  listAdminCollections,
+  reorderCollections,
+  setCollectionWords,
+  updateCollection,
+} from "../admin/collections";
+import {
+  REVIEW_TARGETS,
+  getAdminWord,
+  listSentences,
+  listWords,
+  setReview,
+  setRootLinkReview,
+  setSenses,
+  updateSentence,
+  updateWord,
+} from "../admin/content";
+import { getLearner, listLearners } from "../admin/learners";
+import { adminOverview } from "../admin/overview";
+import { adminProcedure } from "../index";
+
+// Admin (plan §4, M8). Every procedure is an adminProcedure: the server
+// checks the role on each call.
+
+const id = z.number().int().min(1);
+const review = z.enum(REVIEW_STATES);
+const page = {
+  page: z.number().int().min(0).default(0),
+  pageSize: z.number().int().min(1).max(100).default(50),
+};
+const slug = z
+  .string()
+  .min(1)
+  .max(100)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+const collectionFields = {
+  description: z.string().max(500).nullable().optional(),
+  kind: z.enum(["theme", "situation"]),
+  slug,
+  starter: z.boolean(),
+  title: z.string().trim().min(1).max(100),
+};
+
+export const adminRouter = {
+  collections: {
+    create: adminProcedure
+      .input(
+        z.object({
+          ...collectionFields,
+          starter: collectionFields.starter.default(false),
+        })
+      )
+      .handler(({ context, input }) => createCollection(context.db, input)),
+    get: adminProcedure
+      .input(z.object({ id }))
+      .handler(({ context, input }) =>
+        getAdminCollection(context.db, input.id)
+      ),
+    list: adminProcedure.handler(({ context }) =>
+      listAdminCollections(context.db)
+    ),
+    /** Explore order: the listed sets first, in this order. */
+    reorder: adminProcedure
+      .input(z.object({ ids: z.array(id).min(1).max(200) }))
+      .handler(({ context, input }) =>
+        reorderCollections(context.db, input.ids)
+      ),
+    setWords: adminProcedure
+      .input(z.object({ id, wordIds: z.array(id).max(500) }))
+      .handler(({ context, input }) =>
+        setCollectionWords(context.db, input.id, input.wordIds)
+      ),
+    update: adminProcedure
+      .input(
+        z.object({
+          id,
+          patch: z.object(collectionFields).partial(),
+        })
+      )
+      .handler(({ context, input }) =>
+        updateCollection(context.db, input.id, input.patch)
+      ),
+  },
+  learners: {
+    get: adminProcedure
+      .input(z.object({ userId: z.string().min(1).max(100) }))
+      .handler(({ context, input }) =>
+        getLearner(context.db, input.userId, new Date())
+      ),
+    list: adminProcedure
+      .input(z.object({ ...page, query: z.string().max(100).optional() }))
+      .handler(({ context, input }) => listLearners(context.db, input)),
+  },
+  overview: adminProcedure.handler(({ context }) =>
+    adminOverview(context.db, new Date())
+  ),
+  /** Approve or reject rows in bulk. */
+  review: adminProcedure
+    .input(
+      z.object({
+        ids: z.array(id).min(1).max(500),
+        review,
+        target: z.enum(REVIEW_TARGETS),
+      })
+    )
+    .handler(({ context, input }) =>
+      setReview(context.db, input.target, input.ids, input.review)
+    ),
+  rootLinks: {
+    review: adminProcedure
+      .input(z.object({ review, rootId: id, wordId: id }))
+      .handler(({ context, input }) =>
+        setRootLinkReview(context.db, input.wordId, input.rootId, input.review)
+      ),
+  },
+  sentences: {
+    list: adminProcedure
+      .input(z.object({ ...page, review: review.optional() }))
+      .handler(({ context, input }) => listSentences(context.db, input)),
+    update: adminProcedure
+      .input(
+        z.object({
+          en: z.string().trim().min(1).max(1000).optional(),
+          id,
+          ru: z.string().trim().min(1).max(1000).optional(),
+        })
+      )
+      .handler(({ context, input }) =>
+        updateSentence(context.db, input.id, { en: input.en, ru: input.ru })
+      ),
+  },
+  words: {
+    get: adminProcedure
+      .input(z.object({ id }))
+      .handler(({ context, input }) => getAdminWord(context.db, input.id)),
+    list: adminProcedure
+      .input(
+        z.object({
+          ...page,
+          held: z.boolean().optional(),
+          pos: z.enum(PARTS_OF_SPEECH).optional(),
+          query: z.string().max(100).optional(),
+          review: review.optional(),
+        })
+      )
+      .handler(({ context, input }) => listWords(context.db, input)),
+    /** Replace the senses with this list, in order. */
+    setSenses: adminProcedure
+      .input(
+        z.object({
+          senses: z
+            .array(
+              z.object({
+                gloss: z.string().trim().min(1).max(300),
+                id: id.optional(),
+                labels: z.array(z.string().trim().min(1).max(50)).max(10),
+              })
+            )
+            .min(1)
+            .max(30),
+          wordId: id,
+        })
+      )
+      .handler(({ context, input }) =>
+        setSenses(context.db, input.wordId, input.senses)
+      ),
+    update: adminProcedure
+      .input(
+        z.object({
+          id,
+          patch: z
+            .object({
+              animate: z.boolean().nullable(),
+              aspect: z.enum(ASPECTS).nullable(),
+              gender: z.enum(GENDERS).nullable(),
+              heldReason: z.string().max(100).nullable(),
+              ipa: z.string().max(100).nullable(),
+              lemma: z.string().trim().min(1).max(100),
+              pos: z.enum(PARTS_OF_SPEECH),
+              translit: z.string().trim().min(1).max(100),
+            })
+            .partial(),
+        })
+      )
+      .handler(({ context, input }) =>
+        updateWord(context.db, input.id, input.patch)
+      ),
+  },
+};

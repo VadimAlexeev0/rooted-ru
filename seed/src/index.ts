@@ -1,4 +1,4 @@
 export { credits } from "./credits";
-export { assignSlugs, buildSeedSql, literal, searchTerms } from "./sql";
-export type { BuildOptions, SearchRow } from "./sql";
+export { assignSlugs, buildSeedSql, literal } from "./sql";
+export type { BuildOptions } from "./sql";
 export type * from "./types";

@@ -23,9 +23,27 @@ export default function UserMenu() {
 
   if (!session) {
     return (
-      <Link to="/login">
-        <Button variant="outline">Sign In</Button>
-      </Link>
+      <Button
+        nativeButton={false}
+        render={<Link to="/login" />}
+        variant="outline"
+      >
+        Sign in
+      </Button>
+    );
+  }
+
+  // A guest keeps their progress by creating an account (it moves over).
+  if (session.user.isAnonymous) {
+    return (
+      <Button
+        nativeButton={false}
+        render={<Link to="/login" />}
+        size="sm"
+        variant="outline"
+      >
+        Save your progress
+      </Button>
     );
   }
 
@@ -36,24 +54,26 @@ export default function UserMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent className="bg-card">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>My Account</DropdownMenuLabel>
+          <DropdownMenuLabel>{session.user.email}</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem>{session.user.email}</DropdownMenuItem>
+          {session.user.role === "admin" ? (
+            <DropdownMenuItem onClick={() => navigate({ to: "/admin" })}>
+              Admin
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
-            variant="destructive"
             onClick={() => {
-              authClient.signOut({
+              void authClient.signOut({
                 fetchOptions: {
                   onSuccess: () => {
-                    navigate({
-                      to: "/",
-                    });
+                    void navigate({ to: "/" });
                   },
                 },
               });
             }}
+            variant="destructive"
           >
-            Sign Out
+            Sign out
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>

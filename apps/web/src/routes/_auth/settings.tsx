@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
+import { Devices } from "@/components/devices";
 import { OptionGroup } from "@/components/option-group";
 import { PalettePicker } from "@/components/palette-picker";
 import { analytics } from "@/lib/analytics";
@@ -82,22 +83,30 @@ function Account() {
     );
   }
   return (
-    <Section title="Account">
-      <p>
-        Signed in as <span className="font-medium">{session.user.email}</span>
-      </p>
-      <Button
-        className="justify-self-start"
-        onClick={async () => {
-          await authClient.signOut();
-          analytics().reset();
-          await navigate({ to: "/" });
-        }}
-        variant="outline"
-      >
-        Sign out
-      </Button>
-    </Section>
+    <>
+      <Section title="Account">
+        <p>
+          Signed in as <span className="font-medium">{session.user.email}</span>
+        </p>
+        <Button
+          className="justify-self-start"
+          onClick={async () => {
+            await authClient.signOut();
+            analytics().reset();
+            await navigate({ to: "/" });
+          }}
+          variant="outline"
+        >
+          Sign out
+        </Button>
+      </Section>
+      <Section title="Devices">
+        <p className="text-muted-foreground">
+          Everywhere you’re signed in to this account.
+        </p>
+        <Devices />
+      </Section>
+    </>
   );
 }
 

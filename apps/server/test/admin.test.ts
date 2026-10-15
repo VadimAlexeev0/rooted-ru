@@ -1,0 +1,248 @@
+import { credits } from "@rooted-ru/seed";
+import { fixtureContent } from "@rooted-ru/seed/fixtures";
+import { buildSeedSql } from "@rooted-ru/seed/sql";
+import { env, exports } from "cloudflare:workers";
+import { beforeAll, describe, expect, it } from "vitest";
+
+// Admin procedures (M8) against a local D1: role checks, the content editor,
+// review, curated sets and the learners view.
+
+const ORIGIN = "http://localhost:3001";
+const BASE = "http://localhost:3000";
+
+let admin = "";
+let learner = "";
+let learnerId = "";
+
+function post(pathname: string, json: unknown, cookie: string) {
+  return exports.default.fetch(`${BASE}${pathname}`, {
+    body: JSON.stringify(pathname.startsWith("/rpc/") ? { json } : json),
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: cookie,
+      Origin: ORIGIN,
+    },
+    method: "POST",
+  });
+}
+
+async function signIn(): Promise<string> {
+  const response = await post("/api/auth/sign-in/anonymous", {}, "");
+  expect(response.status).toBe(200);
+  return response.headers
+    .getSetCookie()
+    .map((value: string) => value.split(";")[0])
+    .join("; ");
+}
+
+async function rpc(cookie: string, path: string, json: unknown = {}) {
+  const response = await post(`/rpc/${path}`, json, cookie);
+  const body = (await response.json()) as { json: unknown };
+  return { body: body.json as never, status: response.status };
+}
+
+async function statusOf(cookie: string, path: string, json: unknown = {}) {
+  const response = await rpc(cookie, path, json);
+  return response.status;
+}
+
+async function call<T>(cookie: string, path: string, json: unknown = {}) {
+  const { body, status } = await rpc(cookie, path, json);
+  expect(status, JSON.stringify(body)).toBe(200);
+  return body as T;
+}
+
+interface WordList {
+  items: { id: number; slug: string; review: string; heldReason: string }[];
+  total: number;
+}
+
+async function wordId(slug: string): Promise<number> {
+  const row = await env.DB.prepare("select id from word where slug = ?")
+    .bind(slug)
+    .first<{ id: number }>();
+  if (!row) {
+    throw new Error(`no word ${slug}`);
+  }
+  return row.id;
+}
+
+beforeAll(async () => {
+  const statements = buildSeedSql(fixtureContent(), credits, {
+    approve: true,
+    run: "test",
+  });
+  await env.DB.batch(statements.map((statement) => env.DB.prepare(statement)));
+
+  admin = await signIn();
+  learner = await signIn();
+  const me = await call<{ id: string }>(admin, "me");
+  await env.DB.prepare("update user set role = 'admin' where id = ?")
+    .bind(me.id)
+    .run();
+  ({ id: learnerId } = await call<{ id: string }>(learner, "me"));
+});
+
+describe("admin procedures", () => {
+  it("are for admins only", async () => {
+    expect(await statusOf(learner, "admin/overview")).toBe(403);
+    expect(await statusOf("", "admin/overview")).toBe(401);
+    expect(await call(admin, "me")).toMatchObject({ isAdmin: true });
+  });
+
+  it("count review queues and learners", async () => {
+    const overview = await call<{
+      words: { approved: number; held: number };
+      learners: { total: number };
+    }>(admin, "admin/overview");
+    expect(overview.words.approved).toBeGreaterThan(5);
+    expect(overview.learners.total).toBeGreaterThanOrEqual(2);
+  });
+
+  it("list and search words in every review state", async () => {
+    const all = await call<WordList>(admin, "admin/words/list", {
+      pageSize: 3,
+    });
+    expect(all.items).toHaveLength(3);
+    expect(all.total).toBeGreaterThan(3);
+
+    const found = await call<WordList>(admin, "admin/words/list", {
+      query: "книгу",
+    });
+    expect(found.items.map((w) => w.slug)).toEqual(["kniga"]);
+
+    const held = await call<WordList>(admin, "admin/words/list", {
+      held: true,
+    });
+    expect(held.items.map((w) => w.slug)).toEqual(["moskva"]);
+  });
+
+  it("approve a held word so learners see it", async () => {
+    const id = await wordId("moskva");
+    expect(await statusOf(learner, "words/get", { slug: "moskva" })).toBe(404);
+    await call(admin, "admin/review", {
+      ids: [id],
+      review: "approved",
+      target: "word",
+    });
+    expect(await statusOf(learner, "words/get", { slug: "moskva" })).toBe(200);
+
+    await call(admin, "admin/review", {
+      ids: [id],
+      review: "rejected",
+      target: "word",
+    });
+    expect(await statusOf(learner, "words/get", { slug: "moskva" })).toBe(404);
+  });
+
+  it("edit senses, keep ids, and rebuild search", async () => {
+    const id = await wordId("kniga");
+    const before = await call<{ senses: { id: number; gloss: string }[] }>(
+      admin,
+      "admin/words/get",
+      { id }
+    );
+    const [book] = before.senses;
+    await call(admin, "admin/words/setSenses", {
+      senses: [
+        { gloss: "volume", labels: ["literary"] },
+        { gloss: "book", id: book?.id, labels: [] },
+      ],
+      wordId: id,
+    });
+    const after = await call<{
+      editedAt: string | null;
+      senses: { id: number; gloss: string; labels: string[] }[];
+    }>(admin, "admin/words/get", { id });
+    expect(after.senses.map((s) => s.gloss)).toEqual(["volume", "book"]);
+    expect(after.senses[1]?.id).toBe(book?.id);
+    expect(after.editedAt).not.toBeNull();
+
+    const search = await call<{ slug: string }[]>(learner, "words/search", {
+      query: "volume",
+    });
+    expect(search.map((w) => w.slug)).toContain("kniga");
+
+    const bad = await rpc(admin, "admin/words/setSenses", {
+      senses: [{ gloss: "x", id: 999_999, labels: [] }],
+      wordId: id,
+    });
+    expect(bad.status).toBe(400);
+  });
+
+  it("edit a lemma and find it by the new spelling", async () => {
+    const id = await wordId("vykhod");
+    await call(admin, "admin/words/update", {
+      id,
+      patch: { lemma: "вы́ходъ" },
+    });
+    const found = await call<WordList>(admin, "admin/words/list", {
+      query: "выходъ",
+    });
+    expect(found.items.map((w) => w.id)).toEqual([id]);
+    await call(admin, "admin/words/update", { id, patch: { lemma: "вы́ход" } });
+  });
+
+  it("create, fill and order a curated set", async () => {
+    const created = await call<{ id: number }>(
+      admin,
+      "admin/collections/create",
+      { kind: "situation", slug: "at-the-station", title: "At the station" }
+    );
+    const ids = [await wordId("vykhod"), await wordId("khodit")];
+    await call(admin, "admin/collections/setWords", {
+      id: created.id,
+      wordIds: ids,
+    });
+    const set = await call<{ review: string; words: { id: number }[] }>(
+      admin,
+      "admin/collections/get",
+      { id: created.id }
+    );
+    expect(set.review).toBe("pending");
+    expect(set.words.map((w) => w.id)).toEqual(ids);
+
+    // Pending sets stay hidden from learners until approved.
+    const hidden = await call<{ slug: string }[]>(learner, "collections/list");
+    expect(hidden.map((c) => c.slug)).not.toContain("at-the-station");
+    await call(admin, "admin/review", {
+      ids: [created.id],
+      review: "approved",
+      target: "collection",
+    });
+
+    const list = await call<{ id: number }[]>(admin, "admin/collections/list");
+    await call(admin, "admin/collections/reorder", {
+      ids: [
+        created.id,
+        ...list.map((c) => c.id).filter((i) => i !== created.id),
+      ],
+    });
+    const visible = await call<{ slug: string }[]>(learner, "collections/list");
+    expect(visible[0]?.slug).toBe("at-the-station");
+
+    const taken = await rpc(admin, "admin/collections/create", {
+      kind: "theme",
+      slug: "at-the-station",
+      title: "Again",
+    });
+    expect(taken.status).toBe(409);
+  });
+
+  it("show learners and their progress", async () => {
+    const list = await call<{ items: { id: string }[]; total: number }>(
+      admin,
+      "admin/learners/list",
+      {}
+    );
+    expect(list.items.map((l) => l.id)).toContain(learnerId);
+
+    const detail = await call<{
+      wordsStudied: number;
+      stages: Record<string, number>;
+      user: { id: string };
+    }>(admin, "admin/learners/get", { userId: learnerId });
+    expect(detail.user.id).toBe(learnerId);
+    expect(detail.wordsStudied).toBe(0);
+  });
+});

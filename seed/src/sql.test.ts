@@ -1,10 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
 
+import { searchTerms } from "@rooted-ru/content";
 import { describe, expect, it } from "vitest";
 
 import { credits } from "./credits";
 import { fixtureContent } from "./fixtures";
-import { assignSlugs, buildSeedSql, literal, searchTerms } from "./sql";
+import { assignSlugs, buildSeedSql, literal } from "./sql";
 import { migratedDb } from "./sqlite";
 
 function seed(db: DatabaseSync, run: string, approve = false) {

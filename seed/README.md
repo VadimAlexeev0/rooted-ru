@@ -22,6 +22,16 @@ Sources and decisions: [`docs/seed-sources.md`](../docs/seed-sources.md).
 
 Snapshots live in the `rooted-ru-seed` R2 bucket under `seed/<id>/<date>/<file>`. The bucket is declared in `packages/infra` and retained when a stage is destroyed, so older commits can always be re-seeded.
 
+## Making an admin
+
+Admin screens (`/admin`) need an account with the admin role, and no credentials live in the repo. Sign up in the app, then run, with the same Cloudflare credentials as the load:
+
+```sh
+pnpm --filter @rooted-ru/seed make-admin --database rooted-ru-database-dev- --email you@example.com
+```
+
+`--revoke` takes the role away. After that, admins can promote others from the Learners screen.
+
 ## Running it locally
 
 Needs Python 3.11+, [uv](https://docs.astral.sh/uv/), and a Cloudflare token for R2 (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`).

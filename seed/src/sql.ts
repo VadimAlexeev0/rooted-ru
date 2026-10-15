@@ -1,10 +1,4 @@
-import {
-  glossTerms,
-  russianKey,
-  russianLatinKeys,
-  stripStress,
-  transliterate,
-} from "@rooted-ru/content";
+import { searchTerms, stripStress, transliterate } from "@rooted-ru/content";
 
 import type { Credit, SeedContent, SeedWord } from "./types";
 
@@ -111,42 +105,6 @@ export function assignSlugs(words: SeedWord[]): Map<string, string> {
     slugs.set(word.key, slug);
   }
   return slugs;
-}
-
-export interface SearchRow {
-  kind: "russian" | "latin" | "english";
-  term: string;
-  weight: number;
-}
-
-/** The search_term rows for one word; see packages/db search_term. */
-export function searchTerms(word: SeedWord): SearchRow[] {
-  const best = new Map<string, SearchRow>();
-  const add = (kind: SearchRow["kind"], term: string, weight: number) => {
-    if (!term) {
-      return;
-    }
-    const id = `${kind}:${term}`;
-    const existing = best.get(id);
-    if (!existing || existing.weight > weight) {
-      best.set(id, { kind, term, weight });
-    }
-  };
-  add("russian", russianKey(word.lemma), 0);
-  for (const form of word.forms) {
-    add("russian", russianKey(form.form), 1);
-  }
-  for (const key of russianLatinKeys(word.lemma)) {
-    add("latin", key, 0);
-  }
-  for (const [index, sense] of word.senses.slice(0, 4).entries()) {
-    for (const term of glossTerms(sense.gloss)) {
-      add("english", term, index === 0 ? 0 : 2);
-    }
-  }
-  return [...best.values()].toSorted((a, b) =>
-    `${a.kind}:${a.term}`.localeCompare(`${b.kind}:${b.term}`)
-  );
 }
 
 export function buildSeedSql(

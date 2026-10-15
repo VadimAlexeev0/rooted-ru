@@ -24,6 +24,15 @@ export const MEMORY_PHASES = ["learning", "review", "relearning"] as const;
 export const SESSION_LENGTHS = ["short", "standard", "long"] as const;
 export const STARTING_POINTS = ["none", "basics", "conversational"] as const;
 export const CYRILLIC_LEVELS = ["yes", "little", "no"] as const;
+/** "Why Russian?" from onboarding; picks a starter set and the plan's copy. */
+export const MOTIVATIONS = [
+  "travel",
+  "family",
+  "partner",
+  "work",
+  "culture",
+  "curious",
+] as const;
 export const SESSION_STATUSES = ["active", "completed", "expired"] as const;
 export const CARD_PROMPTS = ["intro", "check", "recall"] as const;
 export const CARD_SOURCES = ["due", "new", "repeat"] as const;
@@ -68,6 +77,10 @@ const wordId = () =>
  * session start, so a learner who never studies has no row.
  */
 export const learnerProfile = sqliteTable("learner_profile", {
+  /** Days the learner pledged in onboarding ("Commit to 7 days"). */
+  commitDays: integer("commit_days"),
+  /** Local date (YYYY-MM-DD) the pledge started; day 1 of it. */
+  committedOn: text("committed_on"),
   createdAt: createdAt(),
   /** "Can you read Cyrillic?" from onboarding; "no" offers the alphabet. */
   cyrillic: text("cyrillic", { enum: CYRILLIC_LEVELS }),
@@ -76,6 +89,7 @@ export const learnerProfile = sqliteTable("learner_profile", {
   /** Level estimate (study-engine LevelEstimate): log of the frontier rank. */
   levelSignals: integer("level_signals").notNull().default(0),
   levelTheta: real("level_theta"),
+  motivation: text("motivation", { enum: MOTIVATIONS }),
   /** Set when the learner finishes (or skips) onboarding. */
   onboardedAt: integer("onboarded_at", { mode: "timestamp_ms" }),
   sessionLength: text("session_length", { enum: SESSION_LENGTHS })

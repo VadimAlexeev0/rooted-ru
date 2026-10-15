@@ -1,10 +1,16 @@
 import type { Database } from "@rooted-ru/db";
-import { learnerProfile } from "@rooted-ru/db/schema/study";
-import type { CYRILLIC_LEVELS } from "@rooted-ru/db/schema/study";
+import { collection, collectionWord, word } from "@rooted-ru/db/schema/content";
+import {
+  learnerProfile,
+  studyQueue,
+  userWordState,
+} from "@rooted-ru/db/schema/study";
+import type { CYRILLIC_LEVELS, MOTIVATIONS } from "@rooted-ru/db/schema/study";
 import { frontierRank } from "@rooted-ru/study-engine";
 import type { SessionLength, StartingPoint } from "@rooted-ru/study-engine";
-import { eq } from "drizzle-orm";
+import { and, asc, eq, max, sql } from "drizzle-orm";
 
+import { approvedWord } from "./plan";
 import { configFor, defaultProfile, levelOf, loadProfile } from "./state";
 
 // The learner's onboarding answers and study settings (product spec §7.1,
@@ -12,12 +18,28 @@ import { configFor, defaultProfile, levelOf, loadProfile } from "./state";
 // a settings change or the first session.
 
 export type Cyrillic = (typeof CYRILLIC_LEVELS)[number];
+export type Motivation = (typeof MOTIVATIONS)[number];
+
+/** The Explore set each motivation starts from. */
+const STARTER_SETS: Record<Motivation, string> = {
+  culture: "music",
+  curious: "time",
+  family: "family",
+  partner: "feelings",
+  travel: "getting-around",
+  work: "jobs",
+};
+/** Starter words queued from that set: enough to colour the first rounds. */
+const STARTER_WORDS = 5;
 
 export interface ProfileView {
   /** False until onboarding is finished or skipped. */
   onboarded: boolean;
   cyrillic: Cyrillic | null;
   startingPoint: StartingPoint | null;
+  motivation: Motivation | null;
+  /** The onboarding pledge: "Commit to 7 days" from `startedOn`. */
+  commitment: { days: number; startedOn: string } | null;
   dailyGoal: number;
   sessionLength: SessionLength;
   targetRecall: number;
@@ -40,11 +62,16 @@ export async function getProfile(
   const profile = (await loadProfile(db, userId)) ?? defaultProfile(userId);
   const level = levelOf(profile, configFor(profile));
   return {
+    commitment:
+      profile.commitDays && profile.committedOn
+        ? { days: profile.commitDays, startedOn: profile.committedOn }
+        : null,
     cyrillic: profile.cyrillic,
     dailyGoal: profile.dailyGoal,
     level: level
       ? { frontier: frontierRank(level), signals: level.signals }
       : null,
+    motivation: profile.motivation,
     onboarded: profile.onboardedAt !== null,
     sessionLength: profile.sessionLength,
     startingPoint: profile.startingPoint,
@@ -65,8 +92,56 @@ async function upsert(
 }
 
 /**
+ * Queues the most common unstudied words of the motivation's starter set,
+ * so the first rounds feel like theirs. Level-based new words follow.
+ */
+async function queueStarterWords(
+  db: Database,
+  userId: string,
+  motivation: Motivation
+) {
+  const unstudied = sql`not exists (select 1 from ${userWordState} s where s.user_id = ${userId} and s.word_id = ${word.id})`;
+  const [picks, [last]] = await db.batch([
+    db
+      .select({ wordId: word.id })
+      .from(collectionWord)
+      .innerJoin(
+        collection,
+        and(
+          eq(collection.id, collectionWord.collectionId),
+          eq(collection.slug, STARTER_SETS[motivation]),
+          eq(collection.review, "approved")
+        )
+      )
+      .innerJoin(word, and(eq(word.id, collectionWord.wordId), approvedWord))
+      .where(unstudied)
+      .orderBy(asc(word.frequencyRank))
+      .limit(STARTER_WORDS),
+    db
+      .select({ position: max(studyQueue.position) })
+      .from(studyQueue)
+      .where(eq(studyQueue.userId, userId)),
+  ]);
+  if (picks.length === 0) {
+    return;
+  }
+  const start = (last?.position ?? 0) + 1;
+  await db
+    .insert(studyQueue)
+    .values(
+      picks.map((pick, index) => ({
+        position: start + index,
+        userId,
+        wordId: pick.wordId,
+      }))
+    )
+    .onConflictDoNothing();
+}
+
+/**
  * Onboarding answers (§7.1). The starting point only seeds the level
  * estimate, so it never overwrites an estimate that answers have moved.
+ * A pledge starts on the learner's local `today`.
  */
 export async function onboard(
   db: Database,
@@ -76,10 +151,23 @@ export async function onboard(
     startingPoint: StartingPoint;
     dailyGoal: number;
     timeZone: string;
+    motivation?: Motivation;
+    commitDays?: number;
   },
-  now: Date
+  now: Date,
+  today: string
 ): Promise<ProfileView> {
-  await upsert(db, userId, { ...input, onboardedAt: now });
+  const { commitDays, motivation, ...answers } = input;
+  const existing = await loadProfile(db, userId);
+  await upsert(db, userId, {
+    ...answers,
+    ...(commitDays ? { commitDays, committedOn: today } : {}),
+    ...(motivation ? { motivation } : {}),
+    onboardedAt: now,
+  });
+  if (motivation && !existing?.onboardedAt) {
+    await queueStarterWords(db, userId, motivation);
+  }
   return getProfile(db, userId);
 }
 

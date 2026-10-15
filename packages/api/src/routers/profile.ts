@@ -10,7 +10,7 @@ import {
   updateSettings,
 } from "../study/profile";
 import { progress, stageWords } from "../study/progress";
-import { isTimeZone } from "../study/time";
+import { isTimeZone, localDate } from "../study/time";
 
 // Onboarding, settings, progress and account deletion (M6). Every procedure
 // acts on the signed-in learner only.
@@ -24,6 +24,15 @@ const startingPoint = z.enum(["none", "basics", "conversational"]);
 const dailyGoal = z.number().int().min(1).max(3);
 const sessionLength = z.enum(["short", "standard", "long"]);
 const targetRecall = z.number().min(0.8).max(0.95);
+const motivation = z.enum([
+  "travel",
+  "family",
+  "partner",
+  "work",
+  "culture",
+  "curious",
+]);
+const commitDays = z.number().int().min(3).max(30);
 
 export const profileRouter = {
   /** "Delete account": type DELETE to confirm; learning data goes too. */
@@ -36,10 +45,26 @@ export const profileRouter = {
     getProfile(context.db, context.session.user.id)
   ),
   onboard: protectedProcedure
-    .input(z.object({ cyrillic, dailyGoal, startingPoint, timeZone }))
-    .handler(({ context, input }) =>
-      onboard(context.db, context.session.user.id, input, new Date())
-    ),
+    .input(
+      z.object({
+        commitDays: commitDays.optional(),
+        cyrillic,
+        dailyGoal,
+        motivation: motivation.optional(),
+        startingPoint,
+        timeZone,
+      })
+    )
+    .handler(({ context, input }) => {
+      const now = new Date();
+      return onboard(
+        context.db,
+        context.session.user.id,
+        input,
+        now,
+        localDate(now, input.timeZone)
+      );
+    }),
   resetLevel: protectedProcedure.handler(({ context }) =>
     resetLevel(context.db, context.session.user.id)
   ),

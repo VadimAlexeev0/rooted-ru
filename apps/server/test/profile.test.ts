@@ -168,6 +168,46 @@ describe("onboarding and settings", () => {
     expect(today.goal.target).toBe(2);
   });
 
+  it("record the pledge and motivation, and queue starter words", async () => {
+    // The fixture's one set stands in for the culture starter set.
+    await env.DB.prepare(
+      "update collection set slug = 'music' where slug = 'books'"
+    ).run();
+    try {
+      const cookie = await newLearner();
+      const profile = await call<
+        Profile & {
+          motivation: string | null;
+          commitment: { days: number; startedOn: string } | null;
+        }
+      >(cookie, "profile/onboard", {
+        commitDays: 7,
+        cyrillic: "yes",
+        dailyGoal: 1,
+        motivation: "culture",
+        startingPoint: "none",
+        timeZone: TIME_ZONE,
+      });
+      expect(profile.motivation).toBe("culture");
+      expect(profile.commitment?.days).toBe(7);
+
+      const today = await call<{
+        commitment: { day: number; days: number; studiedDays: number } | null;
+        next: { deck: { preview: { lemma: string }[] } } | null;
+      }>(cookie, "study/today", { timeZone: TIME_ZONE });
+      expect(today.commitment).toEqual({ day: 1, days: 7, studiedDays: 0 });
+      // Starter words come first among the round's new words.
+      const first = today.next?.deck.preview.map((item) => item.lemma) ?? [];
+      expect(first.slice(0, 3).toSorted()).toEqual(
+        ["кни́га", "прочита́ть", "чита́ть"].toSorted()
+      );
+    } finally {
+      await env.DB.prepare(
+        "update collection set slug = 'books' where slug = 'music'"
+      ).run();
+    }
+  });
+
   it("let a learner skip onboarding", async () => {
     const cookie = await newLearner();
     const profile = await call<Profile>(cookie, "profile/skipOnboarding", {

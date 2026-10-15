@@ -185,6 +185,36 @@ describe("study sessions", () => {
     }
   });
 
+  it("preview the round's deck on Today, headwords only", async () => {
+    const cookie = await newLearner();
+    interface Deck {
+      words: number;
+      preview: { lemma: string; isNew: boolean; gloss?: unknown }[];
+    }
+    const before = await call<{ next: { deck: Deck } | null }>(
+      cookie,
+      "study/today",
+      { timeZone: TIME_ZONE }
+    );
+    expect(before.next?.deck.words).toBeGreaterThan(0);
+    expect(before.next?.deck.preview.length).toBeGreaterThan(0);
+    expect(before.next?.deck.preview.length).toBeLessThanOrEqual(6);
+    expect(before.next?.deck.preview.every((item) => item.isNew)).toBe(true);
+    expect(before.next?.deck.preview.some((item) => "gloss" in item)).toBe(
+      false
+    );
+
+    const session = await start(cookie);
+    const during = await call<{
+      activeSession: { remaining: number; deck: Deck } | null;
+    }>(cookie, "study/today", { timeZone: TIME_ZONE });
+    expect(during.activeSession?.deck.words).toBe(
+      new Set(session.cards.map((card) => card.wordId)).size
+    );
+    const first = session.words.find((w) => w.id === session.cards[0]?.wordId);
+    expect(during.activeSession?.deck.preview[0]?.lemma).toBe(first?.lemma);
+  });
+
   it("return the same session for the same id, and only one per learner", async () => {
     const cookie = await newLearner();
     const first = await start(cookie);

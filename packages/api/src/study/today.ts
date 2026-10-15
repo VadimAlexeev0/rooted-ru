@@ -8,7 +8,18 @@ import {
   userWordState,
 } from "@rooted-ru/db/schema/study";
 import { recallToday } from "@rooted-ru/study-engine";
-import { and, count, desc, eq, gte, max, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  max,
+  sql,
+} from "drizzle-orm";
 
 import { glossOf } from "../gloss";
 import { notFound } from "./errors";
@@ -23,17 +34,34 @@ const DAY_MS = 86_400_000;
 const STREAK_DAYS = 400;
 const WATCH_DAYS = 14;
 const WATCH_COUNT = 3;
+/** Headwords Today shows from the round's deck. */
+const DECK_PREVIEW = 6;
+
+/**
+ * The round as a deck: its distinct words in order, headwords only. Meanings
+ * stay out, since showing them would give reviews away.
+ */
+export interface Deck {
+  words: number;
+  preview: { lemma: string; isNew: boolean }[];
+}
 
 export interface TodayView {
   date: string;
   /** The running session, for "Continue (8 left)". */
-  activeSession: { id: string; remaining: number; total: number } | null;
+  activeSession: {
+    id: string;
+    remaining: number;
+    total: number;
+    deck: Deck;
+  } | null;
   /** What Start would build: "12 reviews · 6 new · about 5 min". */
   next: {
     reviews: number;
     learning: number;
     newWords: number;
     estimatedMinutes: number;
+    deck: Deck;
   } | null;
   goal: { target: number; done: number };
   streak: number;
@@ -41,8 +69,70 @@ export interface TodayView {
   week: { date: string; studied: boolean }[];
   recallToday: number;
   studiedWords: number;
+  /**
+   * The onboarding pledge while it runs: "Day 3 of 7", with the days of it
+   * the learner studied. Null once it's over or if they never pledged.
+   */
+  commitment: { day: number; days: number; studiedDays: number } | null;
   /** Words the learner recently forgot. */
   wordsToWatch: { slug: string; lemma: string; gloss: string | null }[];
+}
+
+/** "Day 3 of 7" while the onboarding pledge runs, else null. */
+function pledgeProgress(
+  profile: { commitDays: number | null; committedOn: string | null },
+  date: string,
+  studied: ReadonlySet<string>
+): TodayView["commitment"] {
+  const { commitDays, committedOn } = profile;
+  if (!(commitDays && committedOn)) {
+    return null;
+  }
+  const day =
+    Math.round(
+      (Date.parse(`${date}T00:00:00Z`) -
+        Date.parse(`${committedOn}T00:00:00Z`)) /
+        DAY_MS
+    ) + 1;
+  if (day < 1 || day > commitDays) {
+    return null;
+  }
+  let studiedDays = 0;
+  for (let offset = 0; offset < day; offset += 1) {
+    if (studied.has(addLocalDays(committedOn, offset))) {
+      studiedDays += 1;
+    }
+  }
+  return { day, days: commitDays, studiedDays };
+}
+
+async function deckOf(
+  db: Database,
+  cards: readonly { wordId: number; isNew: boolean }[]
+): Promise<Deck> {
+  const order = new Map<number, boolean>();
+  for (const card of cards) {
+    if (!order.has(card.wordId)) {
+      order.set(card.wordId, card.isNew);
+    }
+  }
+  const ids = [...order.keys()].slice(0, DECK_PREVIEW);
+  const rows =
+    ids.length > 0
+      ? await db
+          .select({ id: word.id, lemma: word.lemma })
+          .from(word)
+          .where(and(inArray(word.id, ids), approvedWord))
+      : [];
+  const lemmas = new Map(rows.map((row) => [row.id, row.lemma]));
+  const preview: Deck["preview"] = [];
+  for (const id of ids) {
+    const lemma = lemmas.get(id);
+    if (lemma) {
+      preview.push({ isNew: order.get(id) === true, lemma });
+    }
+  }
+  return { preview, words: order.size };
 }
 
 /**
@@ -114,7 +204,27 @@ export async function today(
       })
       .from(studySessionCard)
       .where(eq(studySessionCard.sessionId, running.id));
+    const left = await db
+      .select({
+        source: studySessionCard.source,
+        wordId: studySessionCard.wordId,
+      })
+      .from(studySessionCard)
+      .where(
+        and(
+          eq(studySessionCard.sessionId, running.id),
+          isNull(studySessionCard.answeredAt)
+        )
+      )
+      .orderBy(asc(studySessionCard.sortKey));
     activeSession = {
+      deck: await deckOf(
+        db,
+        left.map((card) => ({
+          isNew: card.source === "new",
+          wordId: card.wordId,
+        }))
+      ),
       id: running.id,
       remaining: totals?.remaining ?? 0,
       total: totals?.total ?? 0,
@@ -128,6 +238,13 @@ export async function today(
     next =
       built.cards.length > 0
         ? {
+            deck: await deckOf(
+              db,
+              built.cards.map((card) => ({
+                isNew: card.source === "new",
+                wordId: Number(card.wordId),
+              }))
+            ),
             estimatedMinutes: composition.estimatedMinutes,
             learning: composition.learning,
             newWords: composition.newWords,
@@ -158,8 +275,11 @@ export async function today(
     }
   }
 
+  const commitment = pledgeProgress(profile, date, studied);
+
   return {
     activeSession,
+    commitment,
     date,
     goal: { done, target: profile.dailyGoal },
     next,

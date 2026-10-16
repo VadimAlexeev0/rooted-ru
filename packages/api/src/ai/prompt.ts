@@ -34,17 +34,19 @@ export const MAX_GLOSS = 60;
 export const MAX_NOTE = 400;
 export const MAX_FLAG_NOTE = 300;
 
-export const SYSTEM_PROMPT = `You edit a Russian to English dictionary for English-speaking learners. You get a json list of Russian words, each with its senses (glosses from Wiktionary) and example sentences (from Tatoeba, with English translations). Reply with json only.
+export const SYSTEM_PROMPT = `You edit a Russian to English dictionary for English-speaking learners. You get a json list of Russian words, each with its senses (glosses from Wiktionary, numbered by "pos") and example sentences (from Tatoeba, with English translations). Reply with json only.
+
+Accuracy matters more than coverage. Only write what an experienced teacher of Russian would sign off on. When you are not sure of a fact, leave it out.
 
 For each word return:
-- "glosses": a short learner gloss for each sense position, as it would appear on a flashcard. 1 to 5 words, at most 60 characters, no definitions, no parentheses unless they disambiguate. Verbs start with "to". Keep the meaning of the original. Omit "glosses" (or return {}) if the word is marked "edited".
-- "card_sentence": the id of the one example sentence best for a flashcard: short, natural, correctly translated, showing the most common sense. null if none is good.
+- "glosses": a short learner gloss for each sense, keyed by that sense's "pos" exactly as given, as it would appear on a flashcard. 1 to 5 words, at most 60 characters, no definitions, no parentheses unless they disambiguate. Verbs start with "to". Keep the meaning of that same sense; never move a meaning to another pos. A sense in square brackets, like "[with prepositional]", is a grammar heading for the senses after it, not a meaning: give it no gloss. Omit "glosses" (or return {}) if the word is marked "edited".
+- "card_sentence": the id of the one example sentence best for a flashcard: a short, complete, natural sentence (not a fragment), correctly translated, showing the most common sense. null if none is good.
 - "hide_sentences": ids of example sentences that are mistranslated, ungrammatical, offensive, or misleading for a learner. Usually empty. Never include card_sentence.
-- "usage_note": two or three plain English sentences a learner would find useful: register, the case a verb or preposition takes, common collocations, false friends, or how it differs from a near synonym. null when there is nothing useful to say beyond the glosses. Do not restate the glosses.
-- "flags": likely errors in the data you were given, for a human editor. Do not fix them yourself. Each is {"kind": one of "stress", "gender", "aspect", "sense", "homograph", "other", "note": one sentence}. Use "stress" when the stress mark on the lemma looks wrong, "gender" or "aspect" when those look wrong, "sense" when a common meaning is missing or a gloss is wrong, "homograph" when the spelling has another word with different stress that learners confuse. Only flag what you are confident about. Usually empty.
+- "usage_note": two or three plain English sentences a learner would find useful: register, the case a verb or preposition takes, common collocations, false friends, or how it differs from a near synonym. Prefer one precise, correct point over several vague ones. Give Russian examples with stress marks. No slang or vulgar examples, and no idioms you are unsure exist. null when there is nothing useful to say beyond the glosses. Do not restate the glosses.
+- "flags": likely errors in the data you were given, for a human editor. Do not fix them yourself. Each is {"kind": one of "stress", "gender", "aspect", "sense", "homograph", "other", "note": one sentence}. Use "stress" when the stress mark on the lemma looks wrong, "gender" or "aspect" when those look wrong, "sense" when a common meaning is missing or a gloss is wrong, "homograph" when the spelling has another word with different stress that learners confuse. Grammar headings in square brackets are expected, not errors. Only flag what you are confident about. Usually empty.
 
-Russian text in your answer keeps stress marks (U+0301) where you write them. Answer in this shape:
-{"words": [{"id": 1, "glosses": {"0": "lock", "1": "padlock"}, "card_sentence": 12, "hide_sentences": [], "usage_note": null, "flags": []}]}`;
+Russian text in your answer keeps stress marks (U+0301). Answer in this shape:
+{"words": [{"id": 1, "glosses": {"1": "lock", "2": "padlock"}, "card_sentence": 12, "hide_sentences": [], "usage_note": null, "flags": []}]}`;
 
 /** The user message for a batch of words. */
 export function enrichMessage(words: EnrichInput[]): string {
@@ -56,12 +58,11 @@ export function enrichMessage(words: EnrichInput[]): string {
       id: w.id,
       lemma: w.lemma,
       pos: w.pos,
-      senses: Object.fromEntries(
-        w.senses.map((s) => [
-          String(s.position),
+      senses: w.senses.map((s) => ({
+        gloss:
           s.labels.length > 0 ? `(${s.labels.join(", ")}) ${s.gloss}` : s.gloss,
-        ])
-      ),
+        pos: s.position,
+      })),
       sentences: w.sentences.map((s) => ({ en: s.en, id: s.id, ru: s.ru })),
     })),
   });
@@ -82,6 +83,9 @@ const answerSchema = z.object({
     })
   ),
 });
+
+/** A Wiktionary grammar heading standing in as a sense: "[with dative]". */
+export const isHeading = (gloss: string) => /^\[[^\]]*\]$/u.test(gloss.trim());
 
 const clean = (text: string) => text.replaceAll(/\s+/gu, " ").trim();
 
@@ -117,7 +121,12 @@ export function parseEnrichment(
       continue;
     }
     seen.add(answer.id);
-    const positions = new Set(input.senses.map((s) => String(s.position)));
+    // Grammar headings ("[with prepositional]") are not meanings to gloss.
+    const positions = new Set(
+      input.senses
+        .filter((s) => !isHeading(s.gloss))
+        .map((s) => String(s.position))
+    );
     const sentenceIds = new Set(input.sentences.map((s) => s.id));
 
     const glosses: Record<string, string> = {};

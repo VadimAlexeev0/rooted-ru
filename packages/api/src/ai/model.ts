@@ -6,12 +6,29 @@ export interface ModelConfig {
   apiKey: string;
   baseUrl: string;
   model: string;
+  /**
+   * Thinking effort. "low" by default: in a 16-word trial (16 Oct 2026) it
+   * cost about 7x more than no thinking but wrote correct usage notes and
+   * flagged missing senses, where no thinking garbled half the answers.
+   */
+  reasoning?: "low" | "high";
 }
 
 export const DEFAULT_MODEL: Omit<ModelConfig, "apiKey"> = {
   baseUrl: "https://api.deepseek.com",
   model: "deepseek-flash",
+  reasoning: "low",
 };
+
+/** Reads AI_REASONING ("off", "low", "high"); anything else is the default. */
+export function reasoningOf(
+  value: string | undefined
+): ModelConfig["reasoning"] {
+  if (value === "off") {
+    return undefined;
+  }
+  return value === "high" ? "high" : DEFAULT_MODEL.reasoning;
+}
 
 export interface Usage {
   inputTokens: number;
@@ -47,14 +64,19 @@ export function deepseekChat(
   return async (system, user) => {
     const response = await fetcher(`${config.baseUrl}/chat/completions`, {
       body: JSON.stringify({
-        max_tokens: 8000,
+        max_tokens: config.reasoning ? 32_000 : 8000,
         messages: [
           { content: system, role: "system" },
           { content: user, role: "user" },
         ],
         model: config.model,
         response_format: { type: "json_object" },
-        thinking: { type: "disabled" },
+        ...(config.reasoning
+          ? {
+              reasoning_effort: config.reasoning,
+              thinking: { type: "enabled" },
+            }
+          : { thinking: { type: "disabled" } }),
       }),
       headers: {
         Authorization: `Bearer ${config.apiKey}`,

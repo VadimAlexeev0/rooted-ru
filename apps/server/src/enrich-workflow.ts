@@ -6,7 +6,11 @@ import {
   runPlan,
   runStatus,
 } from "@rooted-ru/api/ai/enrich";
-import { DEFAULT_MODEL, deepseekChat } from "@rooted-ru/api/ai/model";
+import {
+  DEFAULT_MODEL,
+  deepseekChat,
+  reasoningOf,
+} from "@rooted-ru/api/ai/model";
 import { chunks } from "@rooted-ru/api/study/plan";
 import { createDb } from "@rooted-ru/db";
 import { WorkflowEntrypoint } from "cloudflare:workers";
@@ -53,6 +57,7 @@ export class EnrichWorkflow extends WorkflowEntrypoint<Env, EnrichParams> {
       ...DEFAULT_MODEL,
       apiKey,
       model: this.env.AI_MODEL || DEFAULT_MODEL.model,
+      reasoning: reasoningOf(this.env.AI_REASONING),
     });
 
     const batches = chunks(plan.wordIds, BATCH_WORDS);
@@ -80,7 +85,7 @@ export class EnrichWorkflow extends WorkflowEntrypoint<Env, EnrichParams> {
                       delay: "20 seconds",
                       limit: 3,
                     },
-                    timeout: "3 minutes",
+                    timeout: "6 minutes",
                   },
                   async () => {
                     const result = await enrichBatch(db, chat, runId, wordIds);

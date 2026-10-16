@@ -30,6 +30,8 @@ const serverEnv = {
   AI_MODEL: Config.String("AI_MODEL").pipe(
     Config.withDefault("deepseek-flash")
   ),
+  // Thinking effort for AI runs: "off", "low" (default) or "high".
+  AI_REASONING: Config.String("AI_REASONING").pipe(Config.withDefault("low")),
   // Plan §6: Cloudflare's rate limiting, not an in-memory Map. Sign-in and
   // sign-up per IP; API calls per learner (or per IP when signed out).
   API_LIMIT: Cloudflare.RateLimit("API_LIMIT", {

@@ -14,7 +14,8 @@ function aiPipeline(): AiPipeline | null {
     return null;
   }
   return {
-    model: ENV.AI_MODEL || "deepseek-flash",
+    // Shown in /admin and kept on each run, so costs can be compared.
+    model: `${ENV.AI_MODEL || "deepseek-flash"}, thinking ${ENV.AI_REASONING || "low"}`,
     async startEnrich(runId) {
       const instance = await ENV.ENRICH_WORKFLOW.create({ params: { runId } });
       return instance.id;

@@ -41,8 +41,8 @@ export const MAX_SENTENCES = 8;
 /** Words one run can cover. */
 export const MAX_RUN_WORDS = 6000;
 
-/** Tokens per word before any run has finished, from a trial batch. */
-const DEFAULT_PER_WORD: Usage = { inputTokens: 700, outputTokens: 300 };
+/** Tokens per word before any run has finished, from a 16-word trial with low thinking. */
+const DEFAULT_PER_WORD: Usage = { inputTokens: 450, outputTokens: 1800 };
 /** Finished words needed before past runs replace the default. */
 const HISTORY_MIN_WORDS = 20;
 

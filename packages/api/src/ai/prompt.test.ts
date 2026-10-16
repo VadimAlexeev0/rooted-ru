@@ -25,12 +25,12 @@ const answer = (words: unknown[]) => JSON.stringify({ words });
 describe("enrichment prompt", () => {
   it("sends senses by position, with their labels", () => {
     const sent = JSON.parse(enrichMessage([zamok])) as {
-      words: { senses: Record<string, string> }[];
+      words: { senses: { pos: number; gloss: string }[] }[];
     };
-    expect(sent.words[0]?.senses).toEqual({
-      "0": "lock",
-      "1": "(rare) padlock",
-    });
+    expect(sent.words[0]?.senses).toEqual([
+      { gloss: "lock", pos: 0 },
+      { gloss: "(rare) padlock", pos: 1 },
+    ]);
   });
 
   it("keeps only what matches the input", () => {
@@ -69,6 +69,22 @@ describe("enrichment prompt", () => {
       [{ ...zamok, edited: true }]
     );
     expect(out).toMatchObject({ glosses: {}, usageNote: null });
+  });
+
+  it("never glosses a grammar heading", () => {
+    const [out] = parseEnrichment(
+      answer([{ glosses: { "0": "in", "1": "in, at" }, id: 7 }]),
+      [
+        {
+          ...zamok,
+          senses: [
+            { gloss: "[with prepositional]", labels: [], position: 0 },
+            { gloss: "in, at, on", labels: [], position: 1 },
+          ],
+        },
+      ]
+    );
+    expect(out?.glosses).toEqual({ "1": "in, at" });
   });
 
   it("returns nothing for broken JSON or unknown words", () => {

@@ -9,6 +9,11 @@ import { admin, anonymous } from "better-auth/plugins";
 import { resetPasswordEmail, verifyEmail } from "./emails";
 import type { SendEmail } from "./emails";
 import { parseOrigins } from "./origins";
+import {
+  AUTH_RATE_LIMITS,
+  DEFAULT_RATE_LIMIT,
+  d1RateLimitStorage,
+} from "./rate-limit";
 
 export type { OutgoingEmail, SendEmail } from "./emails";
 
@@ -54,6 +59,8 @@ export function createAuth(
         sameSite: "lax",
         secure: true,
       },
+      // Cloudflare sets the caller's address; rate limits key on it.
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
       // Emails go out after the response, so a reset request answers in the
       // same time whether or not the address has an account.
       ...(services.background
@@ -106,6 +113,15 @@ export function createAuth(
       }),
       admin(),
     ],
+    // Exact per-IP limits on sign-in, sign-up and reset, counted in D1.
+    // The Worker's Cloudflare limiter in front is only a coarse flood guard:
+    // it is eventually consistent and let ~300 sign-ins a minute through.
+    rateLimit: {
+      customRules: AUTH_RATE_LIMITS,
+      customStorage: d1RateLimitStorage(database),
+      enabled: true,
+      ...DEFAULT_RATE_LIMIT,
+    },
     secret: env.BETTER_AUTH_SECRET,
     // A guest has no password to sign back in with, so a lapsed session
     // would strand their progress (spec §7.9: an expired session never

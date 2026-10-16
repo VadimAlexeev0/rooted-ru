@@ -1,6 +1,7 @@
 export { aiRun, wordEnrichment, wordFlag } from "./ai";
 export { account, authRelations, session, user, verification } from "./auth";
 export { entitlement } from "./billing";
+export { authRateLimit } from "./rate-limit";
 export {
   audio,
   collection,

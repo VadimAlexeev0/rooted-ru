@@ -256,9 +256,11 @@ Decided on 16 Oct 2026 (M9, AI pipeline):
   - Write a short usage note.
   - Flag likely errors (stress, gender, aspect, missing senses).
 - Output is applied automatically, with no editor approval. Every AI change is recorded so it can be undone, and the seed never overwrites it.
+- Exception: likely errors (stress, gender, aspect, missing senses) are only flagged to /admin. The AI never changes them itself.
+- Usage notes are two or three English sentences, written only when there's something useful to say.
 - It runs as a Cloudflare Workflow started from /admin, in batches, resumable.
 - Spending: each run shows an estimate first. There is no hard cap.
-- Audio: headword plus card sentence. No Workers AI model speaks Russian, and ElevenLabs on Workers AI is paid from separate credits outside the included allowance, so audio uses Vadim's Replicate balance. ElevenLabs Flash v2.5 and Multilingual v2 are compared on a 20-word test of hard words first. No audio runs until Vadim approves a cost estimate.
+- Audio: headword plus card sentence. No Workers AI model speaks Russian, and ElevenLabs on Workers AI is paid from separate credits outside the included allowance, so audio uses Vadim's Replicate balance. ElevenLabs Flash v2.5 and Multilingual v2 are compared on a 20-word test of hard words first. Audio uses a native Russian voice. A choice of voice for learners comes later. The 20-word test is approved, with a stop at $0.50. The first full run waits for Vadim's pricing.
 
 Still open:
 - M9 audio: which ElevenLabs model, after the 20-word test, and the full-run estimate that needs Vadim's approval.

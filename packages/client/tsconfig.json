@@ -11,5 +11,5 @@
     "types": []
   },
   "include": ["src/**/*.ts"],
-  "references": [{ "path": "../api" }]
+  "references": [{ "path": "../api" }, { "path": "../content" }]
 }

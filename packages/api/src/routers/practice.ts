@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { protectedProcedure } from "../index";
 import {
+  logAlphabet,
   logPractice,
   MATCH_SIZE,
   matchRound,
@@ -11,6 +12,24 @@ import {
 // Practice (M11). Logged to practice_log only; never moves the schedule.
 
 export const practiceRouter = {
+  /** A finished alphabet drill: one result per question, no words. */
+  alphabet: protectedProcedure
+    .input(
+      z.object({
+        results: z
+          .array(
+            z.object({
+              correct: z.boolean(),
+              durationMs: z.number().int().min(0).max(600_000).optional(),
+            })
+          )
+          .min(1)
+          .max(20),
+      })
+    )
+    .handler(({ context, input }) =>
+      logAlphabet(context.db, context.session.user.id, input.results)
+    ),
   /** A finished round's results, one row per word. */
   log: protectedProcedure
     .input(

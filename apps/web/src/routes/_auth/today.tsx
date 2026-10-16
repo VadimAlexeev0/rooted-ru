@@ -11,6 +11,7 @@ import { AppShell } from "@/components/app-shell";
 import { DeckHeader, DeckStack, Headwords } from "@/components/deck";
 import { ListGroup, ListRow } from "@/components/list";
 import { PageHeader } from "@/components/page-header";
+import { Sparkline } from "@/components/progress/charts";
 import { StageGlyph } from "@/components/stage-glyph";
 import { StreakDots } from "@/components/streak-dots";
 import { authClient } from "@/lib/auth-client";
@@ -254,6 +255,7 @@ function Today() {
                 </span>
               </span>
             </span>
+            <Sparkline values={data.recallHistory} />
             <ChevronRight
               aria-hidden
               className="text-muted-foreground size-[18px]"

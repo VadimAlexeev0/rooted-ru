@@ -338,6 +338,8 @@ describe("answers", () => {
       streak: number;
       studiedWords: number;
       activeSession: unknown;
+      recallToday: number;
+      recallHistory: number[];
     }>(cookie, "study/today", { timeZone: TIME_ZONE });
     expect(today).toMatchObject({
       activeSession: null,
@@ -345,6 +347,10 @@ describe("answers", () => {
       streak: 1,
     });
     expect(today.studiedWords).toBeGreaterThan(0);
+    // The sparkline ends at today's recall; before today nothing was studied.
+    expect(today.recallHistory).toHaveLength(30);
+    expect(today.recallHistory.at(-1)).toBe(today.recallToday);
+    expect(today.recallHistory.at(-2)).toBe(0);
   });
 });
 

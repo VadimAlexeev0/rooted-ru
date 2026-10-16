@@ -182,7 +182,14 @@ function Screens() {
             name="settings/delete-account"
             options={{ headerShown: false }}
           />
-          <Stack.Screen name="alphabet" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="alphabet/index"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="alphabet/[lesson]"
+            options={{ headerShown: false, presentation: "fullScreenModal" }}
+          />
           <Stack.Screen name="report" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn || onboarding}>

@@ -131,3 +131,24 @@ describe("match", () => {
     ).toEqual({ logged: 0 });
   });
 });
+
+describe("alphabet", () => {
+  it("logs a drill as practice with no words", async () => {
+    const cookie = await newLearner();
+    const userId = await userIdOf(cookie);
+    const results = [
+      { correct: true, durationMs: 900 },
+      { correct: false },
+      { correct: true },
+    ];
+    expect(await call(cookie, "practice/alphabet", { results })).toEqual({
+      logged: 3,
+    });
+    const logged = await env.DB.prepare(
+      "select count(*) as n, sum(correct) as right, count(word_id) as words from practice_log where user_id = ? and mode = 'alphabet'"
+    )
+      .bind(userId)
+      .first<{ n: number; right: number; words: number }>();
+    expect(logged).toEqual({ n: 3, right: 2, words: 0 });
+  });
+});

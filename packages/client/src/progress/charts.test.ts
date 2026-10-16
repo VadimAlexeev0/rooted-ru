@@ -6,12 +6,19 @@ import {
   linePath,
   recentHistory,
   roughRank,
+  sparkValues,
   stageShares,
   studiedDays,
   weeks,
 } from "./charts";
 
 describe("progress charts", () => {
+  it("starts the sparkline at the first day with recall", () => {
+    expect(sparkValues([0, 0, 2, 3, 5])).toEqual([2, 3, 5]);
+    expect(sparkValues([0, 0, 0, 3, 5])).toEqual([]);
+    expect(sparkValues([0, 0])).toEqual([]);
+  });
+
   it("draws a line from the bottom left to the top right", () => {
     expect(linePath([0, 5, 10], { height: 10, width: 100 })).toBe(
       "M0.0 10.0 L50.0 5.0 L100.0 0.0"

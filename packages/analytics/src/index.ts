@@ -23,6 +23,11 @@ export interface AnalyticsEvents {
     new_words: number;
     remembered_share: number;
   };
+  alphabet_lesson_finished: {
+    lesson: number;
+    questions: number;
+    correct: number;
+  };
   practice_round_finished: {
     mode: "match";
     pairs: number;

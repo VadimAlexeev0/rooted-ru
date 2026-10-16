@@ -1,5 +1,6 @@
 import { ALPHABET } from "@rooted-ru/content";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { Ear } from "lucide-react-native";
 import { Text, View } from "react-native";
 
 import { SpeakButton } from "@/components/speak-button";
@@ -75,6 +76,17 @@ export default function Alphabet() {
               </Text>
             ))}
           </Text>
+          <BigButton
+            icon={Ear}
+            label="Practise these letters"
+            onPress={() =>
+              router.push({
+                params: { lesson: String(index + 1) },
+                pathname: "/alphabet/[lesson]",
+              })
+            }
+            variant="secondary"
+          />
         </View>
       ))}
       {first ? (

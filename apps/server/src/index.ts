@@ -8,6 +8,7 @@ import { parseOrigins } from "@rooted-ru/auth";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+import { secureHeaders } from "hono/secure-headers";
 
 import { revenueCatWebhook } from "./billing";
 import { createContext } from "./context";
@@ -38,6 +39,15 @@ export const rpcHandler = new RPCHandler(appRouter, {
 const app = new Hono();
 
 app.use(logger());
+// The API serves JSON and audio, never pages to frame. Resources are
+// same-site, so the web app (rootedrussian.com) can still play the clips.
+app.use(
+  secureHeaders({
+    crossOriginResourcePolicy: "same-site",
+    referrerPolicy: "strict-origin-when-cross-origin",
+    xFrameOptions: "DENY",
+  })
+);
 app.use(
   "/*",
   cors({

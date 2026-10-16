@@ -2,6 +2,7 @@ import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 
+import ForgotPasswordForm from "@/components/forgot-password-form";
 import SignInForm from "@/components/sign-in-form";
 import SignUpForm from "@/components/sign-up-form";
 import { SiteHeader } from "@/components/welcome/site-header";
@@ -21,13 +22,15 @@ export const Route = createFileRoute("/login")({
       { content: DESCRIPTION, property: "og:description" },
     ],
   }),
-  validateSearch: z.object({ mode: z.enum(["signin", "signup"]).optional() }),
+  validateSearch: z.object({
+    mode: z.enum(["signin", "signup", "forgot"]).optional(),
+  }),
 });
 
 function Login() {
   const { mode = "signin" } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const setMode = (next: "signin" | "signup") =>
+  const setMode = (next: "signin" | "signup" | "forgot") =>
     navigate({ replace: true, search: { mode: next } });
 
   return (
@@ -52,10 +55,17 @@ function Login() {
         </div>
         <div className="border-primary/35 sm:col-span-5 sm:col-start-8 sm:border-l sm:pl-10">
           {mode === "signin" ? (
-            <SignInForm onSwitchToSignUp={() => setMode("signup")} />
-          ) : (
+            <SignInForm
+              onForgotPassword={() => setMode("forgot")}
+              onSwitchToSignUp={() => setMode("signup")}
+            />
+          ) : null}
+          {mode === "signup" ? (
             <SignUpForm onSwitchToSignIn={() => setMode("signin")} />
-          )}
+          ) : null}
+          {mode === "forgot" ? (
+            <ForgotPasswordForm onBack={() => setMode("signin")} />
+          ) : null}
         </div>
       </main>
     </>

@@ -1,6 +1,7 @@
 import { Link, useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 
+import { ForgotPassword } from "@/components/forgot-password";
 import { SignIn } from "@/components/sign-in";
 import { SignUp } from "@/components/sign-up";
 import { Stressed } from "@/components/stressed";
@@ -12,10 +13,19 @@ export default function Login() {
   const { mode } = useLocalSearchParams<{ mode?: string }>();
   const { data: session } = authClient.useSession();
   const signUp = mode === "signup";
+  const forgot = mode === "forgot";
   const guest = session?.user.isAnonymous === true;
 
   let lede = "Welcome back. Your words are where you left them.";
-  if (signUp) {
+  let title = "Sign in";
+  let switchLabel = "Create an account";
+  if (forgot) {
+    lede = "Enter the email you signed up with and we’ll send you a link.";
+    title = "Reset your password";
+    switchLabel = "Back to sign in";
+  } else if (signUp) {
+    title = "Save your progress";
+    switchLabel = "I already have an account";
     lede = guest
       ? "Keep everything you’ve studied so far, on every device."
       : "One account for your words on every device.";
@@ -32,22 +42,33 @@ export default function Login() {
           accessibilityRole="header"
           className="font-headword-semibold text-foreground text-[36px] leading-[50px] tracking-[-0.5px]"
         >
-          {signUp ? "Save your progress" : "Sign in"}
+          {title}
         </Text>
         <Text className="text-muted-foreground font-sans text-[17px] leading-[24px]">
           {lede}
         </Text>
       </View>
-      {signUp ? <SignUp /> : <SignIn />}
+      {forgot ? <ForgotPassword /> : null}
+      {signUp ? <SignUp /> : null}
+      {signUp || forgot ? null : <SignIn />}
+      {signUp || forgot ? null : (
+        <Link
+          className="text-primary font-sans-medium py-2 text-center text-[15px]"
+          href={{ params: { mode: "forgot" }, pathname: "/login" }}
+          replace
+        >
+          Forgot password?
+        </Link>
+      )}
       <Link
         className="text-primary font-sans-medium py-2 text-center text-[15px]"
         href={{
-          params: { mode: signUp ? "signin" : "signup" },
+          params: { mode: signUp || forgot ? "signin" : "signup" },
           pathname: "/login",
         }}
         replace
       >
-        {signUp ? "I already have an account" : "Create an account"}
+        {switchLabel}
       </Link>
     </Screen>
   );

@@ -42,6 +42,7 @@ export default defineConfig({
           BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-characters",
           BETTER_AUTH_URL: "http://localhost:3000",
           CORS_ORIGIN: "http://localhost:3001",
+          MAIL_FROM: "noreply@mail.example.com",
           PREMIUM_ENFORCED: "false",
           REVENUECAT_WEBHOOK_SECRET: "test-revenuecat-secret",
           TEST_MIGRATIONS: await readDrizzleMigrations(),
@@ -49,6 +50,7 @@ export default defineConfig({
         compatibilityDate: "2026-08-01",
         compatibilityFlags: ["nodejs_compat"],
         d1Databases: ["DB"],
+        email: { send_email: [{ name: "EMAIL" }] },
         r2Buckets: ["AUDIO_BUCKET"],
         // Generous, so the suite's many sign-ins from one address pass.
         ratelimits: {

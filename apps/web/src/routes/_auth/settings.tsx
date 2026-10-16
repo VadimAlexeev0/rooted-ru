@@ -120,7 +120,13 @@ function Profile() {
     );
   }
   return (
-    <ListGroup>
+    <ListGroup
+      footer={
+        user.emailVerified
+          ? undefined
+          : "Confirming your email lets you reset your password if you forget it."
+      }
+    >
       <ListRow
         detail={user.email}
         label={
@@ -130,7 +136,35 @@ function Profile() {
         }
         leading={<Avatar name={name} />}
       />
+      {user.emailVerified ? null : <ConfirmEmail email={user.email} />}
     </ListGroup>
+  );
+}
+
+/** Resends the confirmation email to an unconfirmed address. */
+function ConfirmEmail({ email }: { email: string }) {
+  const [sent, setSent] = useState(false);
+  return (
+    <ListRow
+      label={sent ? "Confirmation email sent" : "Confirm your email"}
+      onClick={
+        sent
+          ? undefined
+          : async () => {
+              const { error } = await authClient.sendVerificationEmail({
+                callbackURL: `${window.location.origin}/settings`,
+                email,
+              });
+              if (error) {
+                toast.error(error.message || "Couldn’t send the email");
+                return;
+              }
+              setSent(true);
+              toast.success(`Sent to ${email}`);
+            }
+      }
+      tone={sent ? undefined : "primary"}
+    />
   );
 }
 

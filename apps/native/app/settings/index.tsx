@@ -7,7 +7,7 @@ import { router } from "expo-router";
 import { Skeleton, Switch, useToast } from "heroui-native";
 import { Sparkles, User } from "lucide-react-native";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 
 import { PalettePicker } from "@/components/palette-picker";
 import { Icon } from "@/components/ui/icon";
@@ -27,6 +27,7 @@ import {
   SESSIONS_KEY,
 } from "@/lib/settings-options";
 import type { StudyOptionKey } from "@/lib/settings-options";
+import { ENV } from "@/src/env";
 import { orpc } from "@/utils/orpc";
 
 const MODE_LABELS = { dark: "Dark", light: "Light", system: "System" };
@@ -273,6 +274,16 @@ function More() {
           }
         />
       ) : null}
+      <ListRow
+        chevron
+        label="Sources and licences"
+        onPress={() => Linking.openURL(`${ENV.EXPO_PUBLIC_SITE_URL}/sources`)}
+      />
+      <ListRow
+        chevron
+        label="Privacy"
+        onPress={() => Linking.openURL(`${ENV.EXPO_PUBLIC_SITE_URL}/privacy`)}
+      />
     </ListGroup>
   );
 }

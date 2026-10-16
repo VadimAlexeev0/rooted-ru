@@ -9,14 +9,16 @@
       "android": { "buildType": "apk" },
       "env": {
         "NODE_ENV": "production",
-        "EXPO_PUBLIC_SERVER_URL": "https://dev-api.rootedrussian.com"
+        "EXPO_PUBLIC_SERVER_URL": "https://dev-api.rootedrussian.com",
+        "EXPO_PUBLIC_SITE_URL": "https://dev.rootedrussian.com"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
         "NODE_ENV": "production",
-        "EXPO_PUBLIC_SERVER_URL": "https://api.rootedrussian.com"
+        "EXPO_PUBLIC_SERVER_URL": "https://api.rootedrussian.com",
+        "EXPO_PUBLIC_SITE_URL": "https://rootedrussian.com"
       }
     }
   },

@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { FieldError, Input, Label, TextField, useToast } from "heroui-native";
 import { useRef } from "react";
 import type { TextInput } from "react-native";
-import { View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { z } from "zod";
 
 import { BigButton } from "@/components/ui/big-button";
@@ -192,6 +192,29 @@ export function SignUp() {
 
                   onPress={form.handleSubmit}
                 />
+                <Text className="text-muted-foreground mt-1 text-center font-sans text-[13px] leading-[18px]">
+                  By creating an account you agree to the{" "}
+                  <Text
+                    accessibilityRole="link"
+                    className="text-primary font-sans-medium"
+                    onPress={() =>
+                      Linking.openURL(`${ENV.EXPO_PUBLIC_SITE_URL}/terms`)
+                    }
+                  >
+                    Terms
+                  </Text>{" "}
+                  and{" "}
+                  <Text
+                    accessibilityRole="link"
+                    className="text-primary font-sans-medium"
+                    onPress={() =>
+                      Linking.openURL(`${ENV.EXPO_PUBLIC_SITE_URL}/privacy`)
+                    }
+                  >
+                    Privacy policy
+                  </Text>
+                  .
+                </Text>
               </View>
             </>
           );

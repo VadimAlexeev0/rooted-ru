@@ -322,6 +322,11 @@ function More() {
         label="Privacy"
         onPress={() => Linking.openURL(`${ENV.EXPO_PUBLIC_SITE_URL}/privacy`)}
       />
+      <ListRow
+        chevron
+        label="Terms"
+        onPress={() => Linking.openURL(`${ENV.EXPO_PUBLIC_SITE_URL}/terms`)}
+      />
     </ListGroup>
   );
 }

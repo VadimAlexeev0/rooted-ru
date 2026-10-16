@@ -9,7 +9,8 @@ let instance: Analytics | null = null;
 /**
  * PostHog on the web. Off (a no-op) during SSR and in builds without
  * VITE_POSTHOG_KEY; otherwise the SDK loads on first use, so it never sits
- * in the main bundle.
+ * in the main bundle. It keeps its ids in memory only: no cookie and nothing
+ * in localStorage, so there is nothing to ask consent for.
  */
 export function analytics(): Analytics {
   if (instance) {
@@ -26,7 +27,7 @@ export function analytics(): Analytics {
       autocapture: false,
       capture_pageview: "history_change",
       disable_session_recording: true,
-      persistence: "localStorage",
+      persistence: "memory",
     });
     return posthog;
   };

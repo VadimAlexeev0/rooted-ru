@@ -6,7 +6,8 @@ import { ENV } from "../src/env";
 
 /**
  * PostHog on native, or a no-op in builds without EXPO_PUBLIC_POSTHOG_KEY.
- * Screens are tracked by hand, so no autocapture.
+ * Screens are tracked by hand, so no autocapture. Nothing is written to the
+ * device: ids and the event queue live in memory, as on the web.
  */
 function start(): Analytics {
   const key = ENV.EXPO_PUBLIC_POSTHOG_KEY;
@@ -15,6 +16,7 @@ function start(): Analytics {
   }
   const client = new PostHog(key, {
     host: ENV.EXPO_PUBLIC_POSTHOG_HOST ?? "https://eu.i.posthog.com",
+    persistence: "memory",
   });
   return createAnalytics({
     capture: (event, properties) => {

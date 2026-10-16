@@ -21,6 +21,13 @@ export function SiteFooter() {
           to="/privacy"
         >
           Privacy
+        </Link>{" "}
+        ·{" "}
+        <Link
+          className="text-foreground inline-block py-1 underline underline-offset-4"
+          to="/terms"
+        >
+          Terms
         </Link>
       </p>
       <Link

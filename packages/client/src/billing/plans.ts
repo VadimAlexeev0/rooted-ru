@@ -60,3 +60,26 @@ export const PREMIUM_FEATURES = [
 
 /** Result of asking for a trial before payments exist. */
 export type TrialResult = "started" | "unavailable" | "cancelled";
+
+/** The learner's Premium, as `billing.status` returns it. */
+export interface PremiumState {
+  premium: boolean;
+  trial: boolean;
+  expiresAt: Date | string | null;
+  source: string | null;
+}
+
+/** The value beside "Rooted Premium" in Settings. */
+export function premiumLabel(state?: PremiumState): string {
+  if (!state?.premium) {
+    return `${TRIAL_DAYS} days free`;
+  }
+  if (!state.expiresAt) {
+    return "Active";
+  }
+  const until = new Date(state.expiresAt).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+  });
+  return state.trial ? `Trial until ${until}` : `Active until ${until}`;
+}

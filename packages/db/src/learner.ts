@@ -48,5 +48,9 @@ export async function moveLearnerData(
       sql`update or ignore saved_word set user_id = ${to} where user_id = ${from}`
     ),
     db.run(sql`update word_report set user_id = ${to} where user_id = ${from}`),
+    // A purchase made as a guest goes with them; the account's own wins.
+    db.run(
+      sql`update or ignore entitlement set user_id = ${to} where user_id = ${from}`
+    ),
   ]);
 }

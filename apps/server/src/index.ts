@@ -9,6 +9,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
+import { revenueCatWebhook } from "./billing";
 import { createContext } from "./context";
 import { ENV } from "./env.server";
 import { allowed, clientIp, limitAuth, tooMany } from "./rate-limit";
@@ -54,6 +55,8 @@ app.on(["POST", "GET"], "/api/auth/*", (c) => {
   const auth = createAuth();
   return auth.handler(c.req.raw);
 });
+
+app.post("/api/billing/revenuecat", revenueCatWebhook);
 
 app.use("/*", async (c, next) => {
   const context = await createContext({ context: c });

@@ -127,7 +127,9 @@ export interface Plan {
 export async function planSession(
   db: Database,
   profile: ProfileRow,
-  now: Date
+  now: Date,
+  /** Listen and typed cards are Premium extras (spec §8). */
+  extras = true
 ): Promise<Plan> {
   const { userId } = profile;
   const config = configFor(profile);
@@ -207,7 +209,10 @@ export async function planSession(
     constraints: {
       length: profile.sessionLength,
       recentRecall: recall,
-      variants: { listen: profile.listenCards, type: profile.typeAnswers },
+      variants: {
+        listen: extras && profile.listenCards,
+        type: extras && profile.typeAnswers,
+      },
     },
     dueStates,
     levelEstimate: level,

@@ -1,6 +1,7 @@
 import { displayName } from "@rooted-ru/client/account/name";
 import { STUDY_OPTIONS } from "@rooted-ru/client/account/study-options";
 import type { StudyOptionKey } from "@rooted-ru/client/account/study-options";
+import { premiumLabel } from "@rooted-ru/client/billing/plans";
 import { roughRank } from "@rooted-ru/client/progress/charts";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Input } from "@rooted-ru/ui/components/input";
@@ -375,6 +376,7 @@ function AccountActions() {
 function SettingsPage() {
   const { data: session } = authClient.useSession();
   const signedIn = session && !session.user.isAnonymous;
+  const { data: premium } = useQuery(orpc.billing.status.queryOptions());
   return (
     <AppShell>
       <div className="mx-auto grid max-w-xl gap-[26px] pt-2 pb-10">
@@ -391,7 +393,7 @@ function SettingsPage() {
             }
             search={{ from: "settings" }}
             to="/premium"
-            value="7 days free"
+            value={premiumLabel(premium)}
           />
         </ListGroup>
         <Appearance />

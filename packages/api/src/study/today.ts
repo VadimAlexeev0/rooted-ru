@@ -152,7 +152,8 @@ export async function today(
   db: Database,
   userId: string,
   timeZone: string,
-  now: Date
+  now: Date,
+  extras = true
 ): Promise<TodayView> {
   const stored = await loadProfile(db, userId);
   const profile = { ...(stored ?? defaultProfile(userId)), timeZone };
@@ -260,7 +261,7 @@ export async function today(
 
   let next: TodayView["next"] = null;
   if (!activeSession) {
-    const { built } = await planSession(db, profile, now);
+    const { built } = await planSession(db, profile, now, extras);
     const { composition } = built;
     next =
       built.cards.length > 0

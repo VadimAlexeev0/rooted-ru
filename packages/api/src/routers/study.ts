@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { hasExtras } from "../billing/entitlement";
 import { protectedProcedure } from "../index";
 import { answerCard, undoAnswer } from "../study/answer";
 import { getSession, startSession } from "../study/session";
@@ -69,15 +70,31 @@ export const studyRouter = {
    */
   start: protectedProcedure
     .input(z.object({ sessionId, timeZone }))
-    .handler(({ context, input }) =>
-      startSession(context.db, context.session.user.id, input, new Date())
-    ),
+    .handler(async ({ context, input }) => {
+      const userId = context.session.user.id;
+      const now = new Date();
+      return startSession(
+        context.db,
+        userId,
+        input,
+        now,
+        await hasExtras(context, userId, now)
+      );
+    }),
   /** The Today screen: running session or next mix, goal, streak, recall. */
   today: protectedProcedure
     .input(z.object({ timeZone }))
-    .handler(({ context, input }) =>
-      today(context.db, context.session.user.id, input.timeZone, new Date())
-    ),
+    .handler(async ({ context, input }) => {
+      const userId = context.session.user.id;
+      const now = new Date();
+      return today(
+        context.db,
+        userId,
+        input.timeZone,
+        now,
+        await hasExtras(context, userId, now)
+      );
+    }),
   /** Undoes the session's latest answer, once. */
   undo: protectedProcedure
     .input(z.object({ seq, sessionId }))

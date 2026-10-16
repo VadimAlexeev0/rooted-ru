@@ -25,26 +25,38 @@ const adminOnly = adminProcedure.handler(() => "ok");
 describe("procedures", () => {
   it("answers the health check without a session", async () => {
     await expect(
-      call(appRouter.healthCheck, undefined, { context: { db, session: null } })
+      call(appRouter.healthCheck, undefined, {
+        context: { db, premiumEnforced: false, session: null },
+      })
     ).resolves.toBe("OK");
   });
 
   it("rejects protected procedures without a session", async () => {
     await expect(
-      call(appRouter.me, undefined, { context: { db, session: null } })
+      call(appRouter.me, undefined, {
+        context: { db, premiumEnforced: false, session: null },
+      })
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
   it("reports anonymous learners", async () => {
     const result = await call(appRouter.me, undefined, {
-      context: { db, session: sessionFor({ isAnonymous: true }) },
+      context: {
+        db,
+        premiumEnforced: false,
+        session: sessionFor({ isAnonymous: true }),
+      },
     });
     expect(result.isAnonymous).toBe(true);
   });
 
   it("forbids admin procedures for non-admins", async () => {
     const result = call(adminOnly, undefined, {
-      context: { db, session: sessionFor({ role: "user" }) },
+      context: {
+        db,
+        premiumEnforced: false,
+        session: sessionFor({ role: "user" }),
+      },
     });
     await expect(result).rejects.toBeInstanceOf(ORPCError);
     await expect(result).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -53,8 +65,26 @@ describe("procedures", () => {
   it("allows admin procedures for admins", async () => {
     await expect(
       call(adminOnly, undefined, {
-        context: { db, session: sessionFor({ role: "admin" }) },
+        context: {
+          db,
+          premiumEnforced: false,
+          session: sessionFor({ role: "admin" }),
+        },
       })
     ).resolves.toBe("ok");
+  });
+});
+
+describe("premium gating", () => {
+  it("closes Premium extras when enforced and the learner has none", async () => {
+    // No entitlement rows: the stub db returns nothing.
+    const empty = {
+      select: () => ({ from: () => ({ where: () => Promise.resolve([]) }) }),
+    } as unknown as typeof db;
+    await expect(
+      call(appRouter.practice.match, undefined, {
+        context: { db: empty, premiumEnforced: true, session: sessionFor({}) },
+      })
+    ).rejects.toMatchObject({ code: "PREMIUM_REQUIRED", status: 402 });
   });
 });

@@ -2,6 +2,7 @@ import { MOTIVATIONS } from "@rooted-ru/content";
 import { z } from "zod";
 
 import { deleteAccount } from "../account";
+import { requirePremium } from "../billing/entitlement";
 import { protectedProcedure } from "../index";
 import {
   getProfile,
@@ -87,9 +88,13 @@ export const profileRouter = {
         })
         .partial()
     )
-    .handler(({ context, input }) =>
-      updateSettings(context.db, context.session.user.id, input)
-    ),
+    .handler(async ({ context, input }) => {
+      const userId = context.session.user.id;
+      if (input.typeAnswers || input.listenCards) {
+        await requirePremium(context, userId, new Date());
+      }
+      return updateSettings(context.db, userId, input);
+    }),
 };
 
 export const progressRouter = {

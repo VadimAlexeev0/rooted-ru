@@ -26,9 +26,47 @@ function Stat({ label, value }: { label: string; value: string | number }) {
   );
 }
 
+/** Grants open-ended Premium, or ends an earlier grant. */
+function PremiumAction({
+  userId,
+  granted,
+}: {
+  userId: string;
+  granted: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const options = {
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: orpc.admin.key() }),
+  };
+  const grant = useMutation(
+    orpc.admin.learners.grantPremium.mutationOptions(options)
+  );
+  const revoke = useMutation(
+    orpc.admin.learners.revokePremium.mutationOptions(options)
+  );
+  const pending = grant.isPending || revoke.isPending;
+  return (
+    <Button
+      disabled={pending}
+      onClick={() =>
+        granted ? revoke.mutate({ userId }) : grant.mutate({ userId })
+      }
+      size="sm"
+      variant="outline"
+    >
+      {granted ? "Revoke Premium" : "Grant Premium"}
+    </Button>
+  );
+}
+
 /** Role and ban go through Better Auth's admin plugin, which checks the role. */
 function Actions({
   user,
+  premiumGranted,
 }: {
   user: {
     id: string;
@@ -36,6 +74,7 @@ function Actions({
     banned: boolean | null;
     isAnonymous: boolean | null;
   };
+  premiumGranted: boolean;
 }) {
   const queryClient = useQueryClient();
   const run = useMutation({
@@ -61,6 +100,7 @@ function Actions({
   });
   return (
     <>
+      <PremiumAction granted={premiumGranted} userId={user.id} />
       {user.isAnonymous ? null : (
         <Button
           disabled={run.isPending}
@@ -95,7 +135,9 @@ function Learner() {
   const { recall } = data.last30Days;
   return (
     <AdminShell
-      actions={<Actions user={user} />}
+      actions={
+        <Actions premiumGranted={data.premium.source === "admin"} user={user} />
+      }
       title={
         <span className="grid">
           {user.isAnonymous ? "Guest" : user.name || user.email}
@@ -103,6 +145,7 @@ function Learner() {
             {user.isAnonymous ? "No account" : user.email} · joined{" "}
             {DATE.format(user.createdAt)}
             {user.role === "admin" ? " · admin" : ""}
+            {data.premium.premium ? ` · premium (${data.premium.source})` : ""}
             {user.banned ? " · banned" : ""}
           </span>
         </span>

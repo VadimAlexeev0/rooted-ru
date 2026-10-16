@@ -11,10 +11,12 @@ import { deriveStage } from "@rooted-ru/study-engine";
 import type { Stage } from "@rooted-ru/study-engine";
 import { and, count, desc, eq, gte, like, or, sql } from "drizzle-orm";
 
+import { premiumStatus } from "../billing/entitlement";
 import { configFor, defaultProfile, toWordState } from "../study/state";
 
-// Learners overview and detail for admins (plan §4, M8). Read-only: role
-// changes and bans go through Better Auth's admin plugin.
+// Learners overview and detail for admins (plan §4, M8). Role changes and
+// bans go through Better Auth's admin plugin; Premium grants live in
+// routers/admin.ts.
 
 const DAY_MS = 86_400_000;
 const RECENT_SESSIONS = 20;
@@ -125,6 +127,7 @@ export async function getLearner(db: Database, userId: string, now: Date) {
       answers: recent?.answers ?? 0,
       recall: recent?.rated ? recent.remembered / recent.rated : null,
     },
+    premium: await premiumStatus(db, userId, now),
     profile: profile ?? null,
     sessions,
     stages,

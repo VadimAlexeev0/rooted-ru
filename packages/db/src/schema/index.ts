@@ -1,4 +1,5 @@
 export { account, authRelations, session, user, verification } from "./auth";
+export { entitlement } from "./billing";
 export {
   audio,
   collection,

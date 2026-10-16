@@ -111,7 +111,8 @@ export async function startSession(
   db: Database,
   userId: string,
   input: StartInput,
-  now: Date
+  now: Date,
+  extras = true
 ): Promise<SessionView> {
   const [existing] = await db
     .select()
@@ -131,7 +132,7 @@ export async function startSession(
     return sessionView(db, active);
   }
 
-  const { built, config } = await planSession(db, profile, now);
+  const { built, config } = await planSession(db, profile, now, extras);
   if (built.cards.length === 0) {
     throw conflict("nothing-to-study");
   }

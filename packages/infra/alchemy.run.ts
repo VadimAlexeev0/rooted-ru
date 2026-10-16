@@ -40,6 +40,11 @@ const serverEnv = {
   // Comma-separated allow-list of browser origins for CORS and Better Auth.
   CORS_ORIGIN: Config.String("CORS_ORIGIN"),
   DB: db,
+  // "true" turns on Rooted Premium gating (plan M10). Off until payments
+  // launch, so every feature stays open.
+  PREMIUM_ENFORCED: Config.String("PREMIUM_ENFORCED").pipe(
+    Config.withDefault("false")
+  ),
 };
 
 export type ServerEnv = Cloudflare.InferEnv<typeof serverEnv>;

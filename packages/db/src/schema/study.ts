@@ -331,3 +331,35 @@ export const practiceLog = sqliteTable(
   },
   (table) => [index("practice_log_user_idx").on(table.userId, table.createdAt)]
 );
+
+export const REPORT_REASONS = [
+  "meaning",
+  "stress",
+  "forms",
+  "example",
+  "audio",
+  "other",
+] as const;
+export const REPORT_STATUSES = ["open", "fixed", "dismissed"] as const;
+
+/**
+ * "Report a problem" on word detail (spec §7.5): a learner flags a word for
+ * an editor. The admin queue lists open reports and closes them.
+ */
+export const wordReport = sqliteTable(
+  "word_report",
+  {
+    createdAt: createdAt(),
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    note: text("note"),
+    reason: text("reason", { enum: REPORT_REASONS }).notNull(),
+    resolvedAt: integer("resolved_at", { mode: "timestamp_ms" }),
+    status: text("status", { enum: REPORT_STATUSES }).notNull().default("open"),
+    userId: userId(),
+    wordId: wordId(),
+  },
+  (table) => [
+    index("word_report_status_idx").on(table.status, table.createdAt),
+    index("word_report_user_idx").on(table.userId, table.createdAt),
+  ]
+);

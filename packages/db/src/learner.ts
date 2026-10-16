@@ -44,5 +44,9 @@ export async function moveLearnerData(
     db.run(
       sql`update practice_log set user_id = ${to} where user_id = ${from}`
     ),
+    db.run(
+      sql`update or ignore saved_word set user_id = ${to} where user_id = ${from}`
+    ),
+    db.run(sql`update word_report set user_id = ${to} where user_id = ${from}`),
   ]);
 }

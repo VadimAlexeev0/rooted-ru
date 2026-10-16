@@ -13,6 +13,7 @@ import {
   wordRelation,
   wordRoot,
 } from "@rooted-ru/db/schema/content";
+import { REPORT_REASONS } from "@rooted-ru/db/schema/study";
 import { and, asc, eq, gte, lt, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
@@ -20,6 +21,7 @@ import { z } from "zod";
 import { glossOf } from "../gloss";
 import { protectedProcedure } from "../index";
 import { listSaved, setSaved, withMarks } from "../study/library";
+import { reportWord } from "../study/reports";
 
 // Learners only ever see approved content: every query below filters on
 // review = 'approved' for words, root links and sentences.
@@ -277,10 +279,18 @@ export const wordsRouter = {
       }
       return found;
     }),
-  /**
-   * Search by Russian (stress and ё/е ignored, any form), romanised Russian
-   * ("privet") or English ("hello").
-   */
+  /** "Report a problem" with a word, for the admin queue (spec §7.5). */
+  report: protectedProcedure
+    .input(
+      z.object({
+        note: z.string().max(1000).optional(),
+        reason: z.enum(REPORT_REASONS),
+        wordId: z.number().int().min(1),
+      })
+    )
+    .handler(({ context, input }) =>
+      reportWord(context.db, context.session.user.id, input, new Date())
+    ),
   /** Bookmark or un-bookmark a word ("Saved" on the Words tab). */
   save: protectedProcedure
     .input(z.object({ saved: z.boolean(), wordId: z.number().int().min(1) }))
@@ -293,6 +303,10 @@ export const wordsRouter = {
     .handler(({ context, input }) =>
       listSaved(context.db, context.session.user.id, input.sort)
     ),
+  /**
+   * Search by Russian (stress and ё/е ignored, any form), romanised Russian
+   * ("privet") or English ("hello").
+   */
   search: protectedProcedure
     .input(
       z.object({

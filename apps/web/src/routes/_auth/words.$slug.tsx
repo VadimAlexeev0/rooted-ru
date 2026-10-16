@@ -11,6 +11,7 @@ import {
   Bookmark,
   BookmarkCheck,
   ChevronRight,
+  Flag,
   Pause,
   Play,
   Plus,
@@ -20,6 +21,7 @@ import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { PageHeader } from "@/components/page-header";
+import { ReportDialog } from "@/components/report-dialog";
 import { SpeakButton, useSpeak } from "@/components/speak-button";
 import { STAGE_LABELS } from "@/components/stage-dot";
 import { StageGlyph } from "@/components/stage-glyph";
@@ -394,6 +396,30 @@ function Forms({ word }: { word: Word }) {
 }
 
 /** Other spellings the root takes, when it has any besides itself. */
+/** A quiet link at the foot of the page; opens the report dialog. */
+function ReportProblem({ lemma, wordId }: { lemma: string; wordId: number }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-t pt-4 pb-6">
+      <button
+        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex items-center gap-2 rounded-md text-[15px] outline-none focus-visible:ring-2"
+        onClick={() => setOpen(true)}
+        type="button"
+      >
+        <Flag aria-hidden className="size-4" />
+        Report a problem
+      </button>
+      {open ? (
+        <ReportDialog
+          lemma={lemma}
+          onClose={() => setOpen(false)}
+          wordId={wordId}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 function alternantsOf({
   alternants,
   root,
@@ -476,6 +502,7 @@ function WordRoute() {
           ) : null
         )}
         <Chips title="Related" words={word.related} />
+        <ReportProblem lemma={word.lemma} wordId={word.id} />
       </article>
     </AppShell>
   );

@@ -8,6 +8,7 @@ import {
   Bookmark,
   BookmarkCheck,
   ChevronRight,
+  Flag,
   Pause,
   Play,
   Plus,
@@ -22,6 +23,7 @@ import { Stressed } from "@/components/stressed";
 import { BigButton } from "@/components/ui/big-button";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
+import { ListGroup, ListRow } from "@/components/ui/list";
 import { Screen } from "@/components/ui/screen";
 import { labelText } from "@/components/word-labels";
 import { analytics } from "@/lib/analytics";
@@ -497,6 +499,25 @@ export default function WordScreen() {
       <Forms word={word} />
       <Roots roots={word.roots} />
       <Chips title="Related" words={word.related} />
+      <ListGroup>
+        <ListRow
+          chevron
+          label="Report a problem"
+          leading={
+            <Icon
+              colorClassName="accent-muted-foreground"
+              icon={Flag}
+              size={18}
+            />
+          }
+          onPress={() =>
+            router.push({
+              params: { lemma: word.lemma, wordId: String(word.id) },
+              pathname: "/report",
+            })
+          }
+        />
+      </ListGroup>
     </Screen>
   );
 }

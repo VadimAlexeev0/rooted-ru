@@ -25,6 +25,8 @@ export function analytics(): Analytics {
     posthog.init(key, {
       api_host: ENV.VITE_POSTHOG_HOST,
       autocapture: false,
+      // Uncaught errors and unhandled rejections go to PostHog error tracking.
+      capture_exceptions: true,
       capture_pageview: "history_change",
       disable_session_recording: true,
       persistence: "memory",
@@ -42,6 +44,9 @@ export function analytics(): Analytics {
   instance = createAnalytics({
     capture: (event, properties) => {
       void run((posthog) => posthog.capture(event, properties));
+    },
+    captureException: (error, properties) => {
+      void run((posthog) => posthog.captureException(error, properties));
     },
     identify: (id, properties) => {
       void run((posthog) => posthog.identify(id, properties));

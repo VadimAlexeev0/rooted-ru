@@ -48,6 +48,10 @@ export interface AnalyticsSink {
   capture: (event: string, properties: Record<string, unknown>) => void;
   identify: (id: string, properties?: Record<string, unknown>) => void;
   reset: () => void;
+  captureException: (
+    error: unknown,
+    properties?: Record<string, unknown>
+  ) => void;
 }
 
 export interface Analytics {
@@ -60,6 +64,11 @@ export interface Analytics {
   /** Ties events to the learner's user id (anonymous learners included). */
   identify: (userId: string, traits?: { anonymous: boolean }) => void;
   reset: () => void;
+  /**
+   * Reports an error a screen caught (an error boundary). Uncaught errors
+   * are captured by the SDK itself.
+   */
+  captureException: (error: unknown, where?: string) => void;
 }
 
 /** Wraps a sink so analytics can never break the app. */
@@ -75,6 +84,10 @@ export function createAnalytics(sink: AnalyticsSink | null): Analytics {
     }
   };
   return {
+    captureException: (error, where) =>
+      safely((target) =>
+        target.captureException(error, where ? { where } : undefined)
+      ),
     identify: (userId, traits) =>
       safely((target) => target.identify(userId, traits)),
     reset: () => safely((target) => target.reset()),

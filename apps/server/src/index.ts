@@ -1,6 +1,6 @@
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
-import { onError } from "@orpc/server";
+import { ORPCError, onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import { appRouter } from "@rooted-ru/api/routers/index";
@@ -19,7 +19,14 @@ import { createAuth } from "./services";
 export { AudioWorkflow } from "./audio-workflow";
 export { EnrichWorkflow } from "./enrich-workflow";
 
+/**
+ * Logs failures to Workers Logs. Expected answers (bad input, 401, 404,
+ * 412 and other 4xx) are part of the API, not errors, so they're skipped.
+ */
 const logError = (error: unknown) => {
+  if (error instanceof ORPCError && error.status < 500) {
+    return;
+  }
   console.error(error);
 };
 
@@ -119,5 +126,12 @@ app.use("/*", async (c, next) => {
 });
 
 app.get("/", (c) => c.text("OK"));
+
+// Anything outside oRPC that throws (auth, billing webhook, audio) is
+// logged with its route and answered with a plain 500.
+app.onError((failure, c) => {
+  console.error({ error: failure, method: c.req.method, path: c.req.path });
+  return c.json({ error: "Internal server error" }, 500);
+});
 
 export default app;

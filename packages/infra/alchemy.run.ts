@@ -149,6 +149,12 @@ export default Alchemy.Stack(
         MAIL_FROM: mailDomain ? `noreply@${mailDomain}` : "",
       },
       main: "../../apps/server/src/index.ts",
+      // Workers Logs, kept so errors can be searched in the dashboard
+      // (Workers, rooted-ru-server, Logs) after the fact.
+      observability: {
+        enabled: true,
+        logs: { enabled: true, invocationLogs: true, persist: true },
+      },
     });
 
     const webWorker = yield* Cloudflare.Website.Vite("web", {
@@ -166,6 +172,10 @@ export default Alchemy.Stack(
         VITE_SERVER_URL: domains
           ? `https://${domains.api}`
           : serverWorker.url.as<string>(),
+      },
+      observability: {
+        enabled: true,
+        logs: { enabled: true, invocationLogs: true, persist: true },
       },
       rootDir: "../../apps/web",
     });

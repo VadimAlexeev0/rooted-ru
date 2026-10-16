@@ -1,4 +1,5 @@
 import type { WordDetail } from "@rooted-ru/client/api";
+import { cannotLoad } from "@rooted-ru/client/online";
 import { formsTables } from "@rooted-ru/client/words/forms";
 import type { FormsTable } from "@rooted-ru/client/words/forms";
 import { Button } from "@rooted-ru/ui/components/button";
@@ -20,6 +21,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/app-shell";
+import { LoadNotice } from "@/components/load-notice";
 import { PageHeader } from "@/components/page-header";
 import { ReportDialog } from "@/components/report-dialog";
 import { SpeakButton, useSpeak } from "@/components/speak-button";
@@ -435,6 +437,18 @@ function alternantsOf({
 function WordRoute() {
   const { slug } = Route.useParams();
   const query = useQuery(orpc.words.get.queryOptions({ input: { slug } }));
+
+  if (
+    cannotLoad(query) &&
+    (query.error as { code?: string } | null)?.code !== "NOT_FOUND"
+  ) {
+    return (
+      <AppShell>
+        <PageHeader back />
+        <LoadNotice query={query} />
+      </AppShell>
+    );
+  }
 
   if (query.isPending) {
     return (

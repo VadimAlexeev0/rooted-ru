@@ -1,4 +1,5 @@
 import { displayName } from "@rooted-ru/client/account/name";
+import { cannotLoad } from "@rooted-ru/client/online";
 import { useQuery } from "@tanstack/react-query";
 import { Link, router } from "expo-router";
 import { PressableFeedback, Skeleton } from "heroui-native";
@@ -13,6 +14,7 @@ import { RefreshControl, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
 import { DeckHeader, DeckStack, Headwords } from "@/components/deck/round-deck";
+import { LoadNotice, OfflineBanner } from "@/components/load-notice";
 import { Sparkline } from "@/components/progress/charts";
 import { StageGlyph } from "@/components/stage-glyph";
 import { StreakDots } from "@/components/streak-dots";
@@ -298,6 +300,13 @@ export default function Today() {
   const { data: session } = authClient.useSession();
   const { data } = today;
 
+  if (cannotLoad(today)) {
+    return (
+      <Screen inTabs title="Today">
+        <LoadNotice query={today} />
+      </Screen>
+    );
+  }
   if (!data) {
     return <TodaySkeleton />;
   }
@@ -323,6 +332,7 @@ export default function Today() {
       }
       title="Today"
     >
+      <OfflineBanner />
       <Animated.View className="gap-[22px]" entering={FadeInDown.duration(260)}>
         <Rhythm data={data} goalMet={goalMet} />
         <Round data={data} goalMet={goalMet} />

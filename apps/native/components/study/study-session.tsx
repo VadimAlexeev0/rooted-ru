@@ -1,4 +1,6 @@
 import type { CardWord, StudyCard } from "@rooted-ru/client/api";
+import { PROBLEM_COPY } from "@rooted-ru/client/online";
+import type { LoadProblem } from "@rooted-ru/client/online";
 import { currentCard, progress } from "@rooted-ru/client/study/state";
 import type { StudyState } from "@rooted-ru/client/study/state";
 import {
@@ -44,6 +46,7 @@ import { SpeakButton } from "@/components/speak-button";
 import { BigButton } from "@/components/ui/big-button";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
+import { authClient } from "@/lib/auth-client";
 import { haptic } from "@/lib/haptics";
 import { say } from "@/lib/speech";
 import { client, orpc, timeZone } from "@/utils/orpc";
@@ -355,6 +358,41 @@ function Notice({ body, title }: { title: string; body: string }) {
   );
 }
 
+/** The round couldn't load or save: why, and what to do about it. */
+function Failed({
+  problem,
+  retry,
+}: {
+  problem: LoadProblem | null;
+  retry: () => void;
+}) {
+  const copy = PROBLEM_COPY[problem ?? "failed"];
+  return (
+    <View className="flex-1 justify-center gap-3 px-6">
+      <Text className="font-sans-semibold text-foreground text-center text-xl">
+        {copy.title}
+      </Text>
+      <Text className="text-muted-foreground mb-4 text-center font-sans text-[15px]">
+        {copy.body}
+      </Text>
+      <BigButton
+        label={copy.action}
+        onPress={() => {
+          if (problem === "signedOut") {
+            authClient.$store.notify("$sessionSignal");
+          }
+          retry();
+        }}
+      />
+      <BigButton
+        label="Back to Today"
+        onPress={() => router.dismissTo("/today")}
+        variant="secondary"
+      />
+    </View>
+  );
+}
+
 function ProgressBar({ done, total }: { done: number; total: number }) {
   const share = total > 0 ? done / total : 0;
   const fill = useAnimatedStyle(() => ({
@@ -604,7 +642,7 @@ export function StudySession({ sessionId }: { sessionId: string }) {
           />
         ) : null}
         {state.status === "error" ? (
-          <Notice body={state.error ?? ""} title="Something went wrong." />
+          <Failed problem={state.problem} retry={actions.restart} />
         ) : null}
 
         {studying && card && word ? (

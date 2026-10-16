@@ -1,4 +1,5 @@
 import type { TodayView } from "@rooted-ru/client/api";
+import { cannotLoad } from "@rooted-ru/client/online";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
@@ -10,6 +11,7 @@ import { useEffect } from "react";
 import { AppShell } from "@/components/app-shell";
 import { DeckHeader, DeckStack, Headwords } from "@/components/deck";
 import { ListGroup, ListRow } from "@/components/list";
+import { LoadNotice, OfflineBanner } from "@/components/load-notice";
 import { PageHeader } from "@/components/page-header";
 import { Sparkline } from "@/components/progress/charts";
 import { StageGlyph } from "@/components/stage-glyph";
@@ -194,6 +196,13 @@ function Today() {
     }
   }, [needsOnboarding, navigate]);
 
+  if (cannotLoad(today)) {
+    return (
+      <AppShell>
+        <LoadNotice query={today} />
+      </AppShell>
+    );
+  }
   if (!data) {
     return (
       <AppShell>
@@ -211,6 +220,7 @@ function Today() {
   return (
     <AppShell>
       <div className="grid gap-7">
+        <OfflineBanner />
         <PageHeader
           eyebrow={DATE.format(new Date(`${data.date}T00:00:00Z`))}
           title="Today"

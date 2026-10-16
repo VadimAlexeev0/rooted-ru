@@ -1,4 +1,5 @@
 import type { WordDetail } from "@rooted-ru/client/api";
+import { cannotLoad } from "@rooted-ru/client/online";
 import { formsTables } from "@rooted-ru/client/words/forms";
 import type { FormsTable } from "@rooted-ru/client/words/forms";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +17,7 @@ import {
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
+import { LoadNotice } from "@/components/load-notice";
 import { SpeakButton, useSpeak } from "@/components/speak-button";
 import { STAGE_LABELS } from "@/components/stage-dot";
 import { StageGlyph } from "@/components/stage-glyph";
@@ -456,6 +458,17 @@ function WordSkeleton() {
 export default function WordScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const query = useQuery(orpc.words.get.queryOptions({ input: { slug } }));
+
+  if (
+    cannotLoad(query) &&
+    (query.error as { code?: string } | null)?.code !== "NOT_FOUND"
+  ) {
+    return (
+      <Screen back title="">
+        <LoadNotice query={query} />
+      </Screen>
+    );
+  }
 
   if (query.isPending) {
     return <WordSkeleton />;

@@ -1,3 +1,4 @@
+import { cannotLoad } from "@rooted-ru/client/online";
 import {
   recentHistory,
   roughRank,
@@ -10,6 +11,7 @@ import { Sprout } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { RefreshControl, Text, View } from "react-native";
 
+import { LoadNotice } from "@/components/load-notice";
 import {
   ForecastBars,
   RecallChart,
@@ -83,6 +85,13 @@ export default function Progress() {
   );
   const { data } = query;
 
+  if (cannotLoad(query)) {
+    return (
+      <Screen inTabs title="Progress">
+        <LoadNotice query={query} />
+      </Screen>
+    );
+  }
   if (!data) {
     return (
       <Screen inTabs title="Progress">

@@ -260,7 +260,12 @@ Decided on 16 Oct 2026 (M9, AI pipeline):
 - Usage notes are two or three English sentences, written only when there's something useful to say.
 - It runs as a Cloudflare Workflow started from /admin, in batches, resumable.
 - Spending: each run shows an estimate first. There is no hard cap.
-- Audio: headword plus card sentence. No Workers AI model speaks Russian, and ElevenLabs on Workers AI is paid from separate credits outside the included allowance, so audio uses Vadim's Replicate balance. ElevenLabs Flash v2.5 and Multilingual v2 are compared on a 20-word test of hard words first. Audio uses a native Russian voice. A choice of voice for learners comes later. The 20-word test is approved, with a stop at $0.50. The first full run waits for Vadim's pricing.
+- Audio: headword plus card sentence, using Google Gemini 3.1 Flash TTS on Replicate (`google/gemini-3.1-flash-tts`, voice `Kore`, `ru-RU`). The text is sent with its stress marks.
+  - Chosen on 16 Oct 2026 from a side-by-side comparison with Inworld Realtime TTS-2. A native speaker confirmed it, and the stressed text sounded slightly clearer.
+  - Rejected: Workers AI (none of its own models speak Russian; partner models are billed outside the included allowance), Yandex SpeechKit (sanctions make payment unworkable), and ElevenLabs v4 (not on Replicate).
+  - Headwords spelled the same but stressed differently (за́мок / замо́к) are flagged in /admin for a listen.
+  - Learners get a choice of voice later.
+  - The first full run waits for Vadim's pricing.
 
 Still open:
-- M9 audio: which ElevenLabs model, after the 20-word test, and the full-run estimate that needs Vadim's approval.
+- M9 audio: the full-run cost estimate for Gemini 3.1 Flash TTS, which needs Vadim's approval.

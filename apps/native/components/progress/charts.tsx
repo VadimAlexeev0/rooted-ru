@@ -249,9 +249,17 @@ export function ForecastBars({
 }
 
 const SPARK = { height: 36, width: 96 };
+const NO_HISTORY: readonly number[] = [];
 
-/** Today's small line of recall over the last 30 days (spec §7.2). */
-export function Sparkline({ values }: { values: readonly number[] }) {
+/**
+ * Today's small line of recall over the last 30 days (spec §7.2). A Today
+ * cached before the API sent a history has none, so it draws nothing.
+ */
+export function Sparkline({
+  values = NO_HISTORY,
+}: {
+  values?: readonly number[];
+}) {
   const [solid] = useCSSVariable(["--stage-solid"]);
   const points = sparkValues(values);
   if (points.length === 0) {

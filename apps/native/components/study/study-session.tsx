@@ -54,6 +54,7 @@ import { client, orpc, timeZone } from "@/utils/orpc";
 import { ChoiceList } from "./choice-list";
 import { ListenFace } from "./listen-card";
 import { SessionEnd } from "./session-end";
+import { SwipeCard } from "./swipe-card";
 import { TypeBar, TypeFace } from "./type-card";
 import { Headword, WordMeaning } from "./word-face";
 
@@ -103,6 +104,13 @@ const KIND_TEXT: Record<StudyCard["prompt"], string> = {
 type Actions = ReturnType<typeof useStudySession>;
 
 const { tap } = haptic;
+
+/** A revealed Recall card with no answer on its way can be swiped. */
+const swipeable = (card: StudyCard, state: StudyState) =>
+  card.prompt === "recall" &&
+  state.revealed &&
+  state.feedback === null &&
+  state.pending === null;
 
 /** The card on top of the deck: kind, headword, then the meaning. */
 function CardFace({
@@ -667,12 +675,20 @@ export function StudySession({ sessionId }: { sessionId: string }) {
                 exiting={TOSS}
                 key={card.seq}
               >
-                <CardFace
-                  actions={actions}
-                  card={card}
-                  state={state}
-                  word={word}
-                />
+                <SwipeCard
+                  enabled={swipeable(card, state)}
+                  onSwipe={(remembered) => {
+                    tap();
+                    actions.answer({ prompt: "recall", remembered });
+                  }}
+                >
+                  <CardFace
+                    actions={actions}
+                    card={card}
+                    state={state}
+                    word={word}
+                  />
+                </SwipeCard>
               </Animated.View>
             </View>
             <View className="px-4 pt-4">

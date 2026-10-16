@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -b ../../packages/api && vite build",
+    "build": "tsc -b ../../packages/api && VITE_SERVER_URL=${VITE_SERVER_URL:-http://localhost:3000} vite build",
     "serve": "vite preview",
-    "check-types": "tsc -b ../../packages/api && vite build && tsc --noEmit",
+    "check-types": "tsc -b ../../packages/api && VITE_SERVER_URL=${VITE_SERVER_URL:-http://localhost:3000} vite build && tsc --noEmit",
     "dev:bare": "vite dev",
     "env:generate": "varlock codegen"
   },

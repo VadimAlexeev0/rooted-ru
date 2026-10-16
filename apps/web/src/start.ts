@@ -4,11 +4,7 @@ import {
   createStart,
 } from "@tanstack/react-start";
 
-import {
-  SECURITY_HEADERS,
-  contentSecurityPolicy,
-  createNonce,
-} from "./lib/security-headers";
+import { SECURITY_HEADERS, createNonce, pageCsp } from "./lib/security-headers";
 
 // Defining src/start.ts replaces Start's default middleware, so the CSRF
 // check on server functions has to be listed again.
@@ -30,7 +26,7 @@ const securityHeaders = createMiddleware().server(async ({ next }) => {
   }
   // Vite's dev server injects inline scripts without a nonce.
   if (!import.meta.env.DEV) {
-    headers.set("Content-Security-Policy", contentSecurityPolicy(nonce));
+    headers.set("Content-Security-Policy", pageCsp(nonce));
   }
   return {
     ...result,

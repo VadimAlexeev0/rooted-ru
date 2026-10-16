@@ -62,7 +62,8 @@ const SECTIONS: LegalSection[] = [
   {
     body: [
       "Delete account, in Settings, removes your account and all of your study at once, guests included. Nothing is kept afterwards apart from short-lived server logs at Cloudflare.",
-      `You can ask for a copy of your data, or ask any question about it, at ${CONTACT}.`,
+      "Download my data, in Settings, saves a copy of everything above as a JSON file: your account, settings, every word's schedule, your answers, saved words and reports.",
+      `Any question about your data: ${CONTACT}.`,
     ],
     title: "Deleting your data",
   },

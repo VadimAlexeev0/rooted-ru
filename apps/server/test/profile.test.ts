@@ -315,3 +315,34 @@ describe("account deletion", () => {
     expect(await statusOf(cookie, "me")).toBe(401);
   });
 });
+
+describe("download my data", () => {
+  it("returns the learner's study, with words named and no secrets", async () => {
+    const cookie = await newLearner();
+    const { id } = await call<{ id: string }>(cookie, "me");
+    await finishSession(cookie);
+
+    const data = await call<{
+      account: { id: string } | null;
+      reviewLog: { wordId: number }[];
+      wordStates: { wordId: number }[];
+      studySessions: unknown[];
+      signIns: { sessions: Record<string, unknown>[] };
+      words: Record<string, string>;
+    }>(cookie, "profile/exportData");
+
+    expect(data.account?.id).toBe(id);
+    expect(data.studySessions.length).toBeGreaterThan(0);
+    expect(data.reviewLog.length).toBeGreaterThan(0);
+    for (const state of data.wordStates) {
+      expect(data.words[state.wordId]).toBeTruthy();
+    }
+    expect(data.signIns.sessions.length).toBeGreaterThan(0);
+    const text = JSON.stringify(data);
+    expect(text).not.toMatch(/"token"|"password"|accessToken|refreshToken/u);
+  });
+
+  it("is only for the signed-in learner", async () => {
+    expect(await statusOf("", "profile/exportData")).toBe(401);
+  });
+});

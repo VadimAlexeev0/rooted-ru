@@ -3,7 +3,9 @@ import { displayName } from "@rooted-ru/client/account/name";
 import { premiumLabel } from "@rooted-ru/client/billing/plans";
 import { roughRank } from "@rooted-ru/client/progress/charts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { File, Paths } from "expo-file-system";
 import { router } from "expo-router";
+import * as Sharing from "expo-sharing";
 import { Skeleton, Switch, useToast } from "heroui-native";
 import { Sparkles, User } from "lucide-react-native";
 import { useState } from "react";
@@ -28,7 +30,7 @@ import {
 } from "@/lib/settings-options";
 import type { StudyOptionKey } from "@/lib/settings-options";
 import { ENV } from "@/src/env";
-import { orpc } from "@/utils/orpc";
+import { client, orpc } from "@/utils/orpc";
 
 const MODE_LABELS = { dark: "Dark", light: "Light", system: "System" };
 
@@ -331,9 +333,33 @@ function More() {
   );
 }
 
+/**
+ * "Download my data": writes the export to a JSON file in the cache and opens
+ * the share sheet, so it can be saved to Files or sent anywhere.
+ */
+async function shareMyData() {
+  const data = await client.profile.exportData();
+  const file = new File(
+    Paths.cache,
+    `rooted-russian-data-${new Date().toISOString().slice(0, 10)}.json`
+  );
+  if (file.exists) {
+    file.delete();
+  }
+  file.create();
+  file.write(JSON.stringify(data, null, 2));
+  await Sharing.shareAsync(file.uri, {
+    UTI: "public.json",
+    dialogTitle: "Your Rooted Russian data",
+    mimeType: "application/json",
+  });
+}
+
 function AccountActions() {
   const queryClient = useQueryClient();
   const { data: session } = authClient.useSession();
+  const { toast } = useToast();
+  const [exporting, setExporting] = useState(false);
   if (!session) {
     return null;
   }
@@ -349,6 +375,26 @@ function AccountActions() {
           tone="primary"
         />
       )}
+      <ListRow
+        label={exporting ? "Preparing your data…" : "Download my data"}
+        onPress={
+          exporting
+            ? undefined
+            : async () => {
+                setExporting(true);
+                try {
+                  await shareMyData();
+                } catch {
+                  toast.show({
+                    label: "Couldn’t prepare your data. Try again in a moment.",
+                    variant: "danger",
+                  });
+                }
+                setExporting(false);
+              }
+        }
+        tone="primary"
+      />
       <ListRow
         label="Delete account"
         onPress={() => router.push("/settings/delete-account")}

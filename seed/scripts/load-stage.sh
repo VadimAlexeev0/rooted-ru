@@ -26,7 +26,7 @@ set -a
 . "$file"
 set +a
 : "${CLOUDFLARE_ACCOUNT_ID:?set CLOUDFLARE_ACCOUNT_ID in $file}"
-: "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN in $file (the load uses the D1 API)}"
+# CLOUDFLARE_API_TOKEN is optional: without it the load uses `wrangler login`.
 export SEED_BUCKET=rooted-ru-seed
 cd "$root"
 seed/scripts/content.sh --cached-only

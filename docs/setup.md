@@ -6,7 +6,7 @@ Everything here runs from your machine, so nothing waits on GitHub Actions. Secr
 
 | # | Step | Needed for | Time |
 |---|---|---|---|
-| 1 | [Cloudflare API token](#1-cloudflare-api-token) | Seed load and make-admin. Optional for deploys | 5 min |
+| 1 | [Cloudflare login](#1-cloudflare-login) | Everything. Already done on this machine | 1 min |
 | 2 | [Stage key files](#2-stage-key-files) | Every deploy | 5 min |
 | 3 | [Deploy](#3-deploy) | Shipping | 1 min per deploy |
 | 4 | [Seed a database](#4-seed-a-database) | Prod launch | 5 to 15 min |
@@ -16,11 +16,18 @@ Everything here runs from your machine, so nothing waits on GitHub Actions. Secr
 | 8 | [Native release](#8-native-release) | App stores | Days (store review) |
 | 9 | [Decisions only you can make](#9-decisions-only-you-can-make) | Unblocking the last items | |
 
-## 1. Cloudflare API token
+## 1. Cloudflare login
 
-Deploys work today on your `wrangler login` session. The seed load and `make-admin` call the D1 REST API, though, and need a token.
+No token needed. Two logins on this machine already cover everything, and both are browser OAuth:
 
-Create one at **dash.cloudflare.com → My Profile → API Tokens → Create Token → Custom token**:
+| Login | Used by | Set up on a new machine |
+|---|---|---|
+| Alchemy profile (`~/.alchemy`) | `pnpm deploy:dev`, `pnpm deploy:prod` | `cd packages/infra && pnpm exec alchemy profile edit` |
+| Wrangler (`wrangler login`) | Seed load, `make-admin`, the R2 cache | `pnpm dlx wrangler login` |
+
+If either login lapses, the command that needs it says so; run the matching setup command again.
+
+**API token (optional).** You only need one for GitHub Actions or another headless machine. Put it in `CLOUDFLARE_API_TOKEN` in the stage file, and it takes priority over both logins. To create one, go to **dash.cloudflare.com → My Profile → API Tokens → Custom token**:
 
 | Scope | Permission |
 |---|---|
@@ -32,18 +39,13 @@ Create one at **dash.cloudflare.com → My Profile → API Tokens → Create Tok
 | Zone → DNS | Edit |
 | Zone → Zone | Read |
 
-- **Account resources:** your account only.
-- **Zone resources:** `rootedrussian.com` only.
-
-The account is shared with other projects, and limiting the zone keeps this token away from them. D1 and Workers permissions can't be limited to individual databases, so treat the token as account-wide for those.
-
-If a deploy or load fails with a 403, the error names the missing permission. Add it to the token and run the command again.
+Limit **Zone resources** to `rootedrussian.com`, because the account is shared with other projects.
 
 ## 2. Stage key files
 
 There's one gitignored file per stage, next to the stack: `packages/infra/.env.dev.local` and `packages/infra/.env.prod.local`. The template is `packages/infra/.env.stage.example`.
 
-`.env.dev.local` already exists, with the account id, a rotated auth secret and CORS. Add `CLOUDFLARE_API_TOKEN` to it.
+`.env.dev.local` already exists and is complete.
 
 For prod, start from the template:
 
@@ -56,7 +58,7 @@ Then fill it in:
 | Variable | Value |
 |---|---|
 | `CLOUDFLARE_ACCOUNT_ID` | Same as dev (dashboard → Workers & Pages → Account ID) |
-| `CLOUDFLARE_API_TOKEN` | The token from step 1 |
+| `CLOUDFLARE_API_TOKEN` | Leave empty: your wrangler login is used |
 | `BETTER_AUTH_SECRET` | A new one, never the dev secret: `openssl rand -base64 48` |
 | `CORS_ORIGIN` | `https://rootedrussian.com` |
 | `PREMIUM_ENFORCED` | Leave empty until payments are live, then `true` |
@@ -104,7 +106,7 @@ seed/scripts/load-stage.sh prod
 
 ## 5. Make yourself admin
 
-Sign up on the stage first. Then run, with the token from your key file:
+Sign up on the stage first. Then run this; the key file supplies the account id:
 
 ```bash
 set -a && . packages/infra/.env.prod.local && set +a && pnpm --filter @rooted-ru/seed make-admin --database rooted-ru-database-prod- --email you@example.com
@@ -195,7 +197,7 @@ The full checklist is in [release.md](release.md). In short:
 
 ## Optional: GitHub Actions again
 
-When the Actions budget is back, CI can deploy too. The dev auth secret on GitHub is stale, so set it from the dev key file:
+When the Actions budget is back, CI can deploy too. CI has no wrangler login, so it needs the API token from step 1: put it in `.env.dev.local` first. The dev auth secret on GitHub is also stale. Set all three from the dev key file:
 
 ```bash
 set -a && . packages/infra/.env.dev.local && set +a && gh secret set CLOUDFLARE_ACCOUNT_ID --body "$CLOUDFLARE_ACCOUNT_ID" && gh secret set CLOUDFLARE_API_TOKEN --body "$CLOUDFLARE_API_TOKEN" && gh secret set BETTER_AUTH_SECRET --body "$BETTER_AUTH_SECRET"

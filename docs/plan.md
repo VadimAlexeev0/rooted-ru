@@ -248,5 +248,17 @@ Decided on 10 Oct 2026:
 - Scheduling uses FSRS, with a newly designed product layer on top.
 - Seed sources (M1a): Wiktionary (English for the dictionary, Russian for roots), wordfreq + pymorphy3 for frequency, Tatoeba for sentences, snapshots pinned in R2, top 5,000 lemmas for MVP. Details in `docs/seed-sources.md`.
 
+Decided on 16 Oct 2026 (M9, AI pipeline):
+- Text model: DeepSeek V4.1 Flash (`deepseek-v4.1-flash`) on Vadim's OpenCode Go subscription, through its OpenAI-compatible endpoint (`https://opencode.ai/inference/go/openai/v1/chat/completions`). The client sends its own User-Agent and an `x-opencode-session` id, as Go asks. The provider is just a base URL, key and model name, so switching to the DeepSeek API directly is a config change.
+- Tasks for each word:
+  - Clean up glosses into short learner glosses, keeping the full text.
+  - Check example sentences and pick the card sentence.
+  - Write a short usage note.
+  - Flag likely errors (stress, gender, aspect, missing senses).
+- Output is applied automatically, with no editor approval. Every AI change is recorded so it can be undone, and the seed never overwrites it.
+- It runs as a Cloudflare Workflow started from /admin, in batches, resumable.
+- Spending: each run shows an estimate first. There is no hard cap.
+- Audio: headword plus card sentence. No Workers AI model speaks Russian, and ElevenLabs on Workers AI is paid from separate credits outside the included allowance, so audio uses Vadim's Replicate balance. ElevenLabs Flash v2.5 and Multilingual v2 are compared on a 20-word test of hard words first. No audio runs until Vadim approves a cost estimate.
+
 Still open:
-None. P0, M0 and M1a were approved on 10 Oct 2026, and the P0 decisions are recorded in product-spec.md §9.
+- M9 audio: which ElevenLabs model, after the 20-word test, and the full-run estimate that needs Vadim's approval.

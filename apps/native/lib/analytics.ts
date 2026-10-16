@@ -15,6 +15,10 @@ function start(): Analytics {
     return noAnalytics;
   }
   const client = new PostHog(key, {
+    // Uncaught errors and unhandled rejections go to PostHog error tracking.
+    errorTracking: {
+      autocapture: { uncaughtExceptions: true, unhandledRejections: true },
+    },
     host: ENV.EXPO_PUBLIC_POSTHOG_HOST ?? "https://eu.i.posthog.com",
     persistence: "memory",
   });
@@ -22,6 +26,8 @@ function start(): Analytics {
     capture: (event, properties) => {
       void client.capture(event, properties as never);
     },
+    captureException: (error, properties) =>
+      client.captureException(error, properties as never),
     identify: (id, properties) => client.identify(id, properties as never),
     reset: () => client.reset(),
   });

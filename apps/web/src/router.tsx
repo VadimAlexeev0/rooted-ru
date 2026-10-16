@@ -7,6 +7,7 @@ import {
 
 import Loader from "./components/loader";
 import { NotFound } from "./components/not-found";
+import { RouteError } from "./components/route-error";
 import { routeTree } from "./routeTree.gen";
 import { createQueryClient, orpc } from "./utils/orpc";
 
@@ -20,6 +21,7 @@ export const getRouter = () => {
 
   const router = createTanStackRouter({
     context: { orpc, queryClient },
+    defaultErrorComponent: RouteError,
     defaultNotFoundComponent: NotFound,
     defaultPendingComponent: () => <Loader />,
     defaultPreloadStaleTime: 0,

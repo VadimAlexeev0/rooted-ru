@@ -19,10 +19,12 @@ import {
   Stack,
   ThemeProvider,
 } from "expo-router";
+import type { ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { HeroUINativeProvider } from "heroui-native";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -208,6 +210,41 @@ function Screens() {
         <Stack.Screen name="login" options={{ headerShown: false }} />
       </Stack>
     </ThemeProvider>
+  );
+}
+
+/**
+ * Any screen that throws lands here. It renders outside the app's
+ * providers, so it uses plain views.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    analytics.captureException(error, "screen");
+  }, [error]);
+  return (
+    <View className="bg-background flex-1 items-center justify-center gap-3 px-6">
+      <Text
+        accessibilityRole="header"
+        className="font-headword text-foreground text-center text-[32px] leading-[44px]"
+      >
+        Something went wrong.
+      </Text>
+      <Text className="text-muted-foreground text-center font-sans text-[17px] leading-[24px]">
+        Your progress is safe. Try again, and if it keeps happening, restart the
+        app.
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        className="bg-primary mt-4 rounded-[14px] px-6 py-3"
+        onPress={() => {
+          void retry();
+        }}
+      >
+        <Text className="text-primary-foreground font-sans-semibold text-[17px]">
+          Try again
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 

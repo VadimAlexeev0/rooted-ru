@@ -28,7 +28,19 @@ export function areaPath(values: readonly number[], box: Box): string {
   return line ? `${line} L${box.width} ${box.height} L0 ${box.height} Z` : "";
 }
 
-/** 0 for no sessions, then 1–3 by how many were finished that day. */
+/**
+ * The Today sparkline's points: from the learner's first day with any
+ * recall. Empty until there are three such days, since a line through one
+ * or two points says nothing yet.
+ */
+export function sparkValues(values: readonly number[]): number[] {
+  const first = values.findIndex((value) => value > 0);
+  if (first === -1 || values.length - first < 3) {
+    return [];
+  }
+  return values.slice(first);
+}
+
 /**
  * The recall history from the learner's first studied day, but never fewer
  * than `minDays` points, so a new learner's chart isn't 90 days of zeros.
@@ -48,6 +60,7 @@ export function recentHistory<T extends { recall: number }>(
 export const studiedDays = (history: readonly { recall: number }[]) =>
   history.filter((point) => point.recall > 0).length;
 
+/** 0 for no sessions, then 1–3 by how many were finished that day. */
 export const heatLevel = (sessions: number): 0 | 1 | 2 | 3 =>
   Math.min(3, Math.max(0, sessions)) as 0 | 1 | 2 | 3;
 

@@ -13,6 +13,7 @@ import { RefreshControl, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
 import { DeckHeader, DeckStack, Headwords } from "@/components/deck/round-deck";
+import { Sparkline } from "@/components/progress/charts";
 import { StageGlyph } from "@/components/stage-glyph";
 import { StreakDots } from "@/components/streak-dots";
 import { Stressed } from "@/components/stressed";
@@ -205,7 +206,15 @@ function Round({ data, goalMet }: { data: TodayData; goalMet: boolean }) {
 }
 
 /** How much of what they've studied they'd recall right now. */
-function Recall({ recall, studied }: { recall: number; studied: number }) {
+function Recall({
+  history,
+  recall,
+  studied,
+}: {
+  history: readonly number[];
+  recall: number;
+  studied: number;
+}) {
   return (
     <Link asChild href="/progress">
       <PressableFeedback
@@ -226,6 +235,7 @@ function Recall({ recall, studied }: { recall: number; studied: number }) {
             </Text>
           </View>
         </View>
+        <Sparkline values={history} />
         <Icon
           colorClassName="accent-muted-foreground"
           icon={ChevronRight}
@@ -341,7 +351,11 @@ export default function Today() {
       ) : null}
 
       {data.studiedWords > 0 ? (
-        <Recall recall={data.recallToday} studied={data.studiedWords} />
+        <Recall
+          history={data.recallHistory}
+          recall={data.recallToday}
+          studied={data.studiedWords}
+        />
       ) : null}
 
       {data.wordsToWatch.length > 0 ? (

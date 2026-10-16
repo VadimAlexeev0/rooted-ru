@@ -25,6 +25,7 @@ import {
 import { glossOf } from "../gloss";
 import { notFound } from "./errors";
 import { approvedWord, notUndone, planSession } from "./plan";
+import { SPARK_DAYS, dayInstants, recallHistory } from "./recall-history";
 import { settleExpiry } from "./session";
 import { configFor, defaultProfile, loadProfile, toWordState } from "./state";
 import { computeStreak } from "./streak";
@@ -69,6 +70,8 @@ export interface TodayView {
   /** The last seven days, oldest first, for the row of day dots. */
   week: { date: string; studied: boolean }[];
   recallToday: number;
+  /** Recall at this time of day for the last 30 days, oldest first. */
+  recallHistory: number[];
   studiedWords: number;
   /**
    * The onboarding pledge while it runs: "Day 3 of 7", with the days of it
@@ -156,7 +159,7 @@ export async function today(
   const config = configFor(profile);
   const date = localDate(now, timeZone);
 
-  const [[active], dayRows, states, forgotten] = await db.batch([
+  const [[active], dayRows, states, forgotten, changes] = await db.batch([
     db
       .select()
       .from(studySession)
@@ -199,6 +202,23 @@ export async function today(
       )
       .orderBy(desc(reviewLog.reviewedAt))
       .limit(20),
+    db
+      .select({
+        before: reviewLog.before,
+        reviewedAt: reviewLog.reviewedAt,
+        wordId: reviewLog.wordId,
+      })
+      .from(reviewLog)
+      .where(
+        and(
+          eq(reviewLog.userId, userId),
+          gte(
+            reviewLog.reviewedAt,
+            new Date(now.getTime() - (SPARK_DAYS + 1) * DAY_MS)
+          )
+        )
+      )
+      .orderBy(desc(reviewLog.reviewedAt), desc(reviewLog.id)),
   ]);
 
   let activeSession: TodayView["activeSession"] = null;
@@ -297,6 +317,12 @@ export async function today(
     date,
     goal: { done, target: profile.dailyGoal },
     next,
+    recallHistory: recallHistory(
+      new Map(states.map((state) => [state.wordId, toWordState(state)])),
+      changes,
+      dayInstants(now, timeZone, SPARK_DAYS),
+      config
+    ),
     recallToday: Math.round(recallToday(states.map(toWordState), now, config)),
     streak: computeStreak(studied, date),
     studiedWords: states.length,

@@ -4,6 +4,7 @@ import {
   areaPath,
   heatLevel,
   linePath,
+  sparkValues,
   stageShares,
   weeks,
 } from "@rooted-ru/client/progress/charts";
@@ -221,5 +222,38 @@ export function ForecastBars({
         </li>
       ))}
     </ol>
+  );
+}
+
+const SPARK = { height: 36, width: 96 };
+
+/** Today's small line of recall over the last 30 days (spec §7.2). */
+export function Sparkline({ values }: { values: readonly number[] }) {
+  const points = sparkValues(values);
+  if (points.length === 0) {
+    return null;
+  }
+  return (
+    <svg
+      aria-hidden
+      className="h-9 w-24 shrink-0 overflow-visible"
+      viewBox={`0 0 ${SPARK.width} ${SPARK.height}`}
+    >
+      <defs>
+        <linearGradient id="spark-fill" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="var(--stage-solid)" stopOpacity={0.2} />
+          <stop offset="1" stopColor="var(--stage-solid)" stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <path d={areaPath(points, SPARK)} fill="url(#spark-fill)" />
+      <path
+        className="stroke-stage-solid"
+        d={linePath(points, SPARK)}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+      />
+    </svg>
   );
 }

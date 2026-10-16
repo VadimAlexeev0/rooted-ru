@@ -17,6 +17,7 @@ import { and, asc, count, eq, gte, inArray } from "drizzle-orm";
 
 import { glossOf } from "../gloss";
 import { approvedWord, chunks, notUndone } from "./plan";
+import { dayInstants } from "./recall-history";
 import {
   configFor,
   defaultProfile,
@@ -26,13 +27,12 @@ import {
   toWordState,
 } from "./state";
 import { computeStreak } from "./streak";
-import { addLocalDays, endOfLocalDay, localDate } from "./time";
+import { addLocalDays, localDate } from "./time";
 
 // The Progress screen (product spec §7.7): recall over time, stages, the
 // streak calendar, the level and the week's forecast. All in the learner's
 // own time zone, which the client sends.
 
-const DAY_MS = 86_400_000;
 const HISTORY_DAYS = 90;
 const CALENDAR_DAYS = 16 * 7;
 const FORECAST_DAYS = 7;
@@ -187,15 +187,11 @@ export async function progress(
   const days = Array.from({ length: HISTORY_DAYS }, (_, index) =>
     addLocalDays(date, index - HISTORY_DAYS + 1)
   );
-  const instants = days.map((_, index) =>
-    index === HISTORY_DAYS - 1
-      ? now
-      : endOfLocalDay(
-          new Date(now.getTime() - (HISTORY_DAYS - 1 - index) * DAY_MS),
-          timeZone
-        )
+  const history = recallAt(
+    histories,
+    dayInstants(now, timeZone, HISTORY_DAYS),
+    config
   );
-  const history = recallAt(histories, instants, config);
   const current = recallToday(states, now, config);
 
   const perDay = new Map(sessionRows.map((r) => [r.localDate, r.sessions]));

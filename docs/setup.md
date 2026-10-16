@@ -197,7 +197,8 @@ The full checklist is in [release.md](release.md). In short:
   Words the seed flagged as held stay pending either way.
 - **AI audio (M9).** Pick the voice from the Gemini comparison page; the text pipeline is built and runs from `/admin/ai`.
 - **Sign in with Apple and Google.** Optional. Each needs OAuth credentials: an Apple Services ID with a key, and a Google OAuth client.
-- **Privacy contact.** `/privacy` lists `privacy@rootedrussian.com`. Create that mailbox (Cloudflare Email Routing works) or give me another address.
+- **Contact mailboxes.** `/privacy` lists `privacy@rootedrussian.com` and `/terms` lists `hello@rootedrussian.com`. The domain's mail is on iCloud, so add both as iCloud custom-domain addresses, or give me other addresses. Account email goes out from `noreply@` and needs no mailbox.
+- **Terms.** `/terms` is a plain-language draft that assumes the law of England and Wales and that you run the app yourself. Have it checked before Premium goes on sale; its Premium section must then set out price, renewal, cancellation and refunds.
 - **Rate limits.** Both limiters are attached but never refused a request in testing. Worth a look together.
 - **Year-long guest sessions.** These keep guests from losing their study, at the cost of a lost phone staying signed in for a year.
 

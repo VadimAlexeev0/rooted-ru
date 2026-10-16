@@ -2,7 +2,7 @@ import { Button } from "@rooted-ru/ui/components/button";
 import { Input } from "@rooted-ru/ui/components/input";
 import { Label } from "@rooted-ru/ui/components/label";
 import { useForm } from "@tanstack/react-form";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -151,6 +151,24 @@ export default function SignUpForm({
           )}
         </form.Subscribe>
       </form>
+
+      <p className="text-muted-foreground mt-4 text-sm">
+        By creating an account you agree to the{" "}
+        <Link
+          className="text-foreground underline underline-offset-4"
+          to="/terms"
+        >
+          Terms
+        </Link>{" "}
+        and{" "}
+        <Link
+          className="text-foreground underline underline-offset-4"
+          to="/privacy"
+        >
+          Privacy policy
+        </Link>
+        .
+      </p>
 
       <div className="mt-4">
         <Button

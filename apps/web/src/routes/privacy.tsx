@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { SiteFooter } from "@/components/welcome/site-footer";
-import { SiteHeader } from "@/components/welcome/site-header";
+import { LegalPage } from "@/components/welcome/legal-page";
+import type { LegalSection } from "@/components/welcome/legal-page";
 import { SITE_URL } from "@/lib/site";
 
 const DESCRIPTION =
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/privacy")({
 
 const CONTACT = "privacy@rootedrussian.com";
 
-const SECTIONS: { title: string; body: string[] }[] = [
+const SECTIONS: LegalSection[] = [
   {
     body: [
       "Your account: your email address, the name you give, and a hashed password. If you study as a guest, there is only a random id.",
@@ -41,7 +41,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   },
   {
     body: [
-      "We count what happens in the app, like a finished round or a skipped onboarding, with PostHog, hosted in the EU. Events are tied to your account id, never your email. There are no session recordings and no clicks captured automatically.",
+      "We count what happens in the app, like a finished round or a skipped onboarding, with PostHog, hosted in the EU. Events are tied to your account id, never your email. There are no session recordings and no clicks captured automatically. Analytics sets no cookies and stores nothing on your device, so someone browsing the site without starting is counted afresh on each visit.",
     ],
     title: "Analytics",
   },
@@ -75,35 +75,10 @@ const SECTIONS: { title: string; body: string[] }[] = [
 /** The privacy policy: plain language, matching what the app really stores. */
 function Privacy() {
   return (
-    <>
-      <SiteHeader />
-      <div aria-hidden className="bg-primary/40 h-px w-full" />
-      <main
-        className="mx-auto grid max-w-3xl gap-8 px-4 py-10 sm:px-6"
-        id="main"
-      >
-        <h1 className="font-headword text-[clamp(2rem,5vw,3rem)] leading-[1.1] font-medium tracking-[-0.01em]">
-          Privacy
-        </h1>
-        <p className="text-muted-foreground max-w-xl">
-          What Rooted Russian keeps about you, and why. Last updated 16 October
-          2026.
-        </p>
-        {SECTIONS.map((section) => (
-          <section
-            className="border-primary/35 grid gap-3 border-l pl-6"
-            key={section.title}
-          >
-            <h2 className="text-lg font-semibold">{section.title}</h2>
-            {section.body.map((paragraph) => (
-              <p className="max-w-2xl leading-relaxed" key={paragraph}>
-                {paragraph}
-              </p>
-            ))}
-          </section>
-        ))}
-      </main>
-      <SiteFooter />
-    </>
+    <LegalPage
+      intro="What Rooted Russian keeps about you, and why. Last updated 16 October 2026."
+      sections={SECTIONS}
+      title="Privacy"
+    />
   );
 }

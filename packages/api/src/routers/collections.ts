@@ -5,12 +5,13 @@ import { userWordState } from "@rooted-ru/db/schema/study";
 import { and, asc, count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { requirePremium } from "../billing/entitlement";
 import { glossOf } from "../gloss";
 import { protectedProcedure } from "../index";
 import { queueCollection, withMarks } from "../study/library";
 
-// Explore sets. Only approved sets and approved words are listed. Premium
-// gating of non-starter sets arrives with entitlements in M10.
+// Explore sets. Only approved sets and approved words are listed. Starter
+// sets are free; the rest are Rooted Premium once it is enforced.
 
 /**
  * Every approved set, with the first headword to show on its tile and how
@@ -91,6 +92,9 @@ export const collectionsRouter = {
       if (!found) {
         throw new ORPCError("NOT_FOUND");
       }
+      if (!found.starter) {
+        await requirePremium(context, context.session.user.id, new Date());
+      }
       const words = await withMarks(
         context.db,
         context.session.user.id,
@@ -104,7 +108,16 @@ export const collectionsRouter = {
   /** "Add set to study": queue its unseen words, in order. */
   study: protectedProcedure
     .input(z.object({ slug: z.string().min(1).max(100) }))
-    .handler(({ context, input }) =>
-      queueCollection(context.db, context.session.user.id, input.slug)
-    ),
+    .handler(async ({ context, input }) => {
+      const userId = context.session.user.id;
+      const [found] = await context.db
+        .select({ starter: collection.starter })
+        .from(collection)
+        .where(eq(collection.slug, input.slug))
+        .limit(1);
+      if (found && !found.starter) {
+        await requirePremium(context, userId, new Date());
+      }
+      return queueCollection(context.db, userId, input.slug);
+    }),
 };

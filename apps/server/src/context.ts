@@ -1,6 +1,7 @@
 import type { Context as ApiContext } from "@rooted-ru/api/context";
 import type { Context as HonoContext } from "hono";
 
+import { ENV } from "./env.server";
 import { createAuth, getDb } from "./services";
 
 export interface CreateContextOptions {
@@ -17,6 +18,7 @@ export async function createContext({
   });
   return {
     db,
+    premiumEnforced: ENV.PREMIUM_ENFORCED === "true",
     session,
   };
 }

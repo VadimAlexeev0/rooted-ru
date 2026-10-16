@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { protectedProcedure } from "../index";
+import { entitledProcedure, protectedProcedure } from "../index";
 import {
   logAlphabet,
   logPractice,
@@ -56,7 +56,7 @@ export const practiceRouter = {
       )
     ),
   /** Words for one Match round; empty until enough words are studied. */
-  match: protectedProcedure.handler(({ context }) =>
+  match: entitledProcedure.handler(({ context }) =>
     matchRound(context.db, context.session.user.id)
   ),
 };

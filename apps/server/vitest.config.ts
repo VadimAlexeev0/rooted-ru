@@ -42,6 +42,8 @@ export default defineConfig({
           BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-characters",
           BETTER_AUTH_URL: "http://localhost:3000",
           CORS_ORIGIN: "http://localhost:3001",
+          PREMIUM_ENFORCED: "false",
+          REVENUECAT_WEBHOOK_SECRET: "test-revenuecat-secret",
           TEST_MIGRATIONS: await readDrizzleMigrations(),
         },
         compatibilityDate: "2026-08-01",

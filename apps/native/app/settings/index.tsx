@@ -1,5 +1,6 @@
 import { describeDevice } from "@rooted-ru/client/account/devices";
 import { displayName } from "@rooted-ru/client/account/name";
+import { premiumLabel } from "@rooted-ru/client/billing/plans";
 import { roughRank } from "@rooted-ru/client/progress/charts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -305,6 +306,7 @@ function AccountActions() {
 
 /** Settings (spec §7.8, deck redesign): grouped rows, one page per choice. */
 export default function Settings() {
+  const { data: premium } = useQuery(orpc.billing.status.queryOptions());
   return (
     <Screen back className="gap-[26px]" title="Settings">
       <Profile />
@@ -324,7 +326,7 @@ export default function Settings() {
           onPress={() =>
             router.push({ params: { from: "settings" }, pathname: "/premium" })
           }
-          value="7 days free"
+          value={premiumLabel(premium)}
         />
       </ListGroup>
       <Appearance />

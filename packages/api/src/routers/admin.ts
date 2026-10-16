@@ -25,6 +25,11 @@ import {
 import { getLearner, listLearners } from "../admin/learners";
 import { adminOverview } from "../admin/overview";
 import { listReports, resolveReport } from "../admin/reports";
+import {
+  endEntitlement,
+  premiumStatus,
+  setEntitlement,
+} from "../billing/entitlement";
 import { adminProcedure } from "../index";
 
 // Admin (plan §4, M8). Every procedure is an adminProcedure: the server
@@ -95,9 +100,40 @@ export const adminRouter = {
       .handler(({ context, input }) =>
         getLearner(context.db, input.userId, new Date())
       ),
+    /** Grants Premium by hand (support, testers), open-ended or until a date. */
+    grantPremium: adminProcedure
+      .input(
+        z.object({
+          expiresAt: z.coerce.date().nullable().default(null),
+          userId: z.string().min(1).max(100),
+        })
+      )
+      .handler(async ({ context, input }) => {
+        const now = new Date();
+        await getLearner(context.db, input.userId, now);
+        await setEntitlement(
+          context.db,
+          {
+            expiresAt: input.expiresAt,
+            source: "admin",
+            status: "active",
+            userId: input.userId,
+          },
+          now
+        );
+        return premiumStatus(context.db, input.userId, now);
+      }),
     list: adminProcedure
       .input(z.object({ ...page, query: z.string().max(100).optional() }))
       .handler(({ context, input }) => listLearners(context.db, input)),
+    /** Ends an admin grant. Store subscriptions end through the store. */
+    revokePremium: adminProcedure
+      .input(z.object({ userId: z.string().min(1).max(100) }))
+      .handler(async ({ context, input }) => {
+        const now = new Date();
+        await endEntitlement(context.db, input.userId, "admin", now);
+        return premiumStatus(context.db, input.userId, now);
+      }),
   },
   overview: adminProcedure.handler(({ context }) =>
     adminOverview(context.db, new Date())

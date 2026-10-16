@@ -265,7 +265,8 @@ Decided on 16 Oct 2026 (M9, AI pipeline):
   - Rejected: Workers AI (none of its own models speak Russian; partner models are billed outside the included allowance), Yandex SpeechKit (sanctions make payment unworkable), and ElevenLabs v4 (not on Replicate).
   - Headwords spelled the same but stressed differently (за́мок / замо́к) are flagged in /admin for a listen.
   - Learners get a choice of voice later.
-  - The first full run waits for Vadim's pricing.
+  - Cost: Replicate charges $2 per 1M input tokens and $0.04 per 1,000 audio tokens, at about 25 audio tokens per second. A full run (headword plus card sentence for 5,000 words) comes to about $28, likely $20–35.
+  - Before release, only a 100-word pilot runs (about $0.55). The full run comes after release.
 
 Still open:
-- M9 audio: the full-run cost estimate for Gemini 3.1 Flash TTS, which needs Vadim's approval.
+- M9 audio: the full Gemini run (about $28), after release.

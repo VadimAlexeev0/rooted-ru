@@ -1,3 +1,4 @@
+import { cannotLoad } from "@rooted-ru/client/online";
 import {
   recentHistory,
   roughRank,
@@ -11,6 +12,7 @@ import { Sprout } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/app-shell";
+import { LoadNotice } from "@/components/load-notice";
 import { PageHeader } from "@/components/page-header";
 import {
   ForecastBars,
@@ -52,10 +54,18 @@ function Section({
 
 /** Honest progress from the memory model (spec §7.7, deck redesign). */
 function Progress() {
-  const { data } = useQuery(
+  const query = useQuery(
     orpc.progress.get.queryOptions({ input: { timeZone: timeZone() } })
   );
+  const { data } = query;
 
+  if (cannotLoad(query)) {
+    return (
+      <AppShell>
+        <LoadNotice query={query} />
+      </AppShell>
+    );
+  }
   if (!data) {
     return (
       <AppShell>

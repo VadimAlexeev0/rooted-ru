@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/client";
+import { onlineManager } from "@tanstack/react-query";
 import {
   useCallback,
   useEffect,
@@ -8,6 +9,7 @@ import {
 } from "react";
 
 import type { AppRouterClient, CardAnswer } from "../api";
+import { loadProblem } from "../online";
 import { initialStudyState, studyReducer } from "./state";
 import type { StudyState } from "./state";
 
@@ -34,6 +36,13 @@ const sleep = (ms: number) =>
 /** Network failures and 5xx are worth retrying; a 4xx answer is final. */
 const isRetryable = (error: unknown) =>
   !(error instanceof ORPCError) || error.status >= 500 || error.status === 429;
+
+const failure = (error: unknown) =>
+  ({
+    error: String(error),
+    problem: loadProblem(error, onlineManager.isOnline()),
+    type: "failed",
+  }) as const;
 
 const conflictReason = (error: unknown): string | null =>
   error instanceof ORPCError && error.code === "CONFLICT"
@@ -99,26 +108,26 @@ export function useStudySession({
     stateRef.current = state;
   });
   const alive = useRef(true);
+  const start = useCallback(async () => {
+    try {
+      const session = await startOrResume(client, sessionId, timeZone);
+      if (alive.current) {
+        dispatch({ session, type: "loaded" });
+      }
+    } catch (error) {
+      if (alive.current) {
+        dispatch(failure(error));
+      }
+    }
+  }, [client, sessionId, timeZone]);
 
   useEffect(() => {
     alive.current = true;
-    const start = async () => {
-      try {
-        const session = await startOrResume(client, sessionId, timeZone);
-        if (alive.current) {
-          dispatch({ session, type: "loaded" });
-        }
-      } catch (error) {
-        if (alive.current) {
-          dispatch({ error: String(error), type: "failed" });
-        }
-      }
-    };
     void start();
     return () => {
       alive.current = false;
     };
-  }, [client, sessionId, timeZone]);
+  }, [start]);
 
   const resync = useCallback(async () => {
     const session = await client.study.session({ sessionId });
@@ -154,7 +163,7 @@ export function useStudySession({
             return;
           }
           if (!isRetryable(error)) {
-            dispatch({ error: String(error), type: "failed" });
+            dispatch(failure(error));
             return;
           }
           dispatch({ type: "retrying" });
@@ -201,6 +210,11 @@ export function useStudySession({
   return {
     advance: useCallback(() => dispatch({ type: "advance" }), []),
     answer,
+    /** Tries starting the round again after it failed to load. */
+    restart: useCallback(() => {
+      dispatch({ type: "restart" });
+      void start();
+    }, [start]),
     reveal: useCallback(() => dispatch({ type: "reveal" }), []),
     state,
     undo,

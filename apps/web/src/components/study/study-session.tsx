@@ -1,4 +1,6 @@
 import type { CardWord, StudyCard } from "@rooted-ru/client/api";
+import { PROBLEM_COPY } from "@rooted-ru/client/online";
+import type { LoadProblem } from "@rooted-ru/client/online";
 import { currentCard, progress } from "@rooted-ru/client/study/state";
 import type { StudyState } from "@rooted-ru/client/study/state";
 import {
@@ -29,6 +31,7 @@ import {
 import type { ReactNode } from "react";
 
 import { SpeakButton } from "@/components/speak-button";
+import { authClient } from "@/lib/auth-client";
 import { say } from "@/lib/speech";
 import { client, orpc, timeZone } from "@/utils/orpc";
 
@@ -38,6 +41,48 @@ import { SessionEnd } from "./session-end";
 import { SessionProgress } from "./session-progress";
 import { TypeCard } from "./type-card";
 import { Headword, WordMeaning } from "./word-face";
+
+/** The round couldn't load or save: why, and what to do about it. */
+function Failed({
+  problem,
+  retry,
+}: {
+  problem: LoadProblem | null;
+  retry: () => void;
+}) {
+  const copy = PROBLEM_COPY[problem ?? "failed"];
+  return (
+    <div className="grid flex-1 place-content-center justify-items-center gap-4 text-center">
+      <h1 className="font-headword text-[28px]/[1.3] font-semibold">
+        {copy.title}
+      </h1>
+      <p className="text-muted-foreground max-w-sm text-[17px]/6">
+        {copy.body}
+      </p>
+      <div className="grid gap-2">
+        <Button
+          onClick={() => {
+            if (problem === "signedOut") {
+              authClient.$store.notify("$sessionSignal");
+            }
+            retry();
+          }}
+          size="lg"
+        >
+          {copy.action}
+        </Button>
+        <Button
+          nativeButton={false}
+          render={<Link to="/today" />}
+          size="lg"
+          variant="ghost"
+        >
+          Back to Today
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 /** How long Check feedback stays before moving on (product spec §7.3). */
 const FEEDBACK_RIGHT_MS = 1200;
@@ -543,13 +588,7 @@ export function StudySession({ sessionId }: { sessionId: string }) {
         </div>
       ) : null}
       {state.status === "error" ? (
-        <div className="grid flex-1 place-content-center gap-4 text-center">
-          <p className="text-lg">Something went wrong.</p>
-          <p className="text-muted-foreground text-sm">{state.error}</p>
-          <Button nativeButton={false} render={<Link to="/today" />} size="lg">
-            Back to Today
-          </Button>
-        </div>
+        <Failed problem={state.problem} retry={actions.restart} />
       ) : null}
       {state.status === "studying" && card && word ? (
         <div className="relative mt-4 flex flex-1 flex-col pb-3">

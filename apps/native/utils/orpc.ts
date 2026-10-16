@@ -1,6 +1,12 @@
+import { addEventListener } from "@react-native-community/netinfo";
 import { createApiClient } from "@rooted-ru/client/api";
-import { QueryCache, QueryClient } from "@tanstack/react-query";
-import { Platform } from "react-native";
+import {
+  focusManager,
+  onlineManager,
+  QueryCache,
+  QueryClient,
+} from "@tanstack/react-query";
+import { AppState, Platform } from "react-native";
 
 import { authClient } from "@/lib/auth-client";
 
@@ -12,6 +18,20 @@ export const queryClient = new QueryClient({
       console.log(error);
     },
   }),
+});
+
+// React Query pauses and resumes on the phone's real connection, and
+// refetches when the app comes back to the foreground (a new day's Today).
+onlineManager.setEventListener((setOnline) =>
+  addEventListener((state) => {
+    setOnline(state.isConnected !== false);
+  })
+);
+focusManager.setEventListener((setFocused) => {
+  const subscription = AppState.addEventListener("change", (status) => {
+    setFocused(status === "active");
+  });
+  return () => subscription.remove();
 });
 
 async function expoFetch(request: Request, init?: RequestInit) {

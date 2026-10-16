@@ -1,3 +1,4 @@
+import { cannotLoad } from "@rooted-ru/client/online";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Skeleton } from "heroui-native";
@@ -6,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useCSSVariable } from "uniwind";
 
+import { LoadNotice } from "@/components/load-notice";
 import { Stressed } from "@/components/stressed";
 import { Icon } from "@/components/ui/icon";
 import { Screen } from "@/components/ui/screen";
@@ -101,7 +103,11 @@ function Results({ term }: { term: string }) {
 
 function Saved() {
   const [sort, setSort] = useState<"recent" | "stage">("recent");
-  const { data } = useQuery(orpc.words.saved.queryOptions({ input: { sort } }));
+  const query = useQuery(orpc.words.saved.queryOptions({ input: { sort } }));
+  const { data } = query;
+  if (cannotLoad(query)) {
+    return <LoadNotice query={query} />;
+  }
   if (!data) {
     return <Skeleton className="h-40 w-full rounded-[16px]" />;
   }
@@ -173,7 +179,11 @@ function SetTile({ set }: { set: SetSummary }) {
 }
 
 function Explore() {
-  const { data } = useQuery(orpc.collections.list.queryOptions());
+  const query = useQuery(orpc.collections.list.queryOptions());
+  const { data } = query;
+  if (cannotLoad(query)) {
+    return <LoadNotice query={query} />;
+  }
   if (!data) {
     return <Skeleton className="h-72 w-full rounded-[20px]" />;
   }

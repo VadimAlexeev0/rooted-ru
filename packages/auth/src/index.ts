@@ -13,6 +13,10 @@ export { parseOrigins } from "./origins";
 /** The native app's URL scheme, matching `scheme` in apps/native/app.json. */
 export const NATIVE_APP_SCHEME = "rootedrussian";
 
+const DAY_SECONDS = 86_400;
+/** How long a session lasts without use. */
+export const SESSION_DAYS = 365;
+
 export interface AuthConfig {
   BETTER_AUTH_URL: string;
   BETTER_AUTH_SECRET: string;
@@ -54,6 +58,14 @@ export function createAuth(env: AuthConfig, database: Database) {
       admin(),
     ],
     secret: env.BETTER_AUTH_SECRET,
+    // A guest has no password to sign back in with, so a lapsed session
+    // would strand their progress (spec §7.9: an expired session never
+    // wipes it). Sessions last a year and renew daily while in use; a
+    // learner can end any of them from Settings, Devices.
+    session: {
+      expiresIn: SESSION_DAYS * DAY_SECONDS,
+      updateAge: DAY_SECONDS,
+    },
     trustedOrigins: [
       ...parseOrigins(env.CORS_ORIGIN),
       `${NATIVE_APP_SCHEME}://`,

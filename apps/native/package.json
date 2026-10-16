@@ -22,6 +22,7 @@
     "@gorhom/bottom-sheet": "^5.2.14",
     "@orpc/client": "catalog:",
     "@orpc/tanstack-query": "catalog:",
+    "@react-native-community/netinfo": "12.0.1",
     "@rooted-ru/analytics": "workspace:*",
     "@rooted-ru/api": "workspace:*",
     "@rooted-ru/client": "workspace:*",

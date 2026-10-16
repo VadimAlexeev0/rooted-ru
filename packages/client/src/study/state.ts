@@ -5,6 +5,7 @@ import type {
   SessionView,
   StudyCard,
 } from "../api";
+import type { LoadProblem } from "../online";
 
 // Session state shared by web and native (plan §3): what card is up, whether
 // it's revealed, the answer being saved, check feedback, undo and the tallies
@@ -50,6 +51,8 @@ export interface StudyState {
   undo: { seq: number; at: number } | null;
   answered: AnsweredCard[];
   error: string | null;
+  /** Why the round stopped with an error, for what to tell the learner. */
+  problem: LoadProblem | null;
 }
 
 export type StudyAction =
@@ -67,7 +70,8 @@ export type StudyAction =
   | { type: "advance" }
   | { type: "undone"; seq: number; session: SessionView }
   | { type: "expired" }
-  | { type: "failed"; error: string };
+  | { type: "failed"; error: string; problem: LoadProblem }
+  | { type: "restart" };
 
 export const initialStudyState = (sessionId: string): StudyState => ({
   answered: [],
@@ -76,6 +80,7 @@ export const initialStudyState = (sessionId: string): StudyState => ({
   error: null,
   feedback: null,
   pending: null,
+  problem: null,
   revealed: false,
   save: "idle",
   sessionId,
@@ -258,7 +263,11 @@ export function studyReducer(
 ): StudyState {
   switch (action.type) {
     case "loaded": {
-      return { ...fromSession(state, action.session), error: null };
+      return {
+        ...fromSession(state, action.session),
+        error: null,
+        problem: null,
+      };
     }
     case "reveal": {
       return { ...state, revealed: true };
@@ -305,9 +314,13 @@ export function studyReducer(
         ...state,
         error: action.error,
         pending: null,
+        problem: action.problem,
         save: "idle",
         status: "error",
       };
+    }
+    case "restart": {
+      return { ...state, error: null, problem: null, status: "loading" };
     }
     default: {
       return state;

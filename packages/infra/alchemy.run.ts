@@ -24,6 +24,16 @@ export const db = Cloudflare.D1.Database("database", {
 });
 
 const serverEnv = {
+  // Plan §6: Cloudflare's rate limiting, not an in-memory Map. Sign-in and
+  // sign-up per IP; API calls per learner (or per IP when signed out).
+  API_LIMIT: Cloudflare.RateLimit("API_LIMIT", {
+    namespaceId: 7102,
+    simple: { limit: 300, period: 60 },
+  }),
+  AUTH_LIMIT: Cloudflare.RateLimit("AUTH_LIMIT", {
+    namespaceId: 7101,
+    simple: { limit: 20, period: 60 },
+  }),
   BETTER_AUTH_SECRET: Config.Redacted("BETTER_AUTH_SECRET"),
   // Resolves to the Worker's first custom domain, or its workers.dev URL.
   BETTER_AUTH_URL: Cloudflare.Worker.URL,

@@ -11,6 +11,7 @@ import { logger } from "hono/logger";
 
 import { createContext } from "./context";
 import { ENV } from "./env.server";
+import { allowed, clientIp, limitAuth, tooMany } from "./rate-limit";
 import { createAuth } from "./services";
 
 const logError = (error: unknown) => {
@@ -44,6 +45,11 @@ app.use(
   })
 );
 
+app.use(
+  "/api/auth/*",
+  limitAuth(() => ENV.AUTH_LIMIT)
+);
+
 app.on(["POST", "GET"], "/api/auth/*", (c) => {
   const auth = createAuth();
   return auth.handler(c.req.raw);
@@ -51,6 +57,13 @@ app.on(["POST", "GET"], "/api/auth/*", (c) => {
 
 app.use("/*", async (c, next) => {
   const context = await createContext({ context: c });
+  const caller = context.session?.user.id ?? clientIp(c);
+  if (
+    c.req.path.startsWith("/rpc/") &&
+    !(await allowed(ENV.API_LIMIT, `api:${caller}`))
+  ) {
+    return tooMany(c);
+  }
 
   const rpcResult = await rpcHandler.handle(c.req.raw, {
     context,

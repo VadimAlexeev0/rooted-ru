@@ -1,5 +1,6 @@
 import { ASPECTS, GENDERS, PARTS_OF_SPEECH } from "@rooted-ru/content";
 import { REVIEW_STATES } from "@rooted-ru/db/schema/content";
+import { REPORT_STATUSES } from "@rooted-ru/db/schema/study";
 import { z } from "zod";
 
 import {
@@ -23,6 +24,7 @@ import {
 } from "../admin/content";
 import { getLearner, listLearners } from "../admin/learners";
 import { adminOverview } from "../admin/overview";
+import { listReports, resolveReport } from "../admin/reports";
 import { adminProcedure } from "../index";
 
 // Admin (plan §4, M8). Every procedure is an adminProcedure: the server
@@ -100,6 +102,18 @@ export const adminRouter = {
   overview: adminProcedure.handler(({ context }) =>
     adminOverview(context.db, new Date())
   ),
+  reports: {
+    list: adminProcedure
+      .input(
+        z.object({ ...page, status: z.enum(REPORT_STATUSES).default("open") })
+      )
+      .handler(({ context, input }) => listReports(context.db, input)),
+    resolve: adminProcedure
+      .input(z.object({ id, status: z.enum(REPORT_STATUSES) }))
+      .handler(({ context, input }) =>
+        resolveReport(context.db, input.id, input.status, new Date())
+      ),
+  },
   /** Approve or reject rows in bulk. */
   review: adminProcedure
     .input(

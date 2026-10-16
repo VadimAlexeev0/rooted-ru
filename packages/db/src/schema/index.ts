@@ -25,4 +25,5 @@ export {
   studySession,
   studySessionCard,
   userWordState,
+  wordReport,
 } from "./study";

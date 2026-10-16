@@ -245,4 +245,51 @@ describe("admin procedures", () => {
     expect(detail.user.id).toBe(learnerId);
     expect(detail.wordsStudied).toBe(0);
   });
+
+  it("queue learner reports and close them", async () => {
+    const kniga = await wordId("kniga");
+    const first = await call<{ id: number }>(learner, "words/report", {
+      note: "Stress looks off",
+      reason: "stress",
+      wordId: kniga,
+    });
+    // A second report on the same open word updates the first.
+    const again = await call<{ id: number }>(learner, "words/report", {
+      reason: "meaning",
+      wordId: kniga,
+    });
+    expect(again.id).toBe(first.id);
+    expect(await statusOf(learner, "admin/reports/list")).toBe(403);
+
+    const open = await call<{
+      rows: { id: number; reason: string; slug: string; note: string | null }[];
+      total: number;
+    }>(admin, "admin/reports/list", {});
+    expect(open.rows).toContainEqual(
+      expect.objectContaining({
+        id: first.id,
+        note: null,
+        reason: "meaning",
+        slug: "kniga",
+      })
+    );
+    const overview = await call<{ openReports: number }>(
+      admin,
+      "admin/overview"
+    );
+    expect(overview.openReports).toBeGreaterThanOrEqual(1);
+
+    await call(admin, "admin/reports/resolve", {
+      id: first.id,
+      status: "fixed",
+    });
+    const fixed = await call<{ rows: { id: number }[] }>(
+      admin,
+      "admin/reports/list",
+      {
+        status: "fixed",
+      }
+    );
+    expect(fixed.rows.map((row) => row.id)).toContain(first.id);
+  });
 });

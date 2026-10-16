@@ -44,6 +44,9 @@ function Overview() {
                 />
               </Link>
               <Stat label="Root links pending" value={data.rootLinks.pending} />
+              <Link to="/admin/reports">
+                <Stat label="Open reports" value={data.openReports} />
+              </Link>
             </div>
           </section>
           <section className="grid gap-2">

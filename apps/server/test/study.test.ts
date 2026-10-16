@@ -601,6 +601,8 @@ describe("accounts", () => {
       session = await reload(cookie, session);
     }
     expect(await stateCount(anonymousId)).toBe(1);
+    const saved = session.words[0]?.id;
+    await call(cookie, "words/save", { saved: true, wordId: saved });
 
     const signUp = await post(
       "/api/auth/sign-up/email",
@@ -620,6 +622,8 @@ describe("accounts", () => {
       sessionId: session.id,
     });
     expect(resumed.id).toBe(session.id);
+    const savedAfter = await call<{ id: number }[]>(account, "words/saved", {});
+    expect(savedAfter.map((w) => w.id)).toContain(saved);
   });
 });
 

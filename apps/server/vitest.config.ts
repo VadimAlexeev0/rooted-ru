@@ -47,6 +47,17 @@ export default defineConfig({
         compatibilityDate: "2026-08-01",
         compatibilityFlags: ["nodejs_compat"],
         d1Databases: ["DB"],
+        // Generous, so the suite's many sign-ins from one address pass.
+        ratelimits: {
+          API_LIMIT: {
+            namespace_id: "7102",
+            simple: { limit: 100_000, period: 60 },
+          },
+          AUTH_LIMIT: {
+            namespace_id: "7101",
+            simple: { limit: 100_000, period: 60 },
+          },
+        },
       },
     })),
   ],

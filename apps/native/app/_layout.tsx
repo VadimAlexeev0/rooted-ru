@@ -183,6 +183,7 @@ function Screens() {
             options={{ headerShown: false }}
           />
           <Stack.Screen name="alphabet" options={{ headerShown: false }} />
+          <Stack.Screen name="report" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn || onboarding}>
           <Stack.Screen name="index" options={{ headerShown: false }} />

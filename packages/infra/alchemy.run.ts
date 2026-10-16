@@ -24,6 +24,15 @@ export const db = Cloudflare.D1.Database("database", {
   migrations: "../../packages/db/src/migrations",
 });
 
+// Generated word audio (plan M9), one bucket per stage, served by the
+// server Worker on /audio/.
+export const audioBucket = Cloudflare.R2.Bucket("audio");
+
+const optionalSecret = (name: string) => {
+  const value = process.env[name];
+  return value ? { [name]: Redacted.make(value) } : {};
+};
+
 const serverEnv = {
   // The admin AI pipeline's text model (plan M9). Defaults to DeepSeek V4.1
   // Flash; any OpenAI-compatible model id on the DeepSeek API works.
@@ -37,6 +46,12 @@ const serverEnv = {
   API_LIMIT: Cloudflare.RateLimit("API_LIMIT", {
     namespaceId: 7102,
     simple: { limit: 300, period: 60 },
+  }),
+  AUDIO_BUCKET: audioBucket,
+  // The audio run (plan M9), hosted by the server Worker like the
+  // enrichment run. Class in apps/server/src/audio-workflow.ts.
+  AUDIO_WORKFLOW: Cloudflare.Workflow<{ runId: number }>("AudioWorkflow", {
+    className: "AudioWorkflow",
   }),
   AUTH_LIMIT: Cloudflare.RateLimit("AUTH_LIMIT", {
     namespaceId: 7101,
@@ -62,6 +77,15 @@ const serverEnv = {
   ...(process.env.DEEPSEEK_API_KEY
     ? { DEEPSEEK_API_KEY: Redacted.make(process.env.DEEPSEEK_API_KEY) }
     : {}),
+  // Word audio voice. Audio runs stay off until TTS_PROVIDER is "google" or
+  // "replicate" and that provider's key is set: no clip is ever made by
+  // default (plan §8).
+  TTS_MODEL: Config.String("TTS_MODEL").pipe(Config.withDefault("")),
+  TTS_PROVIDER: Config.String("TTS_PROVIDER").pipe(Config.withDefault("")),
+  TTS_STYLE: Config.String("TTS_STYLE").pipe(Config.withDefault("")),
+  TTS_VOICE: Config.String("TTS_VOICE").pipe(Config.withDefault("Kore")),
+  ...optionalSecret("GEMINI_API_KEY"),
+  ...optionalSecret("REPLICATE_API_TOKEN"),
   // The RevenueCat webhook's bearer secret. Optional: the webhook route
   // answers 404 until a stage has one.
   ...(process.env.REVENUECAT_WEBHOOK_SECRET

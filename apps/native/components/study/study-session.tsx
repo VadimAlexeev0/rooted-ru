@@ -188,6 +188,7 @@ function CardFace({
       </ScrollView>
       {audible ? (
         <SpeakButton
+          audio={word.audio}
           className="absolute right-3.5 bottom-3.5"
           text={word.lemma}
         />

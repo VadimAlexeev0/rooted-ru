@@ -2,6 +2,7 @@ import type { CardWord } from "@rooted-ru/client/api";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { Link } from "@tanstack/react-router";
 
+import { SpeakButton } from "../speak-button";
 import { labelText } from "../word-labels";
 
 /** The headword in the display serif, the hero of every card. */
@@ -41,9 +42,21 @@ export function WordMeaning({ word }: { word: CardWord }) {
       </div>
       {word.example ? (
         <figure className="bg-foreground/5 grid gap-1 rounded-2xl px-4 py-3">
-          <blockquote className="font-headword text-[17px]/[26px]">
-            <Stressed text={word.example.ru} />
-          </blockquote>
+          <div className="flex items-start justify-between gap-2">
+            <blockquote className="font-headword text-[17px]/[26px]">
+              <Stressed text={word.example.ru} />
+            </blockquote>
+            {/* Only recorded sentences: a device voice reading a whole
+                sentence is too rough to learn from. */}
+            {word.example.audio ? (
+              <SpeakButton
+                audio={word.example.audio}
+                className="-my-1 -mr-2 shrink-0"
+                size={32}
+                text={word.example.ru}
+              />
+            ) : null}
+          </div>
           <figcaption className="text-muted-foreground text-[13px]/[18px]">
             {word.example.en}
           </figcaption>

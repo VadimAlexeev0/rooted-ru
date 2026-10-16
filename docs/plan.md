@@ -277,6 +277,11 @@ Built on 16 Oct 2026 (M9 text pipeline):
 - Output lives in `word_enrichment` (one `current` row per word) and `word_flag`, never on content rows, so re-seeding keeps it. Learners get the learner gloss on cards and lists, the AI's card sentence first, hidden sentences left out, and the usage note on word detail.
 - The run is the `EnrichWorkflow` on the server Worker: one durable step per batch of 8 words, 4 at a time, with retries. A batch that still fails counts as failed and the run carries on.
 
+Built on 16 Oct 2026 (M9 audio plumbing, switched off):
+- An audio run records each headword and its card sentence (the AI's pick, else the first example) with the stage's voice, stores WAV clips in the stage's `audio` R2 bucket, and serves them from the server Worker at `/audio/<key>`. The `AudioWorkflow` makes one durable step per 5 words, 2 at a time. Homographs get a flag for a listen. Undo deletes a run's clips.
+- Web and native play the recording when a word has one and fall back to the device voice. Card example sentences get a play button only when recorded.
+- Off by default: a stage records nothing until `TTS_PROVIDER` is `google` or `replicate` and that provider's key is set. `TTS_MODEL`, `TTS_VOICE` (default Kore) and `TTS_STYLE` pick the voice. Every run shows clips, minutes and dollars before it starts.
+
 Still open:
 - M9 audio: the provider (Gemini 3.8 Flash TTS from Google directly, or 3.1 on Replicate), voice and prompt, then the 100-word pilot. Google's own API is about half Replicate's price or less, and a 12-take comparison page is with the native speaker.
 - M9 audio: the full run, after release.

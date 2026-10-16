@@ -49,6 +49,7 @@ export default defineConfig({
         compatibilityDate: "2026-08-01",
         compatibilityFlags: ["nodejs_compat"],
         d1Databases: ["DB"],
+        r2Buckets: ["AUDIO_BUCKET"],
         // Generous, so the suite's many sign-ins from one address pass.
         ratelimits: {
           API_LIMIT: {

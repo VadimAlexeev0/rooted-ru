@@ -12,15 +12,17 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { haptic } from "@/lib/haptics";
-import { canSpeakRussian, say, stopSpeaking } from "@/lib/speech";
+import { canSpeakRussian, playClip, say, stopSpeaking } from "@/lib/speech";
 
 import { Icon } from "./ui/icon";
 
 /**
  * Speaking state for a word: `speak(rate)` plays it (or stops it if it is
- * already playing), and explains once when the phone has no Russian voice.
+ * already playing). A recorded clip (`audio`, plan M9) plays when there is
+ * one; otherwise the phone's voice reads `text`, with a note once when it
+ * has no Russian voice.
  */
-export function useSpeak(text: string) {
+export function useSpeak(text: string, audio?: string | null) {
   const [speaking, setSpeaking] = useState(false);
   const { toast } = useToast();
 
@@ -39,6 +41,14 @@ export function useSpeak(text: string) {
       setSpeaking(false);
       return;
     }
+    const events = {
+      onDone: () => setSpeaking(false),
+      onStart: () => setSpeaking(true),
+      rate,
+    };
+    if (audio && (await playClip(audio, events))) {
+      return;
+    }
     // An English voice reading Cyrillic is worse than silence.
     if (!(await canSpeakRussian())) {
       toast.show({
@@ -48,11 +58,7 @@ export function useSpeak(text: string) {
       });
       return;
     }
-    await say(text, {
-      onDone: () => setSpeaking(false),
-      onStart: () => setSpeaking(true),
-      rate,
-    });
+    await say(text, events);
   };
 
   return { speak, speaking };
@@ -64,15 +70,18 @@ export function useSpeak(text: string) {
  * second tap stops it.
  */
 export function SpeakButton({
+  audio,
   className,
   size = 40,
   text,
 }: {
   text: string;
+  /** A recorded clip's key, played instead of the phone's voice. */
+  audio?: string | null;
   size?: number;
   className?: string;
 }) {
-  const { speak, speaking } = useSpeak(text);
+  const { speak, speaking } = useSpeak(text, audio);
   const pulse = useSharedValue(1);
 
   useEffect(() => {

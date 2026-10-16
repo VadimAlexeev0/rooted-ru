@@ -112,8 +112,8 @@ function SaveButton({ wordId }: { wordId: number }) {
 }
 
 /** "Listen" at the usual pace, "Slowly" at about half. */
-function Listen({ lemma }: { lemma: string }) {
-  const { speak, speaking } = useSpeak(lemma);
+function Listen({ audio, lemma }: { audio: string | null; lemma: string }) {
+  const { speak, speaking } = useSpeak(lemma, audio);
   const [slow, setSlow] = useState(false);
   const play = async (rate: number) => {
     setSlow(rate < 0.85);
@@ -354,7 +354,7 @@ function Examples({ examples }: { examples: Word["examples"] }) {
               {example.en}
             </Text>
           </View>
-          <SpeakButton size={36} text={example.ru} />
+          <SpeakButton audio={example.audio} size={36} text={example.ru} />
         </View>
       ))}
     </View>
@@ -542,7 +542,7 @@ export default function WordScreen() {
           {meta}
         </Text>
         <View className="pt-3">
-          <Listen lemma={word.lemma} />
+          <Listen audio={word.audio} lemma={word.lemma} />
         </View>
       </View>
 

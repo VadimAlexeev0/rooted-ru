@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import {
   canSpeakRussian,
+  playClip,
   say,
   speechSupported,
   stopSpeaking,
@@ -12,15 +13,25 @@ import {
 
 /**
  * Speaking state for a word: `speak(rate)` plays it, or stops it if it is
- * already playing, and explains when the browser has no Russian voice.
+ * already playing. A recorded clip (`audio`, plan M9) plays when there is
+ * one; otherwise the browser's voice reads `text`, with a note when it has
+ * no Russian voice.
  */
-export function useSpeak(text: string) {
+export function useSpeak(text: string, audio?: string | null) {
   const [speaking, setSpeaking] = useState(false);
   useEffect(() => () => stopSpeaking(), []);
   const speak = async (rate?: number) => {
     if (speaking) {
       stopSpeaking();
       setSpeaking(false);
+      return;
+    }
+    const events = {
+      onDone: () => setSpeaking(false),
+      onStart: () => setSpeaking(true),
+      rate,
+    };
+    if (audio && (await playClip(audio, events))) {
       return;
     }
     if (!(await canSpeakRussian())) {
@@ -30,26 +41,25 @@ export function useSpeak(text: string) {
       });
       return;
     }
-    await say(text, {
-      onDone: () => setSpeaking(false),
-      onStart: () => setSpeaking(true),
-      rate,
-    });
+    await say(text, events);
   };
-  return { speak, speaking, supported: speechSupported() };
+  return { speak, speaking, supported: Boolean(audio) || speechSupported() };
 }
 
 /** A bare speaker glyph that plays the word; it breathes while speaking. */
 export function SpeakButton({
+  audio,
   className,
   size = 40,
   text,
 }: {
   text: string;
+  /** A recorded clip's key, played instead of the browser's voice. */
+  audio?: string | null;
   size?: number;
   className?: string;
 }) {
-  const { speak, speaking, supported } = useSpeak(text);
+  const { speak, speaking, supported } = useSpeak(text, audio);
   if (!supported) {
     return null;
   }

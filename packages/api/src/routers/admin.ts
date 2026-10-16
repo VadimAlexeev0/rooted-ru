@@ -27,11 +27,13 @@ import {
 import { getLearner, listLearners } from "../admin/learners";
 import { adminOverview } from "../admin/overview";
 import { listReports, resolveReport } from "../admin/reports";
+import { estimateAudio, undoAudioRun } from "../ai/audio";
 import {
   MAX_RUN_WORDS,
   createRun,
   estimateRun,
   finishRun,
+  insertRun,
   getRun,
   listRuns,
   runInstanceId,
@@ -40,6 +42,7 @@ import {
   undoWord,
 } from "../ai/enrich";
 import { listFlags, resolveFlag } from "../ai/flags";
+import { ttsLabel } from "../ai/tts";
 import {
   endEntitlement,
   premiumStatus,
@@ -81,6 +84,60 @@ const scope = z
 
 export const adminRouter = {
   ai: {
+    audio: {
+      /** Clips, minutes of speech and likely cost of an audio run. Shown before every run. */
+      estimate: adminProcedure
+        .input(scope)
+        .handler(async ({ context, input }) => {
+          const voice = context.audio?.voice ?? null;
+          if (!voice) {
+            return { configured: false as const };
+          }
+          const estimate = await estimateAudio(context.db, input, voice);
+          return {
+            capped: estimate.words >= MAX_RUN_WORDS,
+            clips: estimate.clips,
+            configured: true as const,
+            estimateUsd: estimate.estimateUsd,
+            minutes: estimate.minutes,
+            usage: estimate.usage,
+            voice: ttsLabel(voice),
+            words: estimate.words,
+          };
+        }),
+      /** Starts an audio run as a Workflow. Off until the stage sets TTS_PROVIDER. */
+      start: adminProcedure.input(scope).handler(async ({ context, input }) => {
+        const pipeline = context.audio;
+        if (!pipeline?.voice) {
+          throw new ORPCError("PRECONDITION_FAILED", {
+            message: "This stage has no voice set up (TTS_PROVIDER).",
+          });
+        }
+        const estimate = await estimateAudio(context.db, input, pipeline.voice);
+        const run = await insertRun(context.db, {
+          estimateUsd: estimate.estimateUsd,
+          kind: "audio",
+          model: ttsLabel(pipeline.voice),
+          scope: input,
+          startedBy: context.session.user.id,
+          wordIds: estimate.wordIds,
+        });
+        try {
+          const instanceId = await pipeline.start(run.id);
+          await setRunInstance(context.db, run.id, instanceId);
+        } catch (error) {
+          await finishRun(
+            context.db,
+            run.id,
+            "errored",
+            new Date(),
+            error instanceof Error ? error.message : String(error)
+          );
+          throw error;
+        }
+        return getRun(context.db, run.id);
+      }),
+    },
     /** Words a run would cover and what it would likely cost. Shown before every run. */
     estimate: adminProcedure
       .input(scope)
@@ -117,8 +174,9 @@ export const adminRouter = {
         .handler(async ({ context, input }) => {
           const run = await getRun(context.db, input.id);
           const instanceId = await runInstanceId(context.db, input.id);
-          if (run.status === "running" && instanceId && context.ai) {
-            await context.ai.stop(instanceId);
+          const pipeline = run.kind === "audio" ? context.audio : context.ai;
+          if (run.status === "running" && instanceId && pipeline) {
+            await pipeline.stop(instanceId);
           }
           await finishRun(context.db, input.id, "cancelled", new Date());
           return getRun(context.db, input.id);
@@ -167,7 +225,21 @@ export const adminRouter = {
               message: "Cancel the run before undoing it.",
             });
           }
-          await undoRun(context.db, input.id, new Date());
+          if (run.kind === "audio") {
+            if (!context.audio) {
+              throw new ORPCError("PRECONDITION_FAILED", {
+                message: "This stage has no audio bucket.",
+              });
+            }
+            await undoAudioRun(
+              context.db,
+              context.audio.store,
+              input.id,
+              new Date()
+            );
+          } else {
+            await undoRun(context.db, input.id, new Date());
+          }
           return getRun(context.db, input.id);
         }),
     },

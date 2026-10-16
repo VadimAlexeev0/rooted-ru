@@ -110,75 +110,131 @@ function AiPipeline() {
   return (
     <AdminShell title="AI pipeline">
       <p className="text-muted-foreground max-w-prose text-sm">
-        A run tidies glosses into short learner glosses, picks each word’s card
-        sentence, hides bad examples and writes usage notes. Its changes go live
-        straight away and can be undone per word or per run. Stress, gender,
-        aspect and missing meanings are only flagged below, never changed.
+        A text run tidies glosses into short learner glosses, picks each word’s
+        card sentence, hides bad examples and writes usage notes. Its changes go
+        live straight away and can be undone per word or per run. Stress,
+        gender, aspect and missing meanings are only flagged below, never
+        changed. An audio run records each headword and its card sentence.
       </p>
       <NewRun />
+      <NewAudioRun />
       <Runs />
       <Flags />
     </AdminShell>
   );
 }
 
-function NewRun() {
+interface Scope {
+  fromRank: number;
+  toRank: number;
+  onlyNew: boolean;
+}
+
+function useScope(toRank: number) {
+  const [scope, setScope] = useState<Scope>({
+    fromRank: 1,
+    onlyNew: true,
+    toRank,
+  });
+  const valid = scope.fromRank >= 1 && scope.toRank >= scope.fromRank;
+  return { scope, setScope, valid };
+}
+
+/** The rank range a run covers, and whether to skip words already done. */
+function ScopeFields({
+  id,
+  onChange,
+  scope,
+  skipLabel,
+  valid,
+}: {
+  id: string;
+  scope: Scope;
+  onChange: (next: Scope) => void;
+  skipLabel: string;
+  valid: boolean;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="grid gap-1">
+          <Label htmlFor={`${id}-from`}>From rank</Label>
+          <Input
+            className="w-28"
+            id={`${id}-from`}
+            inputMode="numeric"
+            min={1}
+            onChange={(e) =>
+              onChange({ ...scope, fromRank: rank(e.target.value) })
+            }
+            type="number"
+            value={scope.fromRank}
+          />
+        </div>
+        <div className="grid gap-1">
+          <Label htmlFor={`${id}-to`}>To rank</Label>
+          <Input
+            className="w-28"
+            id={`${id}-to`}
+            inputMode="numeric"
+            min={1}
+            onChange={(e) =>
+              onChange({ ...scope, toRank: rank(e.target.value) })
+            }
+            type="number"
+            value={scope.toRank}
+          />
+        </div>
+        <Label className="flex h-9 items-center gap-2 font-normal">
+          <Checkbox
+            checked={scope.onlyNew}
+            onCheckedChange={(on) =>
+              onChange({ ...scope, onlyNew: on === true })
+            }
+          />
+          {skipLabel}
+        </Label>
+      </div>
+      {valid ? null : (
+        <p className="text-destructive text-sm">
+          The range has to start at 1 or more and end after it starts.
+        </p>
+      )}
+    </>
+  );
+}
+
+function useStart() {
   const queryClient = useQueryClient();
-  const [fromRank, setFromRank] = useState(1);
-  const [toRank, setToRank] = useState(500);
-  const [onlyNew, setOnlyNew] = useState(true);
-  const valid = fromRank >= 1 && toRank >= fromRank;
-  const scope = { fromRank, onlyNew, toRank };
+  return {
+    onError,
+    onSuccess: () => {
+      toast.success("Run started");
+      return queryClient.invalidateQueries({ queryKey: orpc.admin.key() });
+    },
+  };
+}
+
+function NewRun() {
+  const { scope, setScope, valid } = useScope(500);
   const { data: estimate } = useQuery({
     ...orpc.admin.ai.estimate.queryOptions({ input: scope }),
     enabled: valid,
     placeholderData: keepPreviousData,
   });
   const start = useMutation(
-    orpc.admin.ai.runs.start.mutationOptions({
-      onError,
-      onSuccess: () => {
-        toast.success("Run started");
-        return queryClient.invalidateQueries({ queryKey: orpc.admin.key() });
-      },
-    })
+    orpc.admin.ai.runs.start.mutationOptions(useStart())
   );
   return (
     <section className="bg-card grid gap-4 rounded-lg border p-4">
-      <h2 className="text-sm font-medium">New run</h2>
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="grid gap-1">
-          <Label htmlFor="from-rank">From rank</Label>
-          <Input
-            className="w-28"
-            id="from-rank"
-            inputMode="numeric"
-            min={1}
-            onChange={(e) => setFromRank(rank(e.target.value))}
-            type="number"
-            value={fromRank}
-          />
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="to-rank">To rank</Label>
-          <Input
-            className="w-28"
-            id="to-rank"
-            inputMode="numeric"
-            min={1}
-            onChange={(e) => setToRank(rank(e.target.value))}
-            type="number"
-            value={toRank}
-          />
-        </div>
-        <Label className="flex h-9 items-center gap-2 font-normal">
-          <Checkbox
-            checked={onlyNew}
-            onCheckedChange={(on) => setOnlyNew(on === true)}
-          />
-          Skip words the AI has already done
-        </Label>
-      </div>
+      <h2 className="text-sm font-medium">New text run</h2>
+      <ScopeFields
+        id="text"
+        onChange={setScope}
+        scope={scope}
+        skipLabel="Skip words the AI has already done"
+        valid={valid}
+      />
       {valid && estimate ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm">
@@ -205,15 +261,63 @@ function NewRun() {
           </ConfirmButton>
         </div>
       ) : null}
-      {valid ? null : (
-        <p className="text-destructive text-sm">
-          The range has to start at 1 or more and end after it starts.
-        </p>
-      )}
       {estimate && !estimate.configured ? (
         <p className="text-muted-foreground text-sm">
           This stage has no DEEPSEEK_API_KEY, so runs can’t start.
         </p>
+      ) : null}
+    </section>
+  );
+}
+
+/** Headword and card-sentence recordings (plan M9). Off until a voice is set up. */
+function NewAudioRun() {
+  const { scope, setScope, valid } = useScope(100);
+  const { data: estimate } = useQuery({
+    ...orpc.admin.ai.audio.estimate.queryOptions({ input: scope }),
+    enabled: valid,
+    placeholderData: keepPreviousData,
+  });
+  const start = useMutation(
+    orpc.admin.ai.audio.start.mutationOptions(useStart())
+  );
+  return (
+    <section className="bg-card grid gap-4 rounded-lg border p-4">
+      <h2 className="text-sm font-medium">New audio run</h2>
+      {estimate && !estimate.configured ? (
+        <p className="text-muted-foreground max-w-prose text-sm">
+          No voice is set up on this stage, so nothing can be recorded. Set
+          TTS_PROVIDER (google or replicate) and that provider’s key in the
+          stage file, then deploy.
+        </p>
+      ) : (
+        <ScopeFields
+          id="audio"
+          onChange={setScope}
+          scope={scope}
+          skipLabel="Skip words already recorded in this voice"
+          valid={valid}
+        />
+      )}
+      {valid && estimate?.configured ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">
+            <span className="font-medium">
+              {estimate.clips.toLocaleString("en-GB")} clips
+            </span>{" "}
+            for {estimate.words.toLocaleString("en-GB")} words, about{" "}
+            {estimate.minutes} min of speech · about{" "}
+            <span className="font-medium">{usd(estimate.estimateUsd)}</span>{" "}
+            <span className="text-muted-foreground">with {estimate.voice}</span>
+          </p>
+          <ConfirmButton
+            confirmLabel={`Record ${estimate.clips} clips, about ${usd(estimate.estimateUsd)}`}
+            disabled={estimate.clips === 0 || start.isPending}
+            onConfirm={() => start.mutate(scope)}
+          >
+            Start run
+          </ConfirmButton>
+        </div>
       ) : null}
     </section>
   );
@@ -279,7 +383,9 @@ function Runs() {
             {rows.map((run) => (
               <tr key={run.id}>
                 <td className={tdClass}>
-                  <span className="font-medium">#{run.id}</span>
+                  <span className="font-medium">
+                    #{run.id} {run.kind === "audio" ? "audio" : "text"}
+                  </span>
                   <span className="text-muted-foreground block text-xs">
                     {when(run.createdAt)} · {run.model}
                   </span>

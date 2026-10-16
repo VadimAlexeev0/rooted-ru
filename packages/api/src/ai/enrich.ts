@@ -1,7 +1,11 @@
 import { ORPCError } from "@orpc/server";
 import type { Database } from "@rooted-ru/db";
 import { aiRun, wordEnrichment, wordFlag } from "@rooted-ru/db/schema/ai";
-import type { AiRunScope, AiRunStatus } from "@rooted-ru/db/schema/ai";
+import type {
+  AiRunKind,
+  AiRunScope,
+  AiRunStatus,
+} from "@rooted-ru/db/schema/ai";
 import {
   sense,
   sentence,
@@ -114,13 +118,19 @@ export async function estimateRun(db: Database, scope: AiRunScope) {
   };
 }
 
-/** Records a new run; the caller then starts its Workflow. */
-export async function createRun(
+/**
+ * Records a run of either kind, unless one is still going (one at a time,
+ * so spend stays easy to follow). The caller then starts its Workflow.
+ */
+export async function insertRun(
   db: Database,
   input: {
+    kind: AiRunKind;
     scope: AiRunScope;
     model: string;
     startedBy: string;
+    wordIds: number[];
+    estimateUsd: number;
   }
 ) {
   const running = await db
@@ -133,29 +143,39 @@ export async function createRun(
       message: "Another run is still going. Wait for it, or cancel it.",
     });
   }
-  const estimate = await estimateRun(db, input.scope);
-  if (estimate.words === 0) {
+  if (input.wordIds.length === 0) {
     throw new ORPCError("BAD_REQUEST", { message: "No words in that range." });
   }
   const [run] = await db
     .insert(aiRun)
-    .values({
-      estimateUsd: estimate.estimateUsd,
-      kind: "enrich",
-      model: input.model,
-      scope: input.scope,
-      startedBy: input.startedBy,
-      wordIds: estimate.wordIds,
-    })
+    .values(input)
     .returning({ id: aiRun.id });
   if (!run) {
     throw new Error("run insert returned nothing");
   }
   return {
-    estimateUsd: estimate.estimateUsd,
+    estimateUsd: input.estimateUsd,
     id: run.id,
-    words: estimate.words,
+    words: input.wordIds.length,
   };
+}
+
+/** Records a new enrichment run; the caller then starts its Workflow. */
+export async function createRun(
+  db: Database,
+  input: {
+    scope: AiRunScope;
+    model: string;
+    startedBy: string;
+  }
+) {
+  const estimate = await estimateRun(db, input.scope);
+  return await insertRun(db, {
+    ...input,
+    estimateUsd: estimate.estimateUsd,
+    kind: "enrich",
+    wordIds: estimate.wordIds,
+  });
 }
 
 export async function setRunInstance(

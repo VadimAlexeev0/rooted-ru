@@ -74,3 +74,14 @@ describe("server", () => {
     });
   });
 });
+
+describe("security headers", () => {
+  it("marks API responses as unframeable and not sniffable", async () => {
+    const response = await post("/rpc/healthCheck", {});
+    expect(response.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(response.headers.get("Cross-Origin-Resource-Policy")).toBe(
+      "same-site"
+    );
+  });
+});

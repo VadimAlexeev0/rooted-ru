@@ -6,6 +6,7 @@ import {
   Outlet,
   Scripts,
   createRootRouteWithContext,
+  useRouter,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { ThemeProvider } from "next-themes";
@@ -46,13 +47,17 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 });
 
 function RootDocument() {
+  const nonce = useRouter().options.ssr?.nonce;
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
         {/* Applies a saved palette before first paint. */}
-        {/* oxlint-disable-next-line react/no-danger -- a fixed, local string */}
-        <script dangerouslySetInnerHTML={{ __html: PALETTE_SCRIPT }} />
+        <script
+          // oxlint-disable-next-line react/no-danger -- a fixed, local string
+          dangerouslySetInnerHTML={{ __html: PALETTE_SCRIPT }}
+          nonce={nonce}
+        />
       </head>
       <body>
         {/* Follows the system; settings can override it (design system §8). */}
@@ -60,6 +65,7 @@ function RootDocument() {
           attribute="data-theme"
           defaultTheme="system"
           enableSystem
+          nonce={nonce}
         >
           <Outlet />
           <Toaster />

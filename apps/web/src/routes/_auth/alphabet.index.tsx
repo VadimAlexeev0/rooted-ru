@@ -2,6 +2,7 @@ import { ALPHABET } from "@rooted-ru/content";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { Ear } from "lucide-react";
 import { z } from "zod";
 
 import { AppShell } from "@/components/app-shell";
@@ -9,7 +10,7 @@ import { PageHeader } from "@/components/page-header";
 import { SpeakButton } from "@/components/speak-button";
 import { newRound } from "@/lib/round";
 
-export const Route = createFileRoute("/_auth/alphabet")({
+export const Route = createFileRoute("/_auth/alphabet/")({
   component: Alphabet,
   head: () => ({ meta: [{ title: "The alphabet · Rooted Russian" }] }),
   // `first` marks the onboarding path, which ends in a first round.
@@ -91,6 +92,19 @@ function Alphabet() {
                 </span>
               ))}
             </p>
+            <Button
+              className="justify-self-start"
+              nativeButton={false}
+              render={
+                <Link
+                  params={{ lesson: String(index + 1) }}
+                  to="/alphabet/$lesson"
+                />
+              }
+              variant="secondary"
+            >
+              <Ear /> Practise these letters
+            </Button>
           </section>
         ))}
         {first ? (

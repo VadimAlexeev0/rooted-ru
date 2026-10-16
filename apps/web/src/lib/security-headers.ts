@@ -41,6 +41,8 @@ export function contentSecurityPolicy(nonce: string): string {
     "font-src 'self' data:",
     `connect-src 'self' ${remote}`,
     `media-src 'self' blob: ${api ?? ""}`,
+    // Session replay compresses recordings in a blob worker.
+    "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

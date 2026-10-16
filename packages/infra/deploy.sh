@@ -20,6 +20,10 @@ set -a
 # shellcheck disable=SC1090
 . "./$file"
 set +a
+# An empty token line would override the browser login; drop it.
+if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+	unset CLOUDFLARE_API_TOKEN
+fi
 missing=()
 for name in CLOUDFLARE_ACCOUNT_ID BETTER_AUTH_SECRET CORS_ORIGIN; do
 	if [ -z "${!name:-}" ]; then

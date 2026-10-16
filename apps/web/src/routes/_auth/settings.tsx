@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronsUpDown, Sparkles, User } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
@@ -20,7 +20,13 @@ import { ListGroup, ListRow } from "@/components/list";
 import { PageHeader } from "@/components/page-header";
 import { PalettePicker } from "@/components/palette-picker";
 import { ToggleRow } from "@/components/toggle-row";
-import { analytics } from "@/lib/analytics";
+import {
+  analytics,
+  consentSnapshot,
+  serverConsentSnapshot,
+  setAnalyticsConsent,
+  subscribeConsent,
+} from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { currentPalette, setPalette as savePalette } from "@/lib/palette";
 import type { Palette } from "@/lib/palette";
@@ -165,6 +171,29 @@ function ConfirmEmail({ email }: { email: string }) {
       }
       tone={sent ? undefined : "primary"}
     />
+  );
+}
+
+/** Changes the answer to the analytics prompt. */
+function Recordings() {
+  const consent = useSyncExternalStore(
+    subscribeConsent,
+    consentSnapshot,
+    serverConsentSnapshot
+  );
+  if (consent === "off") {
+    return null;
+  }
+  return (
+    <ListGroup footer="Shows us where the app gets confusing. Anything you type is hidden, and turning it off clears what this browser kept.">
+      <ToggleRow
+        checked={consent === "granted"}
+        label="Session recordings"
+        onChange={(on) => {
+          void setAnalyticsConsent(on ? "granted" : "denied");
+        }}
+      />
+    </ListGroup>
   );
 }
 
@@ -435,6 +464,7 @@ function SettingsPage() {
         <ListGroup>
           <ListRow chevron label="The alphabet" to="/alphabet" />
         </ListGroup>
+        <Recordings />
         {signedIn ? <Devices /> : null}
         <AccountActions />
       </div>

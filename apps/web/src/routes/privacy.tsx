@@ -41,7 +41,9 @@ const SECTIONS: LegalSection[] = [
   },
   {
     body: [
-      "We count what happens in the app, like a finished round or a skipped onboarding, with PostHog, hosted in the EU. Events are tied to your account id, never your email. There are no session recordings and no clicks captured automatically. Analytics sets no cookies and stores nothing on your device, so someone browsing the site without starting is counted afresh on each visit.",
+      "We count what happens in the app, like a finished round or a skipped onboarding, with PostHog, hosted in the EU. Events are tied to your account id, never your email.",
+      "Unless you allow more, analytics sets no cookies and stores nothing on your device, so someone browsing the site without starting is counted afresh on each visit. Errors the app hits are reported too, so we can fix them.",
+      "If you choose Allow when asked, or turn on Session recordings in Settings, PostHog also remembers this browser and records your sessions: pages, clicks and scrolling, so we can see where the app gets confusing. Everything you type is hidden from recordings. Turning it off stops recording and clears what this browser kept.",
     ],
     title: "Analytics",
   },

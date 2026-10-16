@@ -38,6 +38,7 @@ If either login lapses, the command that needs it says so; run the matching setu
 | Zone → Workers Routes | Edit |
 | Zone → DNS | Edit |
 | Zone → Zone | Read |
+| Zone → Email Sending | Edit |
 
 Limit **Zone resources** to `rootedrussian.com`, because the account is shared with other projects.
 
@@ -84,7 +85,7 @@ pnpm deploy:prod
 
 Each command reads its stage's key file, checks that the required keys are set, and runs `alchemy deploy`. Migrations are applied as part of the deploy. The prod command asks you to confirm first.
 
-The first prod deploy creates the prod D1 database, the two Workers, and the `rootedrussian.com` and `api.rootedrussian.com` domains. The prod database starts empty; step 4 fills it.
+The first prod deploy creates the prod D1 database, the two Workers, the `rootedrussian.com` and `api.rootedrussian.com` domains, and Cloudflare Email Sending on `rootedrussian.com`. Account email (password reset, email confirmation) goes out from `noreply@rootedrussian.com`, and from `noreply@dev.rootedrussian.com` on dev. Cloudflare adds its DKIM and bounce records to the zone; the iCloud MX and SPF records stay as they are, so mail to your own addresses keeps working. The prod database starts empty; step 4 fills it.
 
 ## 4. Seed a database
 

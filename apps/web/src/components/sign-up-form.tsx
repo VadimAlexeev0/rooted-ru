@@ -26,6 +26,8 @@ export default function SignUpForm({
     onSubmit: async ({ value }) => {
       await authClient.signUp.email(
         {
+          // Where the emailed confirmation link lands.
+          callbackURL: `${window.location.origin}/today`,
           email: value.email,
           name: value.name,
           password: value.password,

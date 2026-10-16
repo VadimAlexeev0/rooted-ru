@@ -9,8 +9,10 @@ import { z } from "zod";
 import { authClient } from "@/lib/auth-client";
 
 export default function SignInForm({
+  onForgotPassword,
   onSwitchToSignUp,
 }: {
+  onForgotPassword: () => void;
   onSwitchToSignUp: () => void;
 }) {
   const navigate = useNavigate({
@@ -88,7 +90,17 @@ export default function SignInForm({
           <form.Field name="password">
             {(field) => (
               <div className="space-y-2">
-                <Label htmlFor={field.name}>Password</Label>
+                <div className="flex items-baseline justify-between">
+                  <Label htmlFor={field.name}>Password</Label>
+                  <Button
+                    variant="link"
+                    type="button"
+                    onClick={onForgotPassword}
+                    className="text-primary h-auto px-0 py-1 text-sm"
+                  >
+                    Forgot password?
+                  </Button>
+                </div>
                 <Input
                   id={field.name}
                   name={field.name}

@@ -6,7 +6,11 @@ import * as schema from "@rooted-ru/db/schema/auth";
 import { betterAuth } from "better-auth";
 import { admin, anonymous } from "better-auth/plugins";
 
+import { resetPasswordEmail, verifyEmail } from "./emails";
+import type { SendEmail } from "./emails";
 import { parseOrigins } from "./origins";
+
+export type { OutgoingEmail, SendEmail } from "./emails";
 
 export { parseOrigins } from "./origins";
 
@@ -24,7 +28,23 @@ export interface AuthConfig {
   CORS_ORIGIN: string;
 }
 
-export function createAuth(env: AuthConfig, database: Database) {
+export interface AuthServices {
+  /**
+   * Sends account email. Absent on stages without a sending domain: then
+   * Better Auth refuses reset and verification requests rather than
+   * pretend to send.
+   */
+  sendEmail?: SendEmail;
+  /** Keeps a promise alive after the response (the Worker's waitUntil). */
+  background?: (promise: Promise<unknown>) => void;
+}
+
+export function createAuth(
+  env: AuthConfig,
+  database: Database,
+  services: AuthServices = {}
+) {
+  const { sendEmail } = services;
   return betterAuth({
     advanced: {
       // Web and API share one registrable domain on every shared stage, so
@@ -34,13 +54,42 @@ export function createAuth(env: AuthConfig, database: Database) {
         sameSite: "lax",
         secure: true,
       },
+      // Emails go out after the response, so a reset request answers in the
+      // same time whether or not the address has an account.
+      ...(services.background
+        ? { backgroundTasks: { handler: services.background } }
+        : {}),
     },
     baseURL: env.BETTER_AUTH_URL,
     database: drizzleAdapter(database, {
       provider: "sqlite",
       schema,
     }),
-    emailAndPassword: { enabled: true },
+    emailAndPassword: {
+      enabled: true,
+      // A reset signs out every other device, in case the password leaked.
+      revokeSessionsOnPasswordReset: true,
+      ...(sendEmail
+        ? {
+            sendResetPassword: async ({ user, url }) => {
+              await sendEmail({ to: user.email, ...resetPasswordEmail(url) });
+            },
+          }
+        : {}),
+    },
+    // Verification is asked for but not required: learners can study at
+    // once, and a confirmed address is what makes password reset safe.
+    ...(sendEmail
+      ? {
+          emailVerification: {
+            autoSignInAfterVerification: true,
+            sendOnSignUp: true,
+            sendVerificationEmail: async ({ user, url }) => {
+              await sendEmail({ to: user.email, ...verifyEmail(url) });
+            },
+          },
+        }
+      : {}),
     plugins: [
       expo(),
       // Learners can start without an account. When they sign up or sign in,

@@ -54,6 +54,37 @@ function Avatar({ name }: { name?: string | null }) {
   );
 }
 
+/** Resends the confirmation email to an unconfirmed address. */
+function ConfirmEmail({ email }: { email: string }) {
+  const { toast } = useToast();
+  const [sent, setSent] = useState(false);
+  return (
+    <ListRow
+      label={sent ? "Confirmation email sent" : "Confirm your email"}
+      onPress={
+        sent
+          ? undefined
+          : async () => {
+              const { error } = await authClient.sendVerificationEmail({
+                callbackURL: `${ENV.EXPO_PUBLIC_SITE_URL}/today`,
+                email,
+              });
+              if (error) {
+                toast.show({
+                  label: error.message || "Couldn’t send the email",
+                  variant: "danger",
+                });
+                return;
+              }
+              setSent(true);
+              toast.show({ label: `Sent to ${email}`, variant: "success" });
+            }
+      }
+      tone={sent ? undefined : "primary"}
+    />
+  );
+}
+
 /** Who's signed in, or the guest's way to keep their words. */
 function Profile() {
   const { data: session } = authClient.useSession();
@@ -79,7 +110,13 @@ function Profile() {
     );
   }
   return (
-    <ListGroup>
+    <ListGroup
+      footer={
+        user.emailVerified
+          ? undefined
+          : "Confirming your email lets you reset your password if you forget it."
+      }
+    >
       <ListRow
         detail={user.email}
         label={
@@ -89,6 +126,7 @@ function Profile() {
         }
         leading={<Avatar name={name} />}
       />
+      {user.emailVerified ? null : <ConfirmEmail email={user.email} />}
     </ListGroup>
   );
 }

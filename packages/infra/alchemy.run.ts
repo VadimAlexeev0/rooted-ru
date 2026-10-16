@@ -63,11 +63,17 @@ const serverEnv = {
   // Comma-separated allow-list of browser origins for CORS and Better Auth.
   CORS_ORIGIN: Config.String("CORS_ORIGIN"),
   DB: db,
+  // Account email (password reset, email verification) through Cloudflare
+  // Email Sending. Sent from MAIL_FROM; see the sending subdomain below.
+  EMAIL: Cloudflare.Email.SendEmail("Email"),
   // The enrichment run (plan M9): a Workflow hosted by the server Worker,
   // started from /admin. The class lives in apps/server/src/enrich-workflow.ts.
   ENRICH_WORKFLOW: Cloudflare.Workflow<{ runId: number }>("EnrichWorkflow", {
     className: "EnrichWorkflow",
   }),
+  // The account email sender. Set per stage below; empty turns account
+  // email (and so password reset) off.
+  MAIL_FROM: Config.String("MAIL_FROM").pipe(Config.withDefault("")),
   // "true" turns on Rooted Premium gating (plan M10). Off until payments
   // launch, so every feature stays open.
   PREMIUM_ENFORCED: Config.String("PREMIUM_ENFORCED").pipe(
@@ -113,6 +119,23 @@ export default Alchemy.Stack(
       name: SEED_BUCKET,
     }).pipe(Alchemy.RemovalPolicy.retain());
 
+    // Shared stages send account email from their web host
+    // (noreply@rootedrussian.com on prod). Cloudflare adds the DKIM and
+    // return-path records to the zone itself.
+    const mailDomain = domains?.web;
+    if (mailDomain) {
+      const { accountId } = yield* yield* Cloudflare.CloudflareEnvironment;
+      const zoneId = yield* Cloudflare.Zone.resolveZoneId({
+        accountId,
+        hostname: mailDomain,
+        zone: undefined,
+      }).pipe(Effect.orDie);
+      yield* Cloudflare.Email.SendingSubdomain("mail", {
+        name: mailDomain,
+        zoneId,
+      });
+    }
+
     const serverWorker = yield* Cloudflare.Worker("server", {
       compatibility: {
         flags: ["nodejs_compat"],
@@ -121,7 +144,10 @@ export default Alchemy.Stack(
         port: 3000,
       },
       domain: domains?.api,
-      env: serverEnv,
+      env: {
+        ...serverEnv,
+        MAIL_FROM: mailDomain ? `noreply@${mailDomain}` : "",
+      },
       main: "../../apps/server/src/index.ts",
     });
 

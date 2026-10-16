@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { BigButton } from "@/components/ui/big-button";
 import { authClient } from "@/lib/auth-client";
+import { ENV } from "@/src/env";
 import { queryClient } from "@/utils/orpc";
 
 const signUpSchema = z.object({
@@ -70,6 +71,8 @@ export function SignUp() {
     onSubmit: async ({ value, formApi }) => {
       await authClient.signUp.email(
         {
+          // The emailed confirmation link opens the website.
+          callbackURL: `${ENV.EXPO_PUBLIC_SITE_URL}/today`,
           email: value.email.trim(),
           name: value.name.trim(),
           password: value.password,

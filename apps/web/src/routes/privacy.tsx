@@ -53,7 +53,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   },
   {
     body: [
-      "Cloudflare hosts the app and its database. PostHog processes analytics. RevenueCat, Apple, Google and Stripe process payments. Each acts on our instructions under its own data protection terms.",
+      "Cloudflare hosts the app and its database, and sends account emails such as password resets. PostHog processes analytics. RevenueCat, Apple, Google and Stripe process payments. Each acts on our instructions under its own data protection terms.",
     ],
     title: "Who processes it",
   },

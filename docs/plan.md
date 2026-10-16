@@ -249,7 +249,7 @@ Decided on 10 Oct 2026:
 - Seed sources (M1a): Wiktionary (English for the dictionary, Russian for roots), wordfreq + pymorphy3 for frequency, Tatoeba for sentences, snapshots pinned in R2, top 5,000 lemmas for MVP. Details in `docs/seed-sources.md`.
 
 Decided on 16 Oct 2026 (M9, AI pipeline):
-- Text model: DeepSeek V4.1 Flash (`deepseek-v4.1-flash`) on Vadim's OpenCode Go subscription, through its OpenAI-compatible endpoint (`https://opencode.ai/inference/go/openai/v1/chat/completions`). The client sends its own User-Agent and an `x-opencode-session` id, as Go asks. The provider is just a base URL, key and model name, so switching to the DeepSeek API directly is a config change.
+- Text model: DeepSeek V4.1 Flash, called directly through the DeepSeek API with Vadim's key (`DEEPSEEK_API_KEY`). It replaces the OpenCode Go plan, whose terms are aimed at coding agents. The provider is just a base URL, key and model name, so it stays swappable.
 - Tasks for each word:
   - Clean up glosses into short learner glosses, keeping the full text.
   - Check example sentences and pick the card sentence.

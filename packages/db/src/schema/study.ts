@@ -28,7 +28,13 @@ export const CYRILLIC_LEVELS = ["yes", "little", "no"] as const;
 /** "Why Russian?" from onboarding, defined with the plan copy in content. */
 export { MOTIVATIONS } from "@rooted-ru/content";
 export const SESSION_STATUSES = ["active", "completed", "expired"] as const;
-export const CARD_PROMPTS = ["intro", "check", "recall"] as const;
+export const CARD_PROMPTS = [
+  "intro",
+  "check",
+  "recall",
+  "type",
+  "listen",
+] as const;
 export const CARD_SOURCES = ["due", "new", "repeat"] as const;
 export const RATINGS = ["again", "hard", "good", "easy"] as const;
 export const REVIEW_KINDS = ["answer", "undo"] as const;
@@ -71,6 +77,8 @@ const wordId = () =>
  * session start, so a learner who never studies has no row.
  */
 export const learnerProfile = sqliteTable("learner_profile", {
+  /** Play a word's audio on Intro cards and on reveal (spec §4.6). */
+  autoplay: integer("autoplay", { mode: "boolean" }).notNull().default(true),
   /** Days the learner pledged in onboarding ("Commit to 7 days"). */
   commitDays: integer("commit_days"),
   /** Local date (YYYY-MM-DD) the pledge started; day 1 of it. */
@@ -83,6 +91,10 @@ export const learnerProfile = sqliteTable("learner_profile", {
   /** Level estimate (study-engine LevelEstimate): log of the frontier rank. */
   levelSignals: integer("level_signals").notNull().default(0),
   levelTheta: real("level_theta"),
+  /** Listen cards for Solid words (spec §4.2). */
+  listenCards: integer("listen_cards", { mode: "boolean" })
+    .notNull()
+    .default(false),
   motivation: text("motivation", { enum: MOTIVATIONS }),
   /** Set when the learner finishes (or skips) onboarding. */
   onboardedAt: integer("onboarded_at", { mode: "timestamp_ms" }),
@@ -93,6 +105,10 @@ export const learnerProfile = sqliteTable("learner_profile", {
   targetRecall: real("target_recall").notNull().default(0.9),
   /** IANA time zone; days, streaks and session expiry use it. */
   timeZone: text("time_zone").notNull().default("UTC"),
+  /** Type cards for Growing words (spec §4.2). */
+  typeAnswers: integer("type_answers", { mode: "boolean" })
+    .notNull()
+    .default(false),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" })
     .default(now)
     .$onUpdate(() => new Date())

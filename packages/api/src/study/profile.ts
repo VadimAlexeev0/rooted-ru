@@ -35,6 +35,10 @@ export interface ProfileView {
   dailyGoal: number;
   sessionLength: SessionLength;
   targetRecall: number;
+  /** Optional card types and audio (spec §4.2, §4.6). */
+  typeAnswers: boolean;
+  listenCards: boolean;
+  autoplay: boolean;
   /** "You know roughly the top 1,500 words"; null before any signal. */
   level: { frontier: number; signals: number } | null;
 }
@@ -45,6 +49,9 @@ export interface Settings {
   sessionLength?: SessionLength;
   targetRecall?: number;
   timeZone?: string;
+  typeAnswers?: boolean;
+  listenCards?: boolean;
+  autoplay?: boolean;
 }
 
 export async function getProfile(
@@ -54,6 +61,7 @@ export async function getProfile(
   const profile = (await loadProfile(db, userId)) ?? defaultProfile(userId);
   const level = levelOf(profile, configFor(profile));
   return {
+    autoplay: profile.autoplay,
     commitment:
       profile.commitDays && profile.committedOn
         ? { days: profile.commitDays, startedOn: profile.committedOn }
@@ -63,11 +71,13 @@ export async function getProfile(
     level: level
       ? { frontier: frontierRank(level), signals: level.signals }
       : null,
+    listenCards: profile.listenCards,
     motivation: profile.motivation,
     onboarded: profile.onboardedAt !== null,
     sessionLength: profile.sessionLength,
     startingPoint: profile.startingPoint,
     targetRecall: profile.targetRecall,
+    typeAnswers: profile.typeAnswers,
   };
 }
 

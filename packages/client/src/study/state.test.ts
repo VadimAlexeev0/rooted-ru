@@ -61,6 +61,7 @@ const result = (overrides: Partial<AnswerResult> = {}): AnswerResult => ({
   replayed: false,
   seq: 1,
   stage: "new",
+  typed: null,
   ...overrides,
 });
 
@@ -137,6 +138,23 @@ describe("study state", () => {
     ).toBe(state);
     const next = studyReducer(state, { type: "advance" });
     expect(currentCard(next)?.seq).toBe(2);
+  });
+
+  it("holds a typed answer's result, and completes on moving on", () => {
+    const state = run([
+      { session: session([card(1, "type")]), type: "loaded" },
+      { answer: { prompt: "type", typed: "кнога" }, type: "submit" },
+      {
+        answer: { prompt: "type", typed: "кнога" },
+        at: 0,
+        result: result({ completed: true, rating: "hard", typed: "slip" }),
+        seq: 1,
+        type: "saved",
+      },
+    ]);
+    expect(state.status).toBe("studying");
+    expect(state.feedback).toMatchObject({ choice: null, typed: "кнога" });
+    expect(studyReducer(state, { type: "advance" }).status).toBe("complete");
   });
 
   it("completes after the last answer", () => {

@@ -54,6 +54,7 @@ export function ChoiceList({
                 "text-foreground font-sans-medium flex-1 text-base",
                 isWrongPick && "text-muted-foreground line-through"
               )}
+              numberOfLines={2}
             >
               {option.gloss ?? "—"}
             </Text>

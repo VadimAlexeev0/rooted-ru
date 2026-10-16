@@ -3,7 +3,7 @@ import { displayName } from "@rooted-ru/client/account/name";
 import { roughRank } from "@rooted-ru/client/progress/charts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Skeleton, useToast } from "heroui-native";
+import { Skeleton, Switch, useToast } from "heroui-native";
 import { Sparkles, User } from "lucide-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -183,6 +183,62 @@ function Study() {
   );
 }
 
+/** Optional card types and audio, switched in place (spec §4.2, §4.6). */
+function Cards() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { data: profile } = useQuery(orpc.profile.get.queryOptions());
+  const update = useMutation(
+    orpc.profile.update.mutationOptions({
+      onError: (error) =>
+        toast.show({ label: error.message, variant: "danger" }),
+      onSuccess: async (next) => {
+        queryClient.setQueryData(orpc.profile.get.queryKey(), next);
+        await queryClient.invalidateQueries({ queryKey: orpc.study.key() });
+      },
+    })
+  );
+  if (!profile) {
+    return null;
+  }
+  // Show the flipped value straight away, before the server confirms it.
+  const shown = update.isPending
+    ? { ...profile, ...update.variables }
+    : profile;
+  const toggle = (
+    key: "autoplay" | "typeAnswers" | "listenCards",
+    label: string,
+    detail?: string
+  ) => (
+    <ListRow
+      detail={detail}
+      label={label}
+      onPress={() => update.mutate({ [key]: !shown[key] })}
+      value={
+        <Switch
+          accessibilityLabel={label}
+          isSelected={shown[key]}
+          onSelectedChange={(on) => update.mutate({ [key]: on })}
+        />
+      }
+    />
+  );
+  return (
+    <ListGroup
+      footer="Type and Listen cards mix into reviews of words you know well. Typing takes Latin letters too."
+      header="Cards"
+    >
+      {toggle("autoplay", "Play audio automatically")}
+      {toggle(
+        "typeAnswers",
+        "Type answers",
+        "See the meaning, type the Russian"
+      )}
+      {toggle("listenCards", "Listen cards", "Hear the word, pick its meaning")}
+    </ListGroup>
+  );
+}
+
 function More() {
   const { data: session } = authClient.useSession();
   const signedIn = session && !session.user.isAnonymous;
@@ -273,6 +329,7 @@ export default function Settings() {
       </ListGroup>
       <Appearance />
       <Study />
+      <Cards />
       <More />
       <AccountActions />
     </Screen>

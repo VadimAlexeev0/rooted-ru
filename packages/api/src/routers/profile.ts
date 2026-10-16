@@ -76,11 +76,14 @@ export const profileRouter = {
     .input(
       z
         .object({
+          autoplay: z.boolean(),
           cyrillic,
           dailyGoal,
+          listenCards: z.boolean(),
           sessionLength,
           targetRecall,
           timeZone,
+          typeAnswers: z.boolean(),
         })
         .partial()
     )

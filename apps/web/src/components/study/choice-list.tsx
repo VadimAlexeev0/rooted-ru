@@ -41,7 +41,12 @@ export function ChoiceList({
               <kbd className="text-muted-foreground hidden w-4 font-sans text-xs sm:inline">
                 {index + 1}
               </kbd>
-              <span className="flex-1">{option.gloss ?? "—"}</span>
+              <span
+                className="line-clamp-2 flex-1"
+                title={option.gloss ?? undefined}
+              >
+                {option.gloss ?? "—"}
+              </span>
               {isRight ? (
                 <Check aria-label="Correct" className="text-primary size-5" />
               ) : null}

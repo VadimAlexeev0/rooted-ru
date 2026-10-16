@@ -36,8 +36,16 @@ export interface StudyState {
   attempts: Record<number, number>;
   pending: { seq: number; attempt: number; answer: CardAnswer } | null;
   save: SaveStatus;
-  /** A Check's result, shown until the learner moves on. */
-  feedback: { seq: number; choice: number; result: AnswerResult } | null;
+  /**
+   * The result of a Check, Listen or Type card, shown until the learner
+   * moves on: the option picked, or the answer typed.
+   */
+  feedback: {
+    seq: number;
+    choice: number | null;
+    typed: string | null;
+    result: AnswerResult;
+  } | null;
   /** The latest answer, while it can still be undone. */
   undo: { seq: number; at: number } | null;
   answered: AnsweredCard[];
@@ -220,17 +228,26 @@ function saved(
         },
       ];
   const canUndo = result.attempt === 0;
+  const graded =
+    answer.prompt === "check" ||
+    answer.prompt === "listen" ||
+    answer.prompt === "type";
   return {
     ...state,
     answered,
     cards,
-    feedback:
-      answer.prompt === "check" ? { choice: answer.choice, result, seq } : null,
+    feedback: graded
+      ? {
+          choice: answer.prompt === "type" ? null : answer.choice,
+          result,
+          seq,
+          typed: answer.prompt === "type" ? answer.typed : null,
+        }
+      : null,
     pending: null,
     revealed: false,
     save: "idle",
-    status:
-      result.completed && answer.prompt !== "check" ? "complete" : state.status,
+    status: result.completed && !graded ? "complete" : state.status,
     undo: canUndo ? { at: action.at, seq } : null,
   };
 }

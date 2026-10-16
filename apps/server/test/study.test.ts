@@ -15,7 +15,7 @@ const SYNTHETIC_WORDS = 900;
 
 interface Card {
   seq: number;
-  prompt: "intro" | "check" | "recall";
+  prompt: "intro" | "check" | "recall" | "type" | "listen";
   source: string;
   wordId: number;
   answered: boolean;
@@ -37,6 +37,7 @@ interface AnswerResult {
   addedCard: Card | null;
   completed: boolean;
   replayed: boolean;
+  typed: string | null;
 }
 
 function post(pathname: string, json: unknown, cookie: string) {
@@ -490,6 +491,69 @@ describe("scheduling", () => {
     expect(session.cards).toContainEqual(
       expect.objectContaining({ prompt: "recall", wordId: word?.id })
     );
+  });
+
+  it("deals type and listen cards when turned on, and grades them", async () => {
+    const cookie = await newLearner();
+    const userId = await userIdOf(cookie);
+    await call(cookie, "profile/update", {
+      listenCards: true,
+      typeAnswers: true,
+    });
+    const words = await env.DB.prepare(
+      "select id from word where slug in ('syn-10', 'syn-11', 'syn-12')"
+    ).all<{ id: number }>();
+    for (const row of words.results) {
+      // oxlint-disable-next-line no-await-in-loop -- three setup rows
+      await env.DB.prepare(
+        "insert into user_word_state (user_id, word_id, phase, stability, difficulty, due, last_review, scheduled_days, learning_step, reps, lapses, engine_version, write_key) values (?, ?, 'review', 30, 5, ?, ?, 30, 0, 5, 0, 'test', 'test')"
+      )
+        .bind(
+          userId,
+          row.id,
+          Date.now() - 86_400_000,
+          Date.now() - 31 * 86_400_000
+        )
+        .run();
+    }
+    const session = await start(cookie);
+    const due = session.cards.filter((card) => card.source === "due");
+    expect(due.map((card) => card.prompt).toSorted()).toEqual([
+      "listen",
+      "recall",
+      "type",
+    ]);
+
+    const listen = due.find((card) => card.prompt === "listen");
+    expect(listen?.options).toHaveLength(4);
+    const typeCard = due.find((card) => card.prompt === "type");
+    const lemma = session.words.find((w) => w.id === typeCard?.wordId)?.lemma;
+    for (const card of session.cards) {
+      if (card === typeCard) {
+        // oxlint-disable-next-line no-await-in-loop -- answers go in order
+        const typed = await call<AnswerResult>(cookie, "study/answer", {
+          answer: { prompt: "type", typed: `${lemma}а` },
+          seq: card.seq,
+          sessionId: session.id,
+        });
+        expect(typed).toMatchObject({ rating: "hard", typed: "slip" });
+        break;
+      }
+      if (card === listen) {
+        // oxlint-disable-next-line no-await-in-loop -- answers go in order
+        const choice = await correctChoice(session.id, card);
+        // oxlint-disable-next-line no-await-in-loop -- answers go in order
+        const heard = await call<AnswerResult>(cookie, "study/answer", {
+          answer: { choice, prompt: "listen" },
+          seq: card.seq,
+          sessionId: session.id,
+        });
+        expect(heard).toMatchObject({ correct: true, rating: "good" });
+        continue;
+      }
+      // oxlint-disable-next-line no-await-in-loop -- answers go in order
+      await answerNext(cookie, await reload(cookie, session));
+    }
   });
 
   it("still finds new words for a learner with 800+ studied words", async () => {

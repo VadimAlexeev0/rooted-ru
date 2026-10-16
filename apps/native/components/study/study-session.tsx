@@ -5,21 +5,31 @@ import {
   UNDO_MS,
   useStudySession,
 } from "@rooted-ru/client/study/use-study-session";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Dialog, PressableFeedback, Spinner } from "heroui-native";
 import {
   Check,
   CirclePlus,
+  Ear,
   Eye,
+  Keyboard,
   ListChecks,
   Repeat,
   RotateCcw,
   X,
 } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { BackHandler, Pressable, ScrollView, Text, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
   FadeIn,
@@ -35,10 +45,13 @@ import { BigButton } from "@/components/ui/big-button";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { haptic } from "@/lib/haptics";
+import { say } from "@/lib/speech";
 import { client, orpc, timeZone } from "@/utils/orpc";
 
 import { ChoiceList } from "./choice-list";
+import { ListenFace } from "./listen-card";
 import { SessionEnd } from "./session-end";
+import { TypeBar, TypeFace } from "./type-card";
 import { Headword, WordMeaning } from "./word-face";
 
 /** How long Check feedback stays before moving on (product spec §7.3). */
@@ -71,13 +84,17 @@ const KIND: Record<
 > = {
   check: { icon: ListChecks, label: "Quick check", tone: "accent-primary" },
   intro: { icon: CirclePlus, label: "New word", tone: "accent-stress" },
+  listen: { icon: Ear, label: "Listen", tone: "accent-primary" },
   recall: { icon: Repeat, label: "Review", tone: "accent-primary" },
+  type: { icon: Keyboard, label: "Type it", tone: "accent-primary" },
 };
 
 const KIND_TEXT: Record<StudyCard["prompt"], string> = {
   check: "text-primary",
   intro: "text-stress",
+  listen: "text-primary",
   recall: "text-primary",
+  type: "text-primary",
 };
 
 type Actions = ReturnType<typeof useStudySession>;
@@ -99,6 +116,10 @@ function CardFace({
   const showMeaning = card.prompt === "intro" || state.revealed;
   const canReveal = card.prompt === "recall" && !state.revealed;
   const kind = KIND[card.prompt];
+  const feedback = state.feedback?.seq === card.seq ? state.feedback : null;
+  // Type cards keep the word's sound back until they're answered.
+  const audible =
+    card.prompt !== "listen" && (card.prompt !== "type" || feedback !== null);
   return (
     <Pressable
       accessibilityHint={canReveal ? "Shows the meaning" : undefined}
@@ -127,13 +148,21 @@ function CardFace({
             {kind.label}
           </Text>
         </View>
-        <View
-          className={
-            showMeaning ? "pt-10 pb-[26px]" : "flex-1 justify-center pb-10"
-          }
-        >
-          <Headword word={word} />
-        </View>
+        {card.prompt === "type" ? (
+          <TypeFace feedback={feedback} word={word} />
+        ) : null}
+        {card.prompt === "listen" ? (
+          <ListenFace answered={feedback !== null} word={word} />
+        ) : null}
+        {card.prompt === "type" || card.prompt === "listen" ? null : (
+          <View
+            className={
+              showMeaning ? "pt-10 pb-[26px]" : "flex-1 justify-center pb-10"
+            }
+          >
+            <Headword word={word} />
+          </View>
+        )}
         {showMeaning ? (
           <>
             <View className="bg-border mb-[22px] h-px" />
@@ -146,11 +175,64 @@ function CardFace({
           </Text>
         ) : null}
       </ScrollView>
-      <SpeakButton
-        className="absolute right-3.5 bottom-3.5"
-        text={word.lemma}
-      />
+      {audible ? (
+        <SpeakButton
+          className="absolute right-3.5 bottom-3.5"
+          text={word.lemma}
+        />
+      ) : null}
     </Pressable>
+  );
+}
+
+/** The meanings to pick from under a Check or Listen card. */
+function PickBar({
+  actions,
+  busy,
+  feedback,
+  options,
+  prompt,
+}: {
+  actions: Actions;
+  busy: boolean;
+  feedback: StudyState["feedback"];
+  options: NonNullable<StudyCard["options"]>;
+  prompt: "check" | "listen";
+}) {
+  return (
+    <View className="gap-3">
+      <Text
+        accessibilityLiveRegion="polite"
+        className="text-muted-foreground font-sans-medium text-center text-sm"
+      >
+        {feedback?.result.correct === false
+          ? "Not quite. It'll come round again in a moment."
+          : null}
+        {feedback?.result.correct === false || prompt === "listen"
+          ? null
+          : "Which meaning is it?"}
+        {feedback?.result.correct !== false && prompt === "listen"
+          ? "What did you hear?"
+          : null}
+      </Text>
+      <ChoiceList
+        correctOption={feedback?.result.correctOption ?? null}
+        disabled={busy}
+        onPick={(choice) => {
+          tap();
+          actions.answer({ choice, prompt });
+        }}
+        options={options}
+        picked={feedback?.choice ?? null}
+      />
+      {feedback ? (
+        <BigButton
+          label="Continue"
+          onPress={() => actions.advance()}
+          variant="secondary"
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -165,36 +247,30 @@ function AnswerBar({
   state: StudyState;
 }) {
   const busy = state.pending !== null;
-  if (card.prompt === "check") {
-    const feedback = state.feedback?.seq === card.seq ? state.feedback : null;
+  const feedback = state.feedback?.seq === card.seq ? state.feedback : null;
+  if (card.prompt === "type") {
     return (
-      <View className="gap-3">
-        <Text
-          accessibilityLiveRegion="polite"
-          className="text-muted-foreground font-sans-medium text-center text-sm"
-        >
-          {feedback?.result.correct === false
-            ? "Not quite. It'll come round again in a moment."
-            : "Which meaning is it?"}
-        </Text>
-        <ChoiceList
-          correctOption={feedback?.result.correctOption ?? null}
-          disabled={busy}
-          onPick={(choice) => {
-            tap();
-            actions.answer({ choice, prompt: "check" });
-          }}
-          options={card.options ?? []}
-          picked={feedback?.choice ?? null}
-        />
-        {feedback ? (
-          <BigButton
-            label="Continue"
-            onPress={() => actions.advance()}
-            variant="secondary"
-          />
-        ) : null}
-      </View>
+      <TypeBar
+        busy={busy}
+        feedback={feedback}
+        key={card.seq}
+        onAdvance={() => actions.advance()}
+        onSubmit={(typed) => {
+          tap();
+          actions.answer({ prompt: "type", typed });
+        }}
+      />
+    );
+  }
+  if (card.prompt === "check" || card.prompt === "listen") {
+    return (
+      <PickBar
+        actions={actions}
+        busy={busy}
+        feedback={feedback}
+        prompt={card.prompt}
+        options={card.options ?? []}
+      />
     );
   }
   if (card.prompt === "intro") {
@@ -409,16 +485,47 @@ export function StudySession({ sessionId }: { sessionId: string }) {
   const word = card ? state.words[card.wordId] : undefined;
   const { done, total } = progress(state);
 
-  // Check feedback: a haptic for the result, then it moves on by itself.
+  const profile = useQuery(orpc.profile.get.queryOptions());
+  const autoplay = profile.data?.autoplay ?? true;
+  // Audio plays by itself on new words, on reveal and on Listen cards (§4.6).
+  const sound =
+    card && word
+      ? `${card.seq}:${card.prompt}:${state.revealed ? "shown" : "hidden"}`
+      : null;
+  const heard = useRef({ card, revealed: state.revealed, word });
+  useLayoutEffect(() => {
+    heard.current = { card, revealed: state.revealed, word };
+  });
+  // Keyed on `sound`, so each card and each reveal plays once.
+  useEffect(() => {
+    const { card: c, revealed, word: w } = heard.current;
+    if (!(sound && w && c)) {
+      return;
+    }
+    const plays =
+      c.prompt === "listen" || (autoplay && (c.prompt === "intro" || revealed));
+    if (plays) {
+      void say(w.lemma);
+    }
+  }, [sound, autoplay]);
+
+  // Feedback: a haptic for the result, then it moves on by itself, unless a
+  // typed answer wasn't exact and the learner should look at the word.
   useEffect(() => {
     if (!state.feedback) {
       return;
     }
-    const wrong = state.feedback.result.correct === false;
+    const { typed } = state.feedback.result;
+    const wrong =
+      state.feedback.result.correct === false ||
+      (typed !== null && typed !== "exact");
     if (wrong) {
       haptic.warning();
     } else {
       haptic.success();
+    }
+    if (typed && typed !== "exact") {
+      return;
     }
     const timer = setTimeout(
       advance,
@@ -451,87 +558,92 @@ export function StudySession({ sessionId }: { sessionId: string }) {
   }
 
   return (
-    <View
-      className="bg-background flex-1"
-      style={{ paddingBottom: insets.bottom + 12, paddingTop: insets.top + 4 }}
-    >
-      <View className="h-12 flex-row items-center gap-3.5 px-4">
-        <IconButton icon={X} label="Close round" onPress={close} size={16} />
-        <ProgressBar done={done} total={total} />
-        <View className="min-w-[56px] items-end">
-          {studying ? (
-            <UndoPill
-              fallback={
-                <Text className="text-muted-foreground font-sans-medium text-[15px]">
-                  {Math.min(done + 1, total)} of {total}
-                </Text>
-              }
-              state={state}
-              undo={undo}
-            />
-          ) : null}
-        </View>
-      </View>
-      {state.save === "retrying" ? (
-        <Text
-          accessibilityLiveRegion="polite"
-          className="text-muted-foreground text-center font-sans text-[13px]"
-        >
-          Couldn’t save, retrying…
-        </Text>
-      ) : null}
-
-      {state.status === "loading" ? (
-        <View className="flex-1 items-center justify-center">
-          <Spinner />
-        </View>
-      ) : null}
-      {state.status === "expired" ? (
-        <Notice
-          body="Unanswered words are waiting for the next one."
-          title="This round ended with the day."
-        />
-      ) : null}
-      {state.status === "error" ? (
-        <Notice body={state.error ?? ""} title="Something went wrong." />
-      ) : null}
-
-      {studying && card && word ? (
-        <>
-          <View className="flex-1 px-4 pt-[18px] pb-3.5">
-            {/* The rest of the deck, peeking out under the top card. */}
-            {total - done > 1 ? (
-              <>
-                <View
-                  aria-hidden
-                  className="bg-foreground/5 absolute inset-x-10 top-10 bottom-0 rounded-[30px]"
-                />
-                <View
-                  aria-hidden
-                  className="bg-foreground/4 absolute inset-x-7 top-[30px] bottom-[7px] rounded-[30px]"
-                />
-              </>
-            ) : null}
-            <Animated.View
-              className="flex-1"
-              entering={DEAL_IN}
-              exiting={TOSS}
-              key={card.seq}
-            >
-              <CardFace
-                actions={actions}
-                card={card}
+    <KeyboardAvoidingView behavior="padding" className="bg-background flex-1">
+      <View
+        className="flex-1"
+        style={{
+          paddingBottom: insets.bottom + 12,
+          paddingTop: insets.top + 4,
+        }}
+      >
+        <View className="h-12 flex-row items-center gap-3.5 px-4">
+          <IconButton icon={X} label="Close round" onPress={close} size={16} />
+          <ProgressBar done={done} total={total} />
+          <View className="min-w-[56px] items-end">
+            {studying ? (
+              <UndoPill
+                fallback={
+                  <Text className="text-muted-foreground font-sans-medium text-[15px]">
+                    {Math.min(done + 1, total)} of {total}
+                  </Text>
+                }
                 state={state}
-                word={word}
+                undo={undo}
               />
-            </Animated.View>
+            ) : null}
           </View>
-          <View className="px-4 pt-4">
-            <AnswerBar actions={actions} card={card} state={state} />
+        </View>
+        {state.save === "retrying" ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            className="text-muted-foreground text-center font-sans text-[13px]"
+          >
+            Couldn’t save, retrying…
+          </Text>
+        ) : null}
+
+        {state.status === "loading" ? (
+          <View className="flex-1 items-center justify-center">
+            <Spinner />
           </View>
-        </>
-      ) : null}
-      <LeaveDialog isOpen={leaving} onOpenChange={setLeaving} />
-    </View>
+        ) : null}
+        {state.status === "expired" ? (
+          <Notice
+            body="Unanswered words are waiting for the next one."
+            title="This round ended with the day."
+          />
+        ) : null}
+        {state.status === "error" ? (
+          <Notice body={state.error ?? ""} title="Something went wrong." />
+        ) : null}
+
+        {studying && card && word ? (
+          <>
+            <View className="flex-1 px-4 pt-[18px] pb-3.5">
+              {/* The rest of the deck, peeking out under the top card. */}
+              {total - done > 1 ? (
+                <>
+                  <View
+                    aria-hidden
+                    className="bg-foreground/5 absolute inset-x-10 top-10 bottom-0 rounded-[30px]"
+                  />
+                  <View
+                    aria-hidden
+                    className="bg-foreground/4 absolute inset-x-7 top-[30px] bottom-[7px] rounded-[30px]"
+                  />
+                </>
+              ) : null}
+              <Animated.View
+                className="flex-1"
+                entering={DEAL_IN}
+                exiting={TOSS}
+                key={card.seq}
+              >
+                <CardFace
+                  actions={actions}
+                  card={card}
+                  state={state}
+                  word={word}
+                />
+              </Animated.View>
+            </View>
+            <View className="px-4 pt-4">
+              <AnswerBar actions={actions} card={card} state={state} />
+            </View>
+          </>
+        ) : null}
+        <LeaveDialog isOpen={leaving} onOpenChange={setLeaving} />
+      </View>
+    </KeyboardAvoidingView>
   );
 }

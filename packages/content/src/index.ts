@@ -5,3 +5,4 @@ export * from "./translit";
 export * from "./lookalike";
 export * from "./alphabet";
 export * from "./motivation";
+export * from "./typed";

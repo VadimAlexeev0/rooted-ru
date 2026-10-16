@@ -4,6 +4,7 @@ import type { WordState } from "./fsrs";
 import { frontierRank } from "./level";
 import type { LevelEstimate } from "./level";
 import type { RepeatInSession } from "./review";
+import { deriveStage } from "./stage";
 
 /** A studied word that may be due. */
 export interface DueWord {
@@ -28,10 +29,20 @@ export interface NewCandidate {
   queued?: boolean;
 }
 
+/** Optional card types the learner turned on (product spec §4.2, v1). */
+export interface CardVariants {
+  /** Type cards for words at Growing or above. */
+  type: boolean;
+  /** Listen cards for words at Solid or above. */
+  listen: boolean;
+}
+
 export interface SessionConstraints {
   length: SessionLength;
   /** Share of recent rated answers that were remembered, or null if too few. */
   recentRecall: number | null;
+  /** Off when missing. */
+  variants?: CardVariants;
 }
 
 export interface BuildSessionInput {
@@ -44,7 +55,12 @@ export interface BuildSessionInput {
   config: EngineConfig;
 }
 
-export type SessionCardPrompt = "intro" | "check" | "recall";
+export type SessionCardPrompt =
+  | "intro"
+  | "check"
+  | "recall"
+  | "type"
+  | "listen";
 
 export interface SessionCard {
   wordId: string;
@@ -54,7 +70,7 @@ export interface SessionCard {
 }
 
 export interface SessionComposition {
-  /** Review-phase words, shown as Recall cards. */
+  /** Review-phase words, shown as Recall, Type or Listen cards. */
   reviews: number;
   /** Learning-phase words, shown as Check cards. */
   learning: number;
@@ -230,6 +246,30 @@ const spaceConfusables = (cards: Draft[], gap: number): Draft[] => {
 };
 
 /**
+ * The prompts a review-phase word can be shown with, in turn: Recall always,
+ * Type from Growing and Listen from Solid when the learner turned them on.
+ * Rotating through them keeps every kind in each round without randomness.
+ */
+const reviewPrompts = (
+  state: WordState,
+  variants: CardVariants | undefined,
+  config: EngineConfig
+): SessionCardPrompt[] => {
+  const prompts: SessionCardPrompt[] = ["recall"];
+  if (!variants) {
+    return prompts;
+  }
+  const stage = deriveStage(state, config);
+  if (variants.type) {
+    prompts.push("type");
+  }
+  if (variants.listen && (stage === "solid" || stage === "rooted")) {
+    prompts.push("listen");
+  }
+  return prompts;
+};
+
+/**
  * Builds the cards for one session (product spec §6.1):
  * 1. Review-phase words that are due, lowest predicted recall first.
  * 2. Learning-phase words due for a Check.
@@ -261,14 +301,23 @@ export const buildSession = (input: BuildSessionInput): BuiltSession => {
     .filter((d) => d.word.state.phase !== "review")
     .toSorted(byRecall);
 
+  let variantTurn = 0;
   const dueCards: Draft[] = [...reviews, ...learning]
     .slice(0, length)
-    .map(({ word }) => ({
-      keys: word.confusableKeys,
-      prompt: word.state.phase === "review" ? "recall" : "check",
-      source: "due",
-      wordId: word.wordId,
-    }));
+    .map(({ word }) => {
+      let prompt: SessionCardPrompt = "check";
+      if (word.state.phase === "review") {
+        const options = reviewPrompts(word.state, constraints.variants, config);
+        prompt = options[variantTurn % options.length] ?? "recall";
+        variantTurn += 1;
+      }
+      return {
+        keys: word.confusableKeys,
+        prompt,
+        source: "due",
+        wordId: word.wordId,
+      };
+    });
 
   const cap = newWordCap(constraints.recentRecall, config);
   const newCount = Math.min(cap, Math.floor((length - dueCards.length) / 2));
@@ -291,7 +340,7 @@ export const buildSession = (input: BuildSessionInput): BuiltSession => {
     wordId,
   }));
 
-  const reviewCount = dueCards.filter((c) => c.prompt === "recall").length;
+  const reviewCount = dueCards.filter((c) => c.prompt !== "check").length;
   const plannedCards = cards.length + newWords.length;
   return {
     cards,

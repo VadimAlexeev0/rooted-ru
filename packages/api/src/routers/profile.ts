@@ -1,7 +1,7 @@
 import { MOTIVATIONS } from "@rooted-ru/content";
 import { z } from "zod";
 
-import { deleteAccount } from "../account";
+import { deleteAccount, exportLearnerData } from "../account";
 import { requirePremium } from "../billing/entitlement";
 import { protectedProcedure } from "../index";
 import {
@@ -36,6 +36,10 @@ export const profileRouter = {
     .handler(({ context }) =>
       deleteAccount(context.db, context.session.user.id)
     ),
+  /** "Download my data": everything kept about the learner, as JSON. */
+  exportData: protectedProcedure.handler(({ context }) =>
+    exportLearnerData(context.db, context.session.user.id)
+  ),
   get: protectedProcedure.handler(({ context }) =>
     getProfile(context.db, context.session.user.id)
   ),

@@ -30,7 +30,7 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { currentPalette, setPalette as savePalette } from "@/lib/palette";
 import type { Palette } from "@/lib/palette";
-import { orpc } from "@/utils/orpc";
+import { client, orpc } from "@/utils/orpc";
 
 export const Route = createFileRoute("/_auth/settings")({
   component: SettingsPage,
@@ -406,9 +406,28 @@ function AccountActions() {
   const queryClient = useQueryClient();
   const { data: session } = authClient.useSession();
   const [deleting, setDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   if (!session) {
     return null;
   }
+  const downloadData = async () => {
+    setExporting(true);
+    try {
+      const data = await client.profile.exportData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `rooted-russian-data-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Couldn’t prepare your data. Try again in a moment.");
+    }
+    setExporting(false);
+  };
   return (
     <>
       <ListGroup>
@@ -424,6 +443,11 @@ function AccountActions() {
             tone="primary"
           />
         )}
+        <ListRow
+          label={exporting ? "Preparing your data…" : "Download my data"}
+          onClick={exporting ? undefined : downloadData}
+          tone="primary"
+        />
         <ListRow
           label="Delete account"
           onClick={() => setDeleting(true)}

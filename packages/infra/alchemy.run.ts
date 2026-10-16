@@ -2,6 +2,7 @@ import * as Alchemy from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
 import "varlock/auto-load";
 
 // Shared stages get real hostnames under one registrable domain, so the Better
@@ -45,6 +46,15 @@ const serverEnv = {
   PREMIUM_ENFORCED: Config.String("PREMIUM_ENFORCED").pipe(
     Config.withDefault("false")
   ),
+  // The RevenueCat webhook's bearer secret. Optional: the webhook route
+  // answers 404 until a stage has one.
+  ...(process.env.REVENUECAT_WEBHOOK_SECRET
+    ? {
+        REVENUECAT_WEBHOOK_SECRET: Redacted.make(
+          process.env.REVENUECAT_WEBHOOK_SECRET
+        ),
+      }
+    : {}),
 };
 
 export type ServerEnv = Cloudflare.InferEnv<typeof serverEnv>;
@@ -84,6 +94,9 @@ export default Alchemy.Stack(
       },
       domain: domains?.web,
       env: {
+        // PostHog's project key is public (it ships in the bundle); empty
+        // turns analytics off.
+        VITE_POSTHOG_KEY: process.env.VITE_POSTHOG_KEY ?? "",
         VITE_SERVER_URL: domains
           ? `https://${domains.api}`
           : serverWorker.url.as<string>(),

@@ -1,3 +1,4 @@
+import { shortGloss } from "@rooted-ru/content";
 import type { Database } from "@rooted-ru/db";
 import {
   sense,
@@ -201,7 +202,14 @@ async function cardWords(
         knownRelative: known
           ? { gloss: known.gloss, lemma: known.lemma, slug: known.slug }
           : null,
-        senses: senses.filter((s) => s.wordId === row.id).map((s) => s.gloss),
+        // Card-sized; word detail has the full definitions.
+        senses: [
+          ...new Set(
+            senses
+              .filter((s) => s.wordId === row.id)
+              .map((s) => shortGloss(s.gloss))
+          ),
+        ],
       });
     }
   }

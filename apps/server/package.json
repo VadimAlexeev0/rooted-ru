@@ -24,6 +24,7 @@
     "@cloudflare/vitest-plugin": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@rooted-ru/config": "workspace:*",
+    "@rooted-ru/content": "workspace:*",
     "@rooted-ru/infra": "workspace:*",
     "@rooted-ru/seed": "workspace:*",
     "@types/node": "catalog:",

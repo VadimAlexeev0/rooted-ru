@@ -7,3 +7,4 @@ export * from "./alphabet";
 export * from "./motivation";
 export * from "./typed";
 export * from "./alphabet-drill";
+export * from "./gloss";

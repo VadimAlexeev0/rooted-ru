@@ -1,3 +1,4 @@
+import { shortGloss } from "@rooted-ru/content";
 import { credits } from "@rooted-ru/seed";
 import { fixtureContent } from "@rooted-ru/seed/fixtures";
 import { buildSeedSql } from "@rooted-ru/seed/sql";
@@ -125,7 +126,8 @@ describe("content procedures", () => {
         const detail = (await call("words/get", { slug: result.slug })) as {
           senses: { gloss: string }[];
         };
-        expect(result.gloss).toBe(detail.senses[0]?.gloss ?? null);
+        const first = detail.senses[0]?.gloss;
+        expect(result.gloss).toBe(first ? shortGloss(first) : null);
       }
     }
   });

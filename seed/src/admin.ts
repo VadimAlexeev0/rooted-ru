@@ -3,7 +3,7 @@
 //
 //   pnpm --filter @rooted-ru/seed make-admin --database <name-prefix> --email <email>
 //
-// Needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.
+// Needs CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_API_TOKEN or a wrangler login.
 
 import { parseArgs } from "node:util";
 

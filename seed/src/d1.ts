@@ -1,6 +1,8 @@
 // A minimal client for D1's HTTP query API, for the seed loader and the
-// admin bootstrap. Needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.
+// admin bootstrap. Needs CLOUDFLARE_ACCOUNT_ID, plus CLOUDFLARE_API_TOKEN or
+// a `wrangler login` on this machine.
 
+import { execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const API = "https://api.cloudflare.com/client/v4";
@@ -22,13 +24,40 @@ interface ApiResponse<T> {
   result: T;
 }
 
+/** Wrangler's OAuth tokens last about an hour; fetch a fresh one well before. */
+const LOGIN_REFRESH_MS = 20 * 60_000;
+let login: { token: string; at: number } | null = null;
+
+/** The `wrangler login` token, refreshed by wrangler when it's stale. */
+function loginToken(): string {
+  if (login && Date.now() - login.at < LOGIN_REFRESH_MS) {
+    return login.token;
+  }
+  let token = "";
+  try {
+    const output = execFileSync("pnpm", ["exec", "wrangler", "auth", "token"], {
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    token = output.trim().split("\n").at(-1)?.trim() ?? "";
+  } catch {
+    token = "";
+  }
+  if (!token) {
+    throw new Error(
+      "set CLOUDFLARE_API_TOKEN, or run `pnpm dlx wrangler login` first"
+    );
+  }
+  login = { at: Date.now(), token };
+  return token;
+}
+
 function credentials() {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const token = process.env.CLOUDFLARE_API_TOKEN;
-  if (!(account && token)) {
-    throw new Error("set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN");
+  if (!account) {
+    throw new Error("set CLOUDFLARE_ACCOUNT_ID");
   }
-  return { account, token };
+  return { account, token: process.env.CLOUDFLARE_API_TOKEN || loginToken() };
 }
 
 async function api<T>(pathname: string, init?: RequestInit): Promise<T> {

@@ -8,7 +8,7 @@
 // a time instead. The load isn't atomic, but the seed SQL is idempotent, so a
 // failed load is fixed by running it again.
 //
-// Needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.
+// Needs CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_API_TOKEN or a wrangler login.
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";

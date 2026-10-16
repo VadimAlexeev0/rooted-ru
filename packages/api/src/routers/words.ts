@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { searchKeys } from "@rooted-ru/content";
 import type { Database } from "@rooted-ru/db";
+import { wordEnrichment } from "@rooted-ru/db/schema/ai";
 import {
   contentSource,
   root,
@@ -14,10 +15,11 @@ import {
   wordRoot,
 } from "@rooted-ru/db/schema/content";
 import { REPORT_REASONS } from "@rooted-ru/db/schema/study";
-import { and, asc, eq, gte, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
+import { isCardSentence, notHiddenSentence } from "../ai/applied";
 import { glossOf } from "../gloss";
 import { protectedProcedure } from "../index";
 import { listSaved, setSaved, withMarks } from "../study/library";
@@ -70,9 +72,17 @@ export async function getWord(db: Database, slug: string) {
   const family = alias(wordRoot, "family");
   const familyWord = alias(word, "family_word");
 
-  const [senses, forms, relations, roots, examples] = await db.batch([
+  const [senses, forms, relations, roots, examples, notes] = await db.batch([
     db
-      .select({ gloss: sense.gloss, id: sense.id, labels: sense.labels })
+      .select({
+        gloss: sense.gloss,
+        id: sense.id,
+        labels: sense.labels,
+        // The AI's short learner gloss (plan M9), when it wrote one.
+        short: sql<
+          string | null
+        >`(select json_extract(ae.glosses, '$."' || ${sense}.position || '"') from ${wordEnrichment} ae where ae.word_id = ${sense}.word_id and ae.current = 1)`,
+      })
       .from(sense)
       .where(eq(sense.wordId, found.id))
       .orderBy(asc(sense.position)),
@@ -155,13 +165,28 @@ export async function getWord(db: Database, slug: string) {
         )
       )
       .innerJoin(contentSource, eq(contentSource.id, sentence.sourceId))
-      .where(eq(sentenceWord.wordId, found.id))
+      .where(
+        and(
+          eq(sentenceWord.wordId, found.id),
+          notHiddenSentence(sentenceWord.wordId, sentence.id)
+        )
+      )
       .orderBy(
+        desc(isCardSentence(sentenceWord.wordId, sentence.id)),
         sql`${sentence.sourceId} = 'tatoeba' desc`,
         asc(sentence.maxRank),
         asc(sentence.id)
       )
       .limit(MAX_EXAMPLES),
+    db
+      .select({ usageNote: wordEnrichment.usageNote })
+      .from(wordEnrichment)
+      .where(
+        and(
+          eq(wordEnrichment.wordId, found.id),
+          eq(wordEnrichment.current, true)
+        )
+      ),
   ]);
 
   const rootsById = new Map<
@@ -220,7 +245,12 @@ export async function getWord(db: Database, slug: string) {
       (r) => r.kind !== "aspect_partner" && !inFamily.has(r.id)
     ),
     roots: [...rootsById.values()],
-    senses: senses.map((s) => ({ ...s, labels: s.labels ?? [] })),
+    senses: senses.map((s) => ({
+      ...s,
+      labels: s.labels ?? [],
+      short: s.short && s.short !== s.gloss ? s.short : null,
+    })),
+    usageNote: notes[0]?.usageNote ?? null,
   };
 }
 

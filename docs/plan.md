@@ -255,6 +255,10 @@ Decided on 16 Oct 2026 (M9, AI pipeline):
   - Check example sentences and pick the card sentence.
   - Write a short usage note.
   - Flag likely errors (stress, gender, aspect, missing senses).
+- Thinking mode: DeepSeek's "low" reasoning effort (`AI_REASONING`, default `low`). Decided on 16 Oct 2026 from a 16-word trial on the most frequent words:
+  - With no thinking, half the batches came back as unparseable JSON, and usage notes had wrong grammar (за "during" taking the instrumental) or rambled.
+  - Low thinking wrote correct notes and flagged real data gaps (что and как missing their "what" and "how" senses, "с (s)" as a lemma).
+  - Cost is about $0.002 per word, against $0.0003 with no thinking. A 5,000-word run is about $10 at peak prices, or half that off-peak, and takes a few hours.
 - Output is applied automatically, with no editor approval. Every AI change is recorded so it can be undone, and the seed never overwrites it.
 - Exception: likely errors (stress, gender, aspect, missing senses) are only flagged to /admin. The AI never changes them itself.
 - Usage notes are two or three English sentences, written only when there's something useful to say.
@@ -268,5 +272,11 @@ Decided on 16 Oct 2026 (M9, AI pipeline):
   - Cost: Replicate charges $2 per 1M input tokens and $0.04 per 1,000 audio tokens, at about 25 audio tokens per second. A full run (headword plus card sentence for 5,000 words) comes to about $28, likely $20–35.
   - Before release, only a 100-word pilot runs (about $0.55). The full run comes after release.
 
+Built on 16 Oct 2026 (M9 text pipeline):
+- `/admin/ai`: estimate (words and dollars) before every run, start, cancel, per-run undo, and the flag queue. The admin word page shows a word's AI output, with undo, and its flags.
+- Output lives in `word_enrichment` (one `current` row per word) and `word_flag`, never on content rows, so re-seeding keeps it. Learners get the learner gloss on cards and lists, the AI's card sentence first, hidden sentences left out, and the usage note on word detail.
+- The run is the `EnrichWorkflow` on the server Worker: one durable step per batch of 8 words, 4 at a time, with retries. A batch that still fails counts as failed and the run carries on.
+
 Still open:
-- M9 audio: the full Gemini run (about $28), after release.
+- M9 audio: the provider (Gemini 3.8 Flash TTS from Google directly, or 3.1 on Replicate), voice and prompt, then the 100-word pilot. Google's own API is about half Replicate's price or less, and a 12-take comparison page is with the native speaker.
+- M9 audio: the full run, after release.

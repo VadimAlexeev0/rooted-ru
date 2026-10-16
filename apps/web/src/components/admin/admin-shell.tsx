@@ -10,6 +10,7 @@ const NAV = [
   { label: "Sets", to: "/admin/collections" },
   { label: "Learners", to: "/admin/learners" },
   { label: "Reports", to: "/admin/reports" },
+  { label: "AI", to: "/admin/ai" },
 ] as const;
 
 /** Admin pages: denser, full width, with a nav rail (product spec §7.11). */

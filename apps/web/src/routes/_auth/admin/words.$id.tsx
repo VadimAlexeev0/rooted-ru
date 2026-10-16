@@ -17,6 +17,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AiSection } from "@/components/admin/ai-section";
 import {
   ReviewBadge,
   ReviewButtons,
@@ -516,6 +517,7 @@ function WordEditor() {
     >
       <WordForm key={`form-${word.updatedAt.valueOf()}`} word={word} />
       <SensesEditor key={`senses-${word.updatedAt.valueOf()}`} word={word} />
+      <AiSection word={word} />
       <RootsSection word={word} />
       {word.sentences.length > 0 ? (
         <section className="bg-card grid gap-1 rounded-lg border p-4">

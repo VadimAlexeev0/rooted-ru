@@ -64,6 +64,9 @@ Then fill it in:
 | `PREMIUM_ENFORCED` | Leave empty until payments are live, then `true` |
 | `REVENUECAT_WEBHOOK_SECRET` | Leave empty until step 7 |
 | `VITE_POSTHOG_KEY` | Leave empty, or set it in step 6 |
+| `DEEPSEEK_API_KEY` | Your DeepSeek key, for AI runs in `/admin/ai`. Leave empty to keep them off |
+| `AI_REASONING` | Leave empty for `low` thinking. `off` is about 7x cheaper but less accurate |
+| `GEMINI_API_KEY`, `REPLICATE_API_TOKEN` | Audio providers; not used until the audio pipeline lands |
 
 Changing `BETTER_AUTH_SECRET` later signs everyone out, so set it once and keep it. Store a copy in your password manager.
 
@@ -189,7 +192,7 @@ The full checklist is in [release.md](release.md). In short:
   - Approve in `/admin`, 500 per action.
 
   Words the seed flagged as held stay pending either way.
-- **AI pipeline (M9).** Pick the model and voice providers for enrichment and audio. Cloudflare Workers AI needs no new account; anything else needs an API key in the stage file.
+- **AI audio (M9).** Pick the voice from the Gemini comparison page; the text pipeline is built and runs from `/admin/ai`.
 - **Sign in with Apple and Google.** Optional. Each needs OAuth credentials: an Apple Services ID with a key, and a Google OAuth client.
 - **Privacy contact.** `/privacy` lists `privacy@rootedrussian.com`. Create that mailbox (Cloudflare Email Routing works) or give me another address.
 - **Rate limits.** Both limiters are attached but never refused a request in testing. Worth a look together.

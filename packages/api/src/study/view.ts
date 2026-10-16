@@ -12,6 +12,7 @@ import { studySessionCard, userWordState } from "@rooted-ru/db/schema/study";
 import { and, asc, desc, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
+import { isCardSentence, learnerGloss, notHiddenSentence } from "../ai/applied";
 import { glossOf } from "../gloss";
 import { chunks } from "./plan";
 
@@ -136,7 +137,16 @@ async function cardWords(
         .from(word)
         .where(inArray(word.id, part)),
       db
-        .select({ gloss: sense.gloss, wordId: sense.wordId })
+        .select({
+          // Single-table select: drizzle renders columns unqualified, so name
+          // the table for the correlated subquery.
+          gloss: learnerGloss(
+            sql`${sense}.word_id`,
+            sql`${sense}.position`,
+            sql`${sense}.gloss`
+          ),
+          wordId: sense.wordId,
+        })
         .from(sense)
         .where(
           and(inArray(sense.wordId, part), lt(sense.position, CARD_SENSES))
@@ -156,8 +166,14 @@ async function cardWords(
             eq(sentence.review, "approved")
           )
         )
-        .where(inArray(sentenceWord.wordId, part))
+        .where(
+          and(
+            inArray(sentenceWord.wordId, part),
+            notHiddenSentence(sentenceWord.wordId, sentence.id)
+          )
+        )
         .orderBy(
+          desc(isCardSentence(sentenceWord.wordId, sentence.id)),
           sql`${sentence.sourceId} = 'tatoeba' desc`,
           asc(sentence.maxRank),
           asc(sentence.id)

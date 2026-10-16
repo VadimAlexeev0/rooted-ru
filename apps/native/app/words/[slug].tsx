@@ -230,18 +230,40 @@ function Meanings({ senses }: { senses: Word["senses"] }) {
                 {index + 1}
               </Text>
             ) : null}
-            <Text className="text-foreground flex-1 font-sans text-[17px] leading-[24px]">
-              {sense.gloss}
-              {sense.labels.length > 0 ? (
-                <Text className="text-muted-foreground">
-                  {" "}
-                  ({sense.labels.join(", ")})
+            <View className="flex-1 gap-0.5">
+              <Text className="text-foreground font-sans text-[17px] leading-[24px]">
+                {sense.short ?? sense.gloss}
+                {sense.labels.length > 0 ? (
+                  <Text className="text-muted-foreground">
+                    {" "}
+                    ({sense.labels.join(", ")})
+                  </Text>
+                ) : null}
+              </Text>
+              {sense.short ? (
+                <Text className="text-muted-foreground font-sans text-[15px] leading-[22px]">
+                  {sense.gloss}
                 </Text>
               ) : null}
-            </Text>
+            </View>
           </View>
         ))}
       </View>
+    </View>
+  );
+}
+
+/** A short note on how the word is used, from the AI pipeline (M9). */
+function Usage({ note }: { note: string | null }) {
+  if (!note) {
+    return null;
+  }
+  return (
+    <View className="gap-2.5">
+      <Label>Usage</Label>
+      <Text className="text-foreground font-sans text-[17px] leading-[24px]">
+        {note}
+      </Text>
     </View>
   );
 }
@@ -507,6 +529,7 @@ export default function WordScreen() {
 
       <Progress wordId={word.id} />
       <Meanings senses={word.senses} />
+      <Usage note={word.usageNote} />
       <Chips title="Aspect partner" words={word.aspectPartners} />
       <Examples examples={word.examples} />
       <Forms word={word} />

@@ -3,6 +3,14 @@
 // region of Russia in Asia, stretching …)". A learner needs "Siberia". The
 // full text stays on word detail; this is what fits on a card.
 
+/**
+ * A Wiktionary grammar heading standing in as a sense, like "[with
+ * prepositional]" before the senses that take that case. It is not a
+ * meaning: cards skip it and word detail shows it as a subheading.
+ */
+export const isGrammarHeading = (gloss: string): boolean =>
+  /^\[[^\]]*\]$/u.test(gloss.trim());
+
 /** Longest short gloss before alternatives are dropped. */
 const MAX_LENGTH = 44;
 /** Most comma-separated alternatives kept. */

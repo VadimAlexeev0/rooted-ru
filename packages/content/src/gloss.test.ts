@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { shortGloss } from "./gloss";
+import { isGrammarHeading, shortGloss } from "./gloss";
 
 const cases: [string, string][] = [
   ["that, those (distal to an observer)", "that, those"],
@@ -49,5 +49,14 @@ describe("shortGloss", () => {
         "scheme, schema, arrangement, layout, outline, framework (combination of components)"
       )
     ).toBe("scheme, schema, arrangement, layout");
+  });
+});
+
+describe("isGrammarHeading", () => {
+  it("spots Wiktionary case headings, not meanings", () => {
+    expect(isGrammarHeading("[with prepositional]")).toBe(true);
+    expect(isGrammarHeading(" [with accusative] ")).toBe(true);
+    expect(isGrammarHeading("in, at, on")).toBe(false);
+    expect(isGrammarHeading("[colloquial] mate")).toBe(false);
   });
 });

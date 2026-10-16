@@ -2,6 +2,7 @@ import type { WordDetail } from "@rooted-ru/client/api";
 import { cannotLoad } from "@rooted-ru/client/online";
 import { formsTables } from "@rooted-ru/client/words/forms";
 import type { FormsTable } from "@rooted-ru/client/words/forms";
+import { isGrammarHeading } from "@rooted-ru/content";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
@@ -211,35 +212,53 @@ function Progress({ wordId }: { wordId: number }) {
 }
 
 function Meanings({ senses }: { senses: Word["senses"] }) {
+  const meanings = senses.filter((sense) => !isGrammarHeading(sense.gloss));
+  const numbered = meanings.length > 1;
+  const numbers = new Map(
+    meanings.map((sense, index) => [sense.id, index + 1])
+  );
   return (
     <section className="grid gap-2.5">
-      <Label>{senses.length === 1 ? "Meaning" : "Meanings"}</Label>
+      <Label>{meanings.length === 1 ? "Meaning" : "Meanings"}</Label>
       <ol className="grid gap-2 text-[17px]/6">
-        {senses.map((sense, index) => (
-          <li className="flex gap-3" key={sense.id}>
-            {senses.length > 1 ? (
-              <span className="text-muted-foreground/70 w-3 tabular-nums">
-                {index + 1}
-              </span>
-            ) : null}
-            <span className="grid flex-1 gap-0.5">
-              <span>
-                {sense.short ?? sense.gloss}
-                {sense.labels.length > 0 ? (
-                  <span className="text-muted-foreground">
-                    {" "}
-                    ({sense.labels.join(", ")})
+        {senses.map((sense) => {
+          if (isGrammarHeading(sense.gloss)) {
+            // "[with prepositional]": the case the next meanings take.
+            return (
+              <li
+                className="text-muted-foreground pt-1 text-sm first:pt-0"
+                key={sense.id}
+              >
+                {sense.gloss.slice(1, -1)}
+              </li>
+            );
+          }
+          return (
+            <li className="flex gap-3" key={sense.id}>
+              {numbered ? (
+                <span className="text-muted-foreground/70 w-3 tabular-nums">
+                  {numbers.get(sense.id)}
+                </span>
+              ) : null}
+              <span className="grid flex-1 gap-0.5">
+                <span>
+                  {sense.short ?? sense.gloss}
+                  {sense.labels.length > 0 ? (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      ({sense.labels.join(", ")})
+                    </span>
+                  ) : null}
+                </span>
+                {sense.short ? (
+                  <span className="text-muted-foreground text-[15px]/[22px]">
+                    {sense.gloss}
                   </span>
                 ) : null}
               </span>
-              {sense.short ? (
-                <span className="text-muted-foreground text-[15px]/[22px]">
-                  {sense.gloss}
-                </span>
-              ) : null}
-            </span>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ol>
     </section>
   );

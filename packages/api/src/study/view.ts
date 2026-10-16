@@ -1,4 +1,4 @@
-import { shortGloss } from "@rooted-ru/content";
+import { isGrammarHeading, shortGloss } from "@rooted-ru/content";
 import type { Database } from "@rooted-ru/db";
 import {
   sense,
@@ -18,6 +18,8 @@ import { chunks } from "./plan";
 
 /** Senses shown on a card; word detail has the rest. */
 const CARD_SENSES = 3;
+/** Extra senses read so grammar headings among the first don't crowd out meanings. */
+const HEADING_ROOM = 3;
 
 export type SessionRow = typeof studySession.$inferSelect;
 export type CardRow = typeof studySessionCard.$inferSelect;
@@ -149,7 +151,10 @@ async function cardWords(
         })
         .from(sense)
         .where(
-          and(inArray(sense.wordId, part), lt(sense.position, CARD_SENSES))
+          and(
+            inArray(sense.wordId, part),
+            lt(sense.position, CARD_SENSES + HEADING_ROOM)
+          )
         )
         .orderBy(asc(sense.wordId), asc(sense.position)),
       db
@@ -222,10 +227,10 @@ async function cardWords(
         senses: [
           ...new Set(
             senses
-              .filter((s) => s.wordId === row.id)
+              .filter((s) => s.wordId === row.id && !isGrammarHeading(s.gloss))
               .map((s) => shortGloss(s.gloss))
           ),
-        ],
+        ].slice(0, CARD_SENSES),
       });
     }
   }

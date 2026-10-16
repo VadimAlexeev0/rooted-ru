@@ -2,6 +2,7 @@ import type { WordDetail } from "@rooted-ru/client/api";
 import { cannotLoad } from "@rooted-ru/client/online";
 import { formsTables } from "@rooted-ru/client/words/forms";
 import type { FormsTable } from "@rooted-ru/client/words/forms";
+import { isGrammarHeading } from "@rooted-ru/content";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { cn, PressableFeedback, Skeleton } from "heroui-native";
@@ -219,35 +220,53 @@ function Progress({ wordId }: { wordId: number }) {
 }
 
 function Meanings({ senses }: { senses: Word["senses"] }) {
+  const meanings = senses.filter((sense) => !isGrammarHeading(sense.gloss));
+  const numbered = meanings.length > 1;
+  const numbers = new Map(
+    meanings.map((sense, index) => [sense.id, index + 1])
+  );
   return (
     <View className="gap-2.5">
-      <Label>{senses.length === 1 ? "Meaning" : "Meanings"}</Label>
+      <Label>{meanings.length === 1 ? "Meaning" : "Meanings"}</Label>
       <View className="gap-2">
-        {senses.map((sense, index) => (
-          <View className="flex-row gap-3" key={sense.id}>
-            {senses.length > 1 ? (
-              <Text className="text-muted-foreground/70 w-3 font-sans text-[17px] leading-[24px]">
-                {index + 1}
+        {senses.map((sense) => {
+          if (isGrammarHeading(sense.gloss)) {
+            // "[with prepositional]": the case the next meanings take.
+            return (
+              <Text
+                className="text-muted-foreground pt-1 font-sans text-[14px] leading-[20px]"
+                key={sense.id}
+              >
+                {sense.gloss.slice(1, -1)}
               </Text>
-            ) : null}
-            <View className="flex-1 gap-0.5">
-              <Text className="text-foreground font-sans text-[17px] leading-[24px]">
-                {sense.short ?? sense.gloss}
-                {sense.labels.length > 0 ? (
-                  <Text className="text-muted-foreground">
-                    {" "}
-                    ({sense.labels.join(", ")})
-                  </Text>
-                ) : null}
-              </Text>
-              {sense.short ? (
-                <Text className="text-muted-foreground font-sans text-[15px] leading-[22px]">
-                  {sense.gloss}
+            );
+          }
+          return (
+            <View className="flex-row gap-3" key={sense.id}>
+              {numbered ? (
+                <Text className="text-muted-foreground/70 w-3 font-sans text-[17px] leading-[24px]">
+                  {numbers.get(sense.id)}
                 </Text>
               ) : null}
+              <View className="flex-1 gap-0.5">
+                <Text className="text-foreground font-sans text-[17px] leading-[24px]">
+                  {sense.short ?? sense.gloss}
+                  {sense.labels.length > 0 ? (
+                    <Text className="text-muted-foreground">
+                      {" "}
+                      ({sense.labels.join(", ")})
+                    </Text>
+                  ) : null}
+                </Text>
+                {sense.short ? (
+                  <Text className="text-muted-foreground font-sans text-[15px] leading-[22px]">
+                    {sense.gloss}
+                  </Text>
+                ) : null}
+              </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
       </View>
     </View>
   );

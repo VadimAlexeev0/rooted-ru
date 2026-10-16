@@ -1,8 +1,12 @@
+import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
+import type { AudioPlayer } from "expo-audio";
 import * as Speech from "expo-speech";
 
-// Hearing a word (deck redesign: the card's speaker button). The device's own
-// text-to-speech does the talking, so it works offline and costs nothing;
-// recorded audio can replace it per word later.
+import { ENV } from "../src/env";
+
+// Hearing a word (deck redesign: the card's speaker button). A recorded clip
+// plays when the word has one (plan M9); otherwise the device's own
+// text-to-speech does the talking, so it works offline and costs nothing.
 
 const RUSSIAN = /^ru/iu;
 const STRESS = /́/gu;
@@ -75,10 +79,79 @@ export async function say(
   });
 }
 
+let player: AudioPlayer | undefined;
+let audioMode: Promise<void> | undefined;
+
+function releaseClip() {
+  if (player) {
+    player.remove();
+    player = undefined;
+  }
+}
+
 export async function stopSpeaking(): Promise<void> {
+  releaseClip();
   try {
     await Speech.stop();
   } catch {
     // Nothing was playing.
   }
+}
+
+/** How long a clip may take to load before the device voice takes over. */
+const LOAD_TIMEOUT_MS = 4000;
+
+/**
+ * Plays a recorded clip (a key under the server's /audio/). Resolves false
+ * when it can't load in time (offline, missing), so the caller can fall back.
+ */
+export async function playClip(
+  key: string,
+  events: { onStart?: () => void; onDone?: () => void; rate?: number } = {}
+): Promise<boolean> {
+  await stopSpeaking();
+  // Play through the iPhone's silent switch, like the device voice does.
+  audioMode ??= setAudioModeAsync({ playsInSilentMode: true });
+  try {
+    await audioMode;
+  } catch {
+    // The default mode still plays.
+  }
+  const clip = createAudioPlayer(`${ENV.EXPO_PUBLIC_SERVER_URL}/audio/${key}`);
+  player = clip;
+  // TTS rates run 0.45 to 1; recordings only slow down a little.
+  clip.setPlaybackRate((events.rate ?? 1) < 0.8 ? 0.7 : 1, "high");
+  // oxlint-disable-next-line promise/avoid-new -- the player reports by events
+  return new Promise((resolve) => {
+    // Shared with the timeout below, which is set after the listener.
+    const state: { started: boolean; timer?: ReturnType<typeof setTimeout> } = {
+      started: false,
+    };
+    const finish = () => {
+      if (player === clip) {
+        releaseClip();
+      }
+    };
+    const subscription = clip.addListener("playbackStatusUpdate", (status) => {
+      if (status.isLoaded && !state.started) {
+        state.started = true;
+        clearTimeout(state.timer);
+        events.onStart?.();
+        resolve(true);
+      }
+      if (status.didJustFinish) {
+        subscription.remove();
+        events.onDone?.();
+        finish();
+      }
+    });
+    state.timer = setTimeout(() => {
+      if (!state.started) {
+        subscription.remove();
+        finish();
+        resolve(false);
+      }
+    }, LOAD_TIMEOUT_MS);
+    clip.play();
+  });
 }

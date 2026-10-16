@@ -3,6 +3,7 @@ import { Link } from "expo-router";
 import { Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
+import { SpeakButton } from "../speak-button";
 import { Stressed } from "../stressed";
 import { labelText } from "../word-labels";
 
@@ -61,10 +62,22 @@ export function WordMeaning({ word }: { word: CardWord }) {
       </View>
       {word.example ? (
         <View className="bg-foreground/5 gap-[3px] rounded-[16px] px-4 py-3.5">
-          <Stressed
-            className="font-headword-regular text-[18px] leading-[26px]"
-            text={word.example.ru}
-          />
+          <View className="flex-row items-start justify-between gap-2">
+            <Stressed
+              className="font-headword-regular flex-1 text-[18px] leading-[26px]"
+              text={word.example.ru}
+            />
+            {/* Only recorded sentences: a phone voice reading a whole
+                sentence is too rough to learn from. */}
+            {word.example.audio ? (
+              <SpeakButton
+                audio={word.example.audio}
+                className="-my-1 -mr-2"
+                size={32}
+                text={word.example.ru}
+              />
+            ) : null}
+          </View>
           <Text className="text-muted-foreground font-sans text-[15px] leading-[20px]">
             {word.example.en}
           </Text>

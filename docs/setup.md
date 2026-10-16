@@ -66,7 +66,9 @@ Then fill it in:
 | `VITE_POSTHOG_KEY` | Leave empty, or set it in step 6 |
 | `DEEPSEEK_API_KEY` | Your DeepSeek key, for AI runs in `/admin/ai`. Leave empty to keep them off |
 | `AI_REASONING` | Leave empty for `low` thinking. `off` is about 7x cheaper but less accurate |
-| `GEMINI_API_KEY`, `REPLICATE_API_TOKEN` | Audio providers; not used until the audio pipeline lands |
+| `TTS_PROVIDER` | Leave empty to keep audio off. `google` (AI Studio, `GEMINI_API_KEY`) or `replicate` (`REPLICATE_API_TOKEN`) turns on audio runs in `/admin/ai` |
+| `TTS_MODEL`, `TTS_VOICE`, `TTS_STYLE` | The voice: model id (empty for the provider's default), prebuilt voice (default Kore) and an optional style direction |
+| `GEMINI_API_KEY`, `REPLICATE_API_TOKEN` | Audio provider keys |
 
 Changing `BETTER_AUTH_SECRET` later signs everyone out, so set it once and keep it. Store a copy in your password manager.
 

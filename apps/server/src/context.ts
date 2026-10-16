@@ -1,8 +1,13 @@
-import type { AiPipeline, Context as ApiContext } from "@rooted-ru/api/context";
+import type {
+  AiPipeline,
+  AudioPipeline,
+  Context as ApiContext,
+} from "@rooted-ru/api/context";
 import type { Context as HonoContext } from "hono";
 
 import { ENV } from "./env.server";
 import { createAuth, getDb } from "./services";
+import { audioStore, voiceConfig } from "./voice";
 
 export interface CreateContextOptions {
   context: HonoContext;
@@ -32,6 +37,34 @@ function aiPipeline(): AiPipeline | null {
   };
 }
 
+/** The word audio pipeline (plan M9). Always present: its voice may be null. */
+function audioPipeline(): AudioPipeline {
+  const config = voiceConfig(ENV);
+  return {
+    async start(runId) {
+      const instance = await ENV.AUDIO_WORKFLOW.create({ params: { runId } });
+      return instance.id;
+    },
+    async stop(instanceId) {
+      try {
+        const instance = await ENV.AUDIO_WORKFLOW.get(instanceId);
+        await instance.terminate();
+      } catch (error) {
+        console.warn("workflow terminate", instanceId, error);
+      }
+    },
+    store: audioStore(ENV.AUDIO_BUCKET),
+    voice: config
+      ? {
+          model: config.model,
+          provider: config.provider,
+          style: config.style,
+          voice: config.voice,
+        }
+      : null,
+  };
+}
+
 export async function createContext({
   context,
 }: CreateContextOptions): Promise<ApiContext> {
@@ -42,6 +75,7 @@ export async function createContext({
   });
   return {
     ai: aiPipeline(),
+    audio: audioPipeline(),
     db,
     premiumEnforced: ENV.PREMIUM_ENFORCED === "true",
     session,

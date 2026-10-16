@@ -612,7 +612,11 @@ export function StudySession({ sessionId }: { sessionId: string }) {
             <div className="flex items-start justify-between">
               <CardKind prompt={card.prompt} />
               {card.prompt === "listen" || !audible(card, state) ? null : (
-                <SpeakButton className="-mt-2 -mr-2" text={word.lemma} />
+                <SpeakButton
+                  audio={word.audio}
+                  className="-mt-2 -mr-2"
+                  text={word.lemma}
+                />
               )}
             </div>
             <CardBody actions={actions} card={card} state={state} word={word} />

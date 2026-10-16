@@ -11,6 +11,29 @@ export interface AiPipeline {
   stop: (instanceId: string) => Promise<void>;
 }
 
+/** Where generated clips are kept (the audio R2 bucket). */
+export interface AudioStore {
+  put: (key: string, wav: Uint8Array) => Promise<void>;
+  delete: (keys: string[]) => Promise<void>;
+}
+
+/** The word audio pipeline (plan M9): its voice, Workflow and storage. */
+export interface AudioPipeline {
+  /**
+   * The voice runs use, or null while the stage has no TTS_PROVIDER: then
+   * audio runs can't start, whatever keys exist.
+   */
+  voice: {
+    provider: "google" | "replicate";
+    model: string;
+    voice: string;
+    style: string | null;
+  } | null;
+  start: (runId: number) => Promise<string>;
+  stop: (instanceId: string) => Promise<void>;
+  store: AudioStore;
+}
+
 export interface Context {
   session: Session | null;
   db: Database;
@@ -22,4 +45,6 @@ export interface Context {
   premiumEnforced: boolean;
   /** Null (or absent) when the stage has no model key: runs can't start. */
   ai?: AiPipeline | null;
+  /** Absent in tests that don't need it. */
+  audio?: AudioPipeline | null;
 }

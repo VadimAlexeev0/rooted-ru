@@ -29,12 +29,13 @@ export function ListenCard({
   onPick: (choice: number) => void;
   onAdvance: () => void;
 }) {
-  const { speak, speaking } = useSpeak(word.lemma);
+  const { speak, speaking } = useSpeak(word.lemma, word.audio);
   const [voice, setVoice] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;
     const check = async () => {
-      const ok = await canSpeakRussian();
+      // A recorded clip needs no device voice.
+      const ok = word.audio !== null || (await canSpeakRussian());
       if (live) {
         setVoice(ok);
       }
@@ -43,7 +44,7 @@ export function ListenCard({
     return () => {
       live = false;
     };
-  }, []);
+  }, [word.audio]);
   const heard = feedback !== null || voice === false;
   return (
     <>

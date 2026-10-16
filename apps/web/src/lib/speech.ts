@@ -1,6 +1,9 @@
-// Hearing a word on the web: the browser's own speech synthesis, with the
-// best Russian voice it has. Stress marks are dropped first, since engines
-// read the combining accent as a pause.
+// Hearing a word on the web: a recorded clip when the word has one (plan
+// M9), else the browser's own speech synthesis, with the best Russian voice
+// it has. Stress marks are dropped first, since engines read the combining
+// accent as a pause.
+
+import { ENV } from "@/env.public";
 
 const STRESS = /́/gu;
 
@@ -69,8 +72,42 @@ export async function say(
   synth.speak(utterance);
 }
 
+let clip: HTMLAudioElement | undefined;
+
 export function stopSpeaking() {
+  if (clip) {
+    clip.pause();
+    clip = undefined;
+  }
   if (speechSupported()) {
     window.speechSynthesis.cancel();
   }
+}
+
+/** Slower than this and a recording smears; "Slowly" plays at this rate. */
+const SLOWEST_CLIP = 0.7;
+
+/**
+ * Plays a recorded clip (a key under the server's /audio/). Resolves false
+ * when it can't play (offline, missing), so the caller can fall back.
+ */
+export function playClip(
+  key: string,
+  events: { onStart?: () => void; onDone?: () => void; rate?: number } = {}
+): Promise<boolean> {
+  stopSpeaking();
+  const audio = new Audio(`${ENV.VITE_SERVER_URL}/audio/${key}`);
+  clip = audio;
+  // TTS rates run 0.45 to 1; recordings only slow down a little.
+  audio.playbackRate = (events.rate ?? 1) < 0.8 ? SLOWEST_CLIP : 1;
+  audio.addEventListener("playing", () => events.onStart?.());
+  audio.addEventListener("ended", () => events.onDone?.());
+  audio.addEventListener("pause", () => events.onDone?.());
+  return audio.play().then(
+    () => true,
+    () => {
+      events.onDone?.();
+      return false;
+    }
+  );
 }

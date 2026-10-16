@@ -263,6 +263,11 @@ export const audio = sqliteTable(
     /** Object key in the audio R2 bucket. */
     key: text("key").notNull(),
     review: review(),
+    /**
+     * The AI audio run that made it (ai_run.id), so a run can be undone. No
+     * foreign key: ai_run lives in ./ai, which imports this file.
+     */
+    runId: integer("run_id"),
     sentenceId: integer("sentence_id").references(() => sentence.id, {
       onDelete: "cascade",
     }),
@@ -277,6 +282,7 @@ export const audio = sqliteTable(
     uniqueIndex("audio_key_idx").on(table.key),
     index("audio_word_idx").on(table.wordId),
     index("audio_sentence_idx").on(table.sentenceId),
+    index("audio_run_idx").on(table.runId),
     check(
       "audio_owner_check",
       sql`(${table.wordId} is null) != (${table.sentenceId} is null)`

@@ -115,8 +115,8 @@ function SaveButton({ wordId }: { wordId: number }) {
 }
 
 /** "Listen" at the usual pace, "Slowly" at about half. */
-function Listen({ lemma }: { lemma: string }) {
-  const { speak, speaking, supported } = useSpeak(lemma);
+function Listen({ audio, lemma }: { audio: string | null; lemma: string }) {
+  const { speak, speaking, supported } = useSpeak(lemma, audio);
   const [slow, setSlow] = useState(false);
   if (!supported) {
     return null;
@@ -333,7 +333,7 @@ function Examples({ examples }: { examples: Word["examples"] }) {
                 {example.en}
               </span>
             </span>
-            <SpeakButton size={36} text={example.ru} />
+            <SpeakButton audio={example.audio} size={36} text={example.ru} />
           </li>
         ))}
       </ul>
@@ -529,7 +529,7 @@ function WordRoute() {
             <Stressed text={word.lemma} />
           </h1>
           <p className="text-muted-foreground text-base">{meta}</p>
-          <Listen lemma={word.lemma} />
+          <Listen audio={word.audio} lemma={word.lemma} />
         </header>
 
         <Progress wordId={word.id} />

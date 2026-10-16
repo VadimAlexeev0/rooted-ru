@@ -13,6 +13,7 @@ import { and, asc, desc, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
 import { isCardSentence, learnerGloss, notHiddenSentence } from "../ai/applied";
+import { sentenceAudioKey, wordAudioKey } from "../ai/audio";
 import { glossOf } from "../gloss";
 import { chunks } from "./plan";
 
@@ -52,7 +53,9 @@ export interface CardWord {
   aspect: string | null;
   animate: boolean | null;
   senses: string[];
-  example: { ru: string; en: string } | null;
+  /** Recorded headword (plan M9), as a key under the server's /audio/. */
+  audio: string | null;
+  example: { ru: string; en: string; audio: string | null } | null;
   /**
    * A word from the same root family that the learner already knows, for the
    * Intro card's "Same root as вы́ход (exit), which you know" (spec §6.4).
@@ -129,6 +132,7 @@ async function cardWords(
         .select({
           animate: word.animate,
           aspect: word.aspect,
+          audio: wordAudioKey(sql`${word}.id`),
           gender: word.gender,
           id: word.id,
           lemma: word.lemma,
@@ -159,6 +163,7 @@ async function cardWords(
         .orderBy(asc(sense.wordId), asc(sense.position)),
       db
         .select({
+          audio: sentenceAudioKey(sentence.id),
           en: sentence.en,
           ru: sentence.ru,
           wordId: sentenceWord.wordId,
@@ -219,7 +224,9 @@ async function cardWords(
       const known = relatives.find((r) => r.wordId === row.id);
       out.push({
         ...row,
-        example: example ? { en: example.en, ru: example.ru } : null,
+        example: example
+          ? { audio: example.audio, en: example.en, ru: example.ru }
+          : null,
         knownRelative: known
           ? { gloss: known.gloss, lemma: known.lemma, slug: known.slug }
           : null,

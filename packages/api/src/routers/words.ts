@@ -20,6 +20,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
 import { isCardSentence, notHiddenSentence } from "../ai/applied";
+import { sentenceAudioKey, wordAudioKey } from "../ai/audio";
 import { glossOf } from "../gloss";
 import { protectedProcedure } from "../index";
 import { listSaved, setSaved, withMarks } from "../study/library";
@@ -52,6 +53,8 @@ export async function getWord(db: Database, slug: string) {
     .select({
       animate: word.animate,
       aspect: word.aspect,
+      /** Recorded headword (plan M9), as a key under the server's /audio/. */
+      audio: wordAudioKey(sql`${word}.id`),
       frequencyRank: word.frequencyRank,
       gender: word.gender,
       id: word.id,
@@ -149,6 +152,7 @@ export async function getWord(db: Database, slug: string) {
       ),
     db
       .select({
+        audio: sentenceAudioKey(sentence.id),
         author: sentence.author,
         en: sentence.en,
         id: sentence.id,

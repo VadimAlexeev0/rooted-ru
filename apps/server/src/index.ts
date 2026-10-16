@@ -15,6 +15,7 @@ import { ENV } from "./env.server";
 import { allowed, clientIp, limitAuth, tooMany } from "./rate-limit";
 import { createAuth } from "./services";
 
+export { AudioWorkflow } from "./audio-workflow";
 export { EnrichWorkflow } from "./enrich-workflow";
 
 const logError = (error: unknown) => {
@@ -59,6 +60,24 @@ app.on(["POST", "GET"], "/api/auth/*", (c) => {
 });
 
 app.post("/api/billing/revenuecat", revenueCatWebhook);
+
+// Generated word audio (plan M9). Public: clips are content, not learner
+// data, and their keys are immutable, so browsers and the edge cache them.
+app.get("/audio/*", async (c) => {
+  const key = c.req.path.slice("/audio/".length);
+  if (!key || key.includes("..")) {
+    return c.notFound();
+  }
+  const object = await ENV.AUDIO_BUCKET.get(key);
+  if (!object) {
+    return c.notFound();
+  }
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("etag", object.httpEtag);
+  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  return new Response(object.body, { headers });
+});
 
 app.use("/*", async (c, next) => {
   const context = await createContext({ context: c });

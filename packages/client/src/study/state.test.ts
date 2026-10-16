@@ -28,6 +28,7 @@ const card = (
 const word = (id: number) => ({
   animate: null,
   aspect: null,
+  audio: null,
   example: null,
   gender: null,
   id,

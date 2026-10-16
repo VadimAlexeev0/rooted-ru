@@ -16,8 +16,8 @@
     "check": "ultracite check",
     "fix": "ultracite fix",
     "test": "turbo run test",
-    "deploy:dev": "turbo run deploy:dev -F @rooted-ru/infra",
-    "deploy:prod": "turbo run deploy:prod -F @rooted-ru/infra"
+    "deploy:dev": "packages/infra/deploy.sh dev",
+    "deploy:prod": "packages/infra/deploy.sh prod"
   },
   "dependencies": {
     "zod": "catalog:"

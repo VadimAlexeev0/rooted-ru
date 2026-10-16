@@ -7,8 +7,8 @@
     "dev": "alchemy dev",
     "deploy": "alchemy deploy",
     "destroy": "alchemy destroy",
-    "deploy:dev": "alchemy deploy --stage dev",
-    "deploy:prod": "alchemy deploy --stage prod"
+    "deploy:dev": "./deploy.sh dev",
+    "deploy:prod": "./deploy.sh prod"
   },
   "dependencies": {
     "zod": "catalog:"

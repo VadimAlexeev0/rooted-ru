@@ -31,7 +31,8 @@ pnpm workspace orchestrated by Turborepo.
 - `pnpm test`: Vitest in each package. `apps/server` tests run inside workerd against a local D1 with the real migrations applied.
 - `pnpm build`: build all packages and apps.
 - `pnpm db:generate`: generate a Drizzle migration after a schema change.
-- `pnpm deploy:dev`, `pnpm deploy:prod`: deploy the Alchemy `dev` or `prod` stage.
+- `pnpm deploy:dev`, `pnpm deploy:prod`: deploy the Alchemy `dev` or `prod` stage from this machine, with keys from `packages/infra/.env.<stage>.local` (see `docs/setup.md`).
+- `seed/scripts/load-stage.sh <stage>`: load the cached content seed into a stage's D1 without pulling the source snapshots.
 
 `pnpm check`, `pnpm check-types` and `pnpm test` must pass before handing work off; CI runs the same three.
 

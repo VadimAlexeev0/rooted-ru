@@ -9,7 +9,9 @@
 #   SEED_BUCKET=rooted-ru-seed seed/scripts/content.sh [--publish]
 #
 # --publish (used on pull requests) uploads any newly pinned snapshot to R2
-# before building; without it the snapshots are only pulled.
+# before building; without it the snapshots are only pulled. --cached-only
+# never builds: it fails instead of pulling the multi-GB snapshots, for
+# machines that should only download the finished content.json.
 #
 # Needs SEED_BUCKET and Cloudflare credentials for R2. On a cache miss it also
 # needs the Python requirements, which it installs itself on CI.
@@ -20,9 +22,11 @@ seed="$(cd "$(dirname "$0")/.." && pwd)"
 
 key=$(cd "$seed" && cat sources.json scripts/build_content.py requirements.txt data/lemma-frequency.tsv | sha256sum | cut -c1-32)
 snapshots=pull
-if [ "${1:-}" = "--publish" ]; then
-	snapshots=publish
-fi
+cached_only=
+case "${1:-}" in
+--publish) snapshots=publish ;;
+--cached-only) cached_only=1 ;;
+esac
 
 object="$SEED_BUCKET/build/content/$key.json.gz"
 out="$seed/build/content.json"
@@ -38,6 +42,10 @@ if wrangler get "$object" --file "$out.gz" 2>/dev/null; then
 	exit 0
 fi
 
+if [ -n "$cached_only" ]; then
+	echo "content.json $key is not in the R2 cache yet. Run the Seed workflow (or seed/scripts/content.sh on a machine with disk to spare) first." >&2
+	exit 1
+fi
 echo "content.json $key: not in R2, building"
 if [ -n "${CI:-}" ]; then
 	python3 -m pip install --quiet -r "$seed/requirements.txt"

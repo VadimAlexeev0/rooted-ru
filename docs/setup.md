@@ -1,0 +1,202 @@
+# Setup: keys, deploys and what's needed from Vadim
+
+Everything here runs from your machine, so nothing waits on GitHub Actions. Secrets live in gitignored files and never in the repo.
+
+## Order of work
+
+| # | Step | Needed for | Time |
+|---|---|---|---|
+| 1 | [Cloudflare API token](#1-cloudflare-api-token) | Seed load and make-admin. Optional for deploys | 5 min |
+| 2 | [Stage key files](#2-stage-key-files) | Every deploy | 5 min |
+| 3 | [Deploy](#3-deploy) | Shipping | 1 min per deploy |
+| 4 | [Seed a database](#4-seed-a-database) | Prod launch | 5 to 15 min |
+| 5 | [Make yourself admin](#5-make-yourself-admin) | `/admin` on prod | 1 min |
+| 6 | [PostHog](#6-posthog-analytics) | Analytics (optional) | 5 min |
+| 7 | [Payments](#7-payments) | Premium | Hours (store review) |
+| 8 | [Native release](#8-native-release) | App stores | Days (store review) |
+| 9 | [Decisions only you can make](#9-decisions-only-you-can-make) | Unblocking the last items | |
+
+## 1. Cloudflare API token
+
+Deploys work today on your `wrangler login` session. The seed load and `make-admin` call the D1 REST API, though, and need a token.
+
+Create one at **dash.cloudflare.com → My Profile → API Tokens → Create Token → Custom token**:
+
+| Scope | Permission |
+|---|---|
+| Account → Workers Scripts | Edit |
+| Account → D1 | Edit |
+| Account → Workers R2 Storage | Edit |
+| Account → Account Settings | Read |
+| Zone → Workers Routes | Edit |
+| Zone → DNS | Edit |
+| Zone → Zone | Read |
+
+- **Account resources:** your account only.
+- **Zone resources:** `rootedrussian.com` only.
+
+The account is shared with other projects, and limiting the zone keeps this token away from them. D1 and Workers permissions can't be limited to individual databases, so treat the token as account-wide for those.
+
+If a deploy or load fails with a 403, the error names the missing permission. Add it to the token and run the command again.
+
+## 2. Stage key files
+
+There's one gitignored file per stage, next to the stack: `packages/infra/.env.dev.local` and `packages/infra/.env.prod.local`. The template is `packages/infra/.env.stage.example`.
+
+`.env.dev.local` already exists, with the account id, a rotated auth secret and CORS. Add `CLOUDFLARE_API_TOKEN` to it.
+
+For prod, start from the template:
+
+```bash
+cp packages/infra/.env.stage.example packages/infra/.env.prod.local
+```
+
+Then fill it in:
+
+| Variable | Value |
+|---|---|
+| `CLOUDFLARE_ACCOUNT_ID` | Same as dev (dashboard → Workers & Pages → Account ID) |
+| `CLOUDFLARE_API_TOKEN` | The token from step 1 |
+| `BETTER_AUTH_SECRET` | A new one, never the dev secret: `openssl rand -base64 48` |
+| `CORS_ORIGIN` | `https://rootedrussian.com` |
+| `PREMIUM_ENFORCED` | Leave empty until payments are live, then `true` |
+| `REVENUECAT_WEBHOOK_SECRET` | Leave empty until step 7 |
+| `VITE_POSTHOG_KEY` | Leave empty, or set it in step 6 |
+
+Changing `BETTER_AUTH_SECRET` later signs everyone out, so set it once and keep it. Store a copy in your password manager.
+
+## 3. Deploy
+
+```bash
+pnpm deploy:dev
+```
+
+```bash
+pnpm deploy:prod
+```
+
+Each command reads its stage's key file, checks that the required keys are set, and runs `alchemy deploy`. Migrations are applied as part of the deploy. The prod command asks you to confirm first.
+
+The first prod deploy creates the prod D1 database, the two Workers, and the `rootedrussian.com` and `api.rootedrussian.com` domains. The prod database starts empty; step 4 fills it.
+
+## 4. Seed a database
+
+Dev is already seeded. Prod needs one load before launch, and another only when the seed changes.
+
+Seeding doesn't need the raw sources. CI builds `content.json` once and caches it in R2. Two ways to load it:
+
+**A. No disk use: GitHub Actions, once the budget is back.** The `Seed` workflow builds and caches the content, and `Deploy dev` loads dev. Prod has no workflow yet. If you'd rather use this route, I can add a manual "Seed prod" workflow.
+
+**B. From your machine, using the cache only.**
+
+```bash
+seed/scripts/load-stage.sh prod
+```
+
+- It downloads one compressed `content.json` from R2, builds the SQL, loads it, and deletes both files afterwards. The source snapshots (the English Wiktionary dump alone is about 3 GB) are never downloaded.
+- It never pulls the source snapshots. If this commit's build isn't in the cache, it stops and tells you so.
+- The load is idempotent, so if it's interrupted, run it again. It takes a few minutes, at one statement per request.
+- Prod content arrives as **pending**, and learners only see approved words. See the approval decision in step 9. To approve everything on load instead:
+
+  ```bash
+  seed/scripts/load-stage.sh prod --approve
+  ```
+
+## 5. Make yourself admin
+
+Sign up on the stage first. Then run, with the token from your key file:
+
+```bash
+set -a && . packages/infra/.env.prod.local && set +a && pnpm --filter @rooted-ru/seed make-admin --database rooted-ru-database-prod- --email you@example.com
+```
+
+## 6. PostHog (analytics)
+
+1. Create a project at eu.posthog.com and copy its project API key (`phc_…`). The key is public by design, because it ships in the app.
+2. Web: set `VITE_POSTHOG_KEY` in the stage's key file, then deploy.
+3. Native:
+   - Add `"EXPO_PUBLIC_POSTHOG_KEY": "phc_…"` to both profiles in `apps/native/eas.json`.
+   - For Expo Go, put `EXPO_PUBLIC_POSTHOG_KEY=phc_…` in `apps/native/.env.local`.
+
+Analytics stays off while the key is empty.
+
+## 7. Payments
+
+The server side is built and waiting. The client purchase flow (RevenueCat SDK on native, Stripe Checkout on web) is the next piece of work once these exist.
+
+**RevenueCat (native):**
+
+1. Create the products in App Store Connect and Play Console:
+   - Yearly £39.99 and monthly £4.99.
+   - A 7-day free trial on each.
+2. In RevenueCat:
+   - Create a project with an iOS app (`com.rootedrussian.app`) and an Android app (same id).
+   - Attach both products to one entitlement called `premium`.
+3. Create the webhook secret:
+
+   ```bash
+   openssl rand -base64 32
+   ```
+
+4. Add a RevenueCat webhook:
+   - URL: `https://api.rootedrussian.com/api/billing/revenuecat`
+   - Authorization header: `Bearer <that secret>`
+5. Put the same secret in `REVENUECAT_WEBHOOK_SECRET` in `.env.prod.local`, then run `pnpm deploy:prod`. The route answers 404 until the secret exists.
+6. Send me the RevenueCat **public SDK keys** (iOS and Android). They aren't secret.
+
+**Stripe (web):** send the Price ids for the two plans. The secret key and webhook signing secret go in `.env.prod.local` when the Stripe integration lands; I'll add the variable names then.
+
+When both stores sell, set `PREMIUM_ENFORCED=true` and deploy. Until then every feature is open.
+
+## 8. Native release
+
+The full checklist is in [release.md](release.md). In short:
+
+1. Link the project to EAS from `apps/native`. Commit the `app.json` change this makes.
+
+   ```bash
+   npx eas-cli login
+   ```
+
+   ```bash
+   npx eas-cli init
+   ```
+
+2. Get an Apple Developer Program membership and a Google Play Console account.
+3. Set up signing:
+
+   ```bash
+   npx eas-cli credentials
+   ```
+
+4. Build in the cloud. EAS builds run on Expo's servers, not your machine.
+
+   ```bash
+   npx eas-cli build --profile production
+   ```
+
+5. Store listings need:
+   - Screenshots.
+   - The privacy URL: `https://rootedrussian.com/privacy`.
+   - A support email.
+
+## 9. Decisions only you can make
+
+- **Prod content approval.** Options:
+  - Approve all 5,000 words on load (`--approve`).
+  - Approve in `/admin`, 500 per action.
+
+  Words the seed flagged as held stay pending either way.
+- **AI pipeline (M9).** Pick the model and voice providers for enrichment and audio. Cloudflare Workers AI needs no new account; anything else needs an API key in the stage file.
+- **Sign in with Apple and Google.** Optional. Each needs OAuth credentials: an Apple Services ID with a key, and a Google OAuth client.
+- **Privacy contact.** `/privacy` lists `privacy@rootedrussian.com`. Create that mailbox (Cloudflare Email Routing works) or give me another address.
+- **Rate limits.** Both limiters are attached but never refused a request in testing. Worth a look together.
+- **Year-long guest sessions.** These keep guests from losing their study, at the cost of a lost phone staying signed in for a year.
+
+## Optional: GitHub Actions again
+
+When the Actions budget is back, CI can deploy too. The dev auth secret on GitHub is stale, so set it from the dev key file:
+
+```bash
+set -a && . packages/infra/.env.dev.local && set +a && gh secret set CLOUDFLARE_ACCOUNT_ID --body "$CLOUDFLARE_ACCOUNT_ID" && gh secret set CLOUDFLARE_API_TOKEN --body "$CLOUDFLARE_API_TOKEN" && gh secret set BETTER_AUTH_SECRET --body "$BETTER_AUTH_SECRET"
+```

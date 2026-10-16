@@ -209,13 +209,15 @@ function ReadFace({
         <p className="text-muted-foreground text-center text-[15px]">
           What does it mean?
         </p>
-        <ChoiceList
-          correctOption={picked === null ? null : question.answer}
-          disabled={false}
-          onPick={onPick}
-          options={question.options.map((gloss) => ({ gloss }))}
-          picked={picked}
-        />
+        <div className="bg-card rounded-[22px] p-2">
+          <ChoiceList
+            correctOption={picked === null ? null : question.answer}
+            disabled={false}
+            onPick={onPick}
+            options={question.options.map((gloss) => ({ gloss }))}
+            picked={picked}
+          />
+        </div>
       </div>
     </>
   );

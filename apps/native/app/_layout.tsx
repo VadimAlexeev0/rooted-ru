@@ -18,6 +18,7 @@ import {
   SplashScreen,
   Stack,
   ThemeProvider,
+  useSegments,
 } from "expo-router";
 import type { ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -29,7 +30,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useCSSVariable, useUniwind } from "uniwind";
 
-import { analytics } from "@/lib/analytics";
+import { analytics, trackScreen } from "@/lib/analytics";
 import { isDarkTheme, restoreAppearance } from "@/lib/appearance";
 import { authClient } from "@/lib/auth-client";
 import { useOnboardingActive } from "@/lib/onboarding-session";
@@ -109,6 +110,13 @@ function Screens() {
       void SplashScreen.hideAsync();
     }
   }, [ready]);
+
+  // One screen view per route, by its pattern so words aren't in the name.
+  const segments = useSegments();
+  const route = `/${segments.filter((part) => !part.startsWith("(")).join("/")}`;
+  useEffect(() => {
+    trackScreen(route);
+  }, [route]);
 
   // Ties analytics to the learner, and forgets them on sign-out.
   const userId = session?.user.id;

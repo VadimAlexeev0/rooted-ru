@@ -121,10 +121,13 @@ set -a && . packages/infra/.env.prod.local && set +a && pnpm --filter @rooted-ru
 ## 6. PostHog (analytics)
 
 1. Create a project at eu.posthog.com and copy its project API key (`phc_…`). The key is public by design, because it ships in the app.
-2. Web: set `VITE_POSTHOG_KEY` in the stage's key file, then deploy.
+2. Web: set `VITE_POSTHOG_KEY` in `packages/infra/.env.dev.local` and `.env.prod.local` (`VITE_POSTHOG_HOST` is already the EU host), then deploy.
 3. Native:
-   - Add `"EXPO_PUBLIC_POSTHOG_KEY": "phc_…"` to both profiles in `apps/native/eas.json`.
-   - For Expo Go, put `EXPO_PUBLIC_POSTHOG_KEY=phc_…` in `apps/native/.env.local`.
+   - For Expo Go, set `EXPO_PUBLIC_POSTHOG_KEY` (and `EXPO_PUBLIC_POSTHOG_HOST`) in `apps/native/.env.local`.
+   - For store builds, add `"EXPO_PUBLIC_POSTHOG_KEY": "phc_…"` to both profiles in `apps/native/eas.json`.
+4. In the PostHog project settings, turn on session replay, heatmaps, exception autocapture and web vitals, and add `rootedrussian.com` and `dev.rootedrussian.com` as authorized domains.
+
+Without consent, the web app counts events with ids kept in memory: no cookie, nothing in localStorage. A learner who chooses Allow in the one-time prompt, or turns on Session recordings in Settings, also gets a persistent id, session replay (all inputs masked), click autocapture, heatmaps, dead clicks and web vitals. Error tracking, surveys and feature flags work either way. Native sends events, screens, app lifecycle events and errors; its session replay needs the development build.
 
 Analytics stays off while the key is empty.
 

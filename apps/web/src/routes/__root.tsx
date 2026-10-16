@@ -11,6 +11,7 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { ThemeProvider } from "next-themes";
 
+import { AnalyticsConsentPrompt } from "@/components/analytics-consent";
 import { LearnerCache } from "@/components/learner-cache";
 import { PALETTE_SCRIPT } from "@/lib/palette";
 import { SITE_URL } from "@/lib/site";
@@ -70,6 +71,7 @@ function RootDocument() {
           <Outlet />
           <Toaster />
           <LearnerCache />
+          <AnalyticsConsentPrompt />
         </ThemeProvider>
         {import.meta.env.DEV ? (
           <>

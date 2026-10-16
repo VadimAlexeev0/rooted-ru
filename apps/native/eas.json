@@ -1,0 +1,26 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "NODE_ENV": "production",
+        "EXPO_PUBLIC_SERVER_URL": "https://dev-api.rootedrussian.com"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "NODE_ENV": "production",
+        "EXPO_PUBLIC_SERVER_URL": "https://api.rootedrussian.com"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

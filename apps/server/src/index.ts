@@ -15,6 +15,8 @@ import { ENV } from "./env.server";
 import { allowed, clientIp, limitAuth, tooMany } from "./rate-limit";
 import { createAuth } from "./services";
 
+export { EnrichWorkflow } from "./enrich-workflow";
+
 const logError = (error: unknown) => {
   console.error(error);
 };

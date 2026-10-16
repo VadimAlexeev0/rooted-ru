@@ -29,6 +29,8 @@ import {
 import type { BatchItem } from "drizzle-orm/batch";
 import { alias } from "drizzle-orm/sqlite-core";
 
+import { wordEnrichmentHistory } from "../ai/enrich";
+import { flagsForWord } from "../ai/flags";
 import { glossOf } from "../gloss";
 import { searchMatch } from "../routers/words";
 import { chunks } from "../study/plan";
@@ -117,13 +119,14 @@ export async function getAdminWord(db: Database, id: number) {
   const related = alias(word, "related");
   // Separate queries rather than one batch: D1 batches key joined rows by
   // column name, and these joins share names (id, review).
-  const [senses, forms, relations, roots, sentences, collections] =
+  const [senses, forms, relations, roots, sentences, collections, ai, flags] =
     await Promise.all([
       db
         .select({
           gloss: sense.gloss,
           id: sense.id,
           labels: sense.labels,
+          position: sense.position,
           sourceId: sense.sourceId,
         })
         .from(sense)
@@ -183,10 +186,15 @@ export async function getAdminWord(db: Database, id: number) {
         .from(collectionWord)
         .innerJoin(collection, eq(collection.id, collectionWord.collectionId))
         .where(eq(collectionWord.wordId, id)),
+      wordEnrichmentHistory(db, id),
+      flagsForWord(db, id),
     ]);
   return {
     ...found,
+    // AI output for this word (plan M9): the live row first, then earlier runs.
+    ai,
     collections,
+    flags,
     forms,
     relations,
     roots,

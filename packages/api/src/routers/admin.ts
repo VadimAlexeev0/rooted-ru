@@ -1,4 +1,6 @@
+import { ORPCError } from "@orpc/server";
 import { ASPECTS, GENDERS, PARTS_OF_SPEECH } from "@rooted-ru/content";
+import { WORD_FLAG_STATUSES } from "@rooted-ru/db/schema/ai";
 import { REVIEW_STATES } from "@rooted-ru/db/schema/content";
 import { REPORT_STATUSES } from "@rooted-ru/db/schema/study";
 import { z } from "zod";
@@ -25,6 +27,19 @@ import {
 import { getLearner, listLearners } from "../admin/learners";
 import { adminOverview } from "../admin/overview";
 import { listReports, resolveReport } from "../admin/reports";
+import {
+  MAX_RUN_WORDS,
+  createRun,
+  estimateRun,
+  finishRun,
+  getRun,
+  listRuns,
+  runInstanceId,
+  setRunInstance,
+  undoRun,
+  undoWord,
+} from "../ai/enrich";
+import { listFlags, resolveFlag } from "../ai/flags";
 import {
   endEntitlement,
   premiumStatus,
@@ -54,7 +69,115 @@ const collectionFields = {
   title: z.string().trim().min(1).max(100),
 };
 
+const scope = z
+  .object({
+    fromRank: z.number().int().min(1).default(1),
+    onlyNew: z.boolean().default(true),
+    toRank: z.number().int().min(1).max(100_000),
+  })
+  .refine((value) => value.toRank >= value.fromRank, {
+    message: "The range ends before it starts.",
+  });
+
 export const adminRouter = {
+  ai: {
+    /** Words a run would cover and what it would likely cost. Shown before every run. */
+    estimate: adminProcedure
+      .input(scope)
+      .handler(async ({ context, input }) => {
+        const estimate = await estimateRun(context.db, input);
+        return {
+          basis: estimate.basis,
+          capped: estimate.words >= MAX_RUN_WORDS,
+          configured: Boolean(context.ai),
+          estimateUsd: estimate.estimateUsd,
+          model: context.ai?.model ?? null,
+          usage: estimate.usage,
+          words: estimate.words,
+        };
+      }),
+    flags: {
+      list: adminProcedure
+        .input(
+          z.object({
+            ...page,
+            status: z.enum(WORD_FLAG_STATUSES).default("open"),
+          })
+        )
+        .handler(({ context, input }) => listFlags(context.db, input)),
+      resolve: adminProcedure
+        .input(z.object({ id, status: z.enum(WORD_FLAG_STATUSES) }))
+        .handler(({ context, input }) =>
+          resolveFlag(context.db, input.id, input.status, new Date())
+        ),
+    },
+    runs: {
+      cancel: adminProcedure
+        .input(z.object({ id }))
+        .handler(async ({ context, input }) => {
+          const run = await getRun(context.db, input.id);
+          const instanceId = await runInstanceId(context.db, input.id);
+          if (run.status === "running" && instanceId && context.ai) {
+            await context.ai.stop(instanceId);
+          }
+          await finishRun(context.db, input.id, "cancelled", new Date());
+          return getRun(context.db, input.id);
+        }),
+      get: adminProcedure
+        .input(z.object({ id }))
+        .handler(({ context, input }) => getRun(context.db, input.id)),
+      list: adminProcedure
+        .input(z.object(page))
+        .handler(({ context, input }) => listRuns(context.db, input)),
+      /** Starts an enrichment run as a Workflow. No hard cap: the estimate is the check. */
+      start: adminProcedure.input(scope).handler(async ({ context, input }) => {
+        const { ai } = context;
+        if (!ai) {
+          throw new ORPCError("PRECONDITION_FAILED", {
+            message: "This stage has no AI model key (DEEPSEEK_API_KEY).",
+          });
+        }
+        const run = await createRun(context.db, {
+          model: ai.model,
+          scope: input,
+          startedBy: context.session.user.id,
+        });
+        try {
+          const instanceId = await ai.startEnrich(run.id);
+          await setRunInstance(context.db, run.id, instanceId);
+        } catch (error) {
+          await finishRun(
+            context.db,
+            run.id,
+            "errored",
+            new Date(),
+            error instanceof Error ? error.message : String(error)
+          );
+          throw error;
+        }
+        return getRun(context.db, run.id);
+      }),
+      /** Undoes every change the run made. */
+      undo: adminProcedure
+        .input(z.object({ id }))
+        .handler(async ({ context, input }) => {
+          const run = await getRun(context.db, input.id);
+          if (run.status === "running") {
+            throw new ORPCError("CONFLICT", {
+              message: "Cancel the run before undoing it.",
+            });
+          }
+          await undoRun(context.db, input.id, new Date());
+          return getRun(context.db, input.id);
+        }),
+    },
+    /** Undoes one word's live AI output. */
+    undoWord: adminProcedure
+      .input(z.object({ wordId: id }))
+      .handler(({ context, input }) =>
+        undoWord(context.db, input.wordId, new Date())
+      ),
+  },
   collections: {
     create: adminProcedure
       .input(

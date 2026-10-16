@@ -25,6 +25,11 @@ export const db = Cloudflare.D1.Database("database", {
 });
 
 const serverEnv = {
+  // The admin AI pipeline's text model (plan M9). Defaults to DeepSeek V4.1
+  // Flash; any OpenAI-compatible model id on the DeepSeek API works.
+  AI_MODEL: Config.String("AI_MODEL").pipe(
+    Config.withDefault("deepseek-flash")
+  ),
   // Plan §6: Cloudflare's rate limiting, not an in-memory Map. Sign-in and
   // sign-up per IP; API calls per learner (or per IP when signed out).
   API_LIMIT: Cloudflare.RateLimit("API_LIMIT", {
@@ -41,11 +46,20 @@ const serverEnv = {
   // Comma-separated allow-list of browser origins for CORS and Better Auth.
   CORS_ORIGIN: Config.String("CORS_ORIGIN"),
   DB: db,
+  // The enrichment run (plan M9): a Workflow hosted by the server Worker,
+  // started from /admin. The class lives in apps/server/src/enrich-workflow.ts.
+  ENRICH_WORKFLOW: Cloudflare.Workflow<{ runId: number }>("EnrichWorkflow", {
+    className: "EnrichWorkflow",
+  }),
   // "true" turns on Rooted Premium gating (plan M10). Off until payments
   // launch, so every feature stays open.
   PREMIUM_ENFORCED: Config.String("PREMIUM_ENFORCED").pipe(
     Config.withDefault("false")
   ),
+  // The DeepSeek API key. Optional: without it /admin can't start AI runs.
+  ...(process.env.DEEPSEEK_API_KEY
+    ? { DEEPSEEK_API_KEY: Redacted.make(process.env.DEEPSEEK_API_KEY) }
+    : {}),
   // The RevenueCat webhook's bearer secret. Optional: the webhook route
   // answers 404 until a stage has one.
   ...(process.env.REVENUECAT_WEBHOOK_SECRET

@@ -1,0 +1,282 @@
+import { createRun, enrichBatch } from "@rooted-ru/api/ai/enrich";
+import type { Chat } from "@rooted-ru/api/ai/model";
+import { createDb } from "@rooted-ru/db";
+import { credits } from "@rooted-ru/seed";
+import { fixtureContent } from "@rooted-ru/seed/fixtures";
+import { buildSeedSql } from "@rooted-ru/seed/sql";
+import { env, exports } from "cloudflare:workers";
+import { beforeAll, describe, expect, it } from "vitest";
+
+// The admin AI pipeline (M9) against a local D1, with a fake model: the
+// estimate, applying output to learner queries, flags, and undo.
+
+const ORIGIN = "http://localhost:3001";
+const BASE = "http://localhost:3000";
+const SCOPE = { fromRank: 1, onlyNew: false, toRank: 5000 };
+
+let admin = "";
+let adminId = "";
+let learner = "";
+
+function post(pathname: string, json: unknown, cookie: string) {
+  return exports.default.fetch(`${BASE}${pathname}`, {
+    body: JSON.stringify(pathname.startsWith("/rpc/") ? { json } : json),
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: cookie,
+      Origin: ORIGIN,
+    },
+    method: "POST",
+  });
+}
+
+async function signIn(): Promise<string> {
+  const response = await post("/api/auth/sign-in/anonymous", {}, "");
+  expect(response.status).toBe(200);
+  return response.headers
+    .getSetCookie()
+    .map((value: string) => value.split(";")[0])
+    .join("; ");
+}
+
+async function rpc(cookie: string, path: string, json: unknown = {}) {
+  const response = await post(`/rpc/${path}`, json, cookie);
+  const body = (await response.json()) as { json: unknown };
+  return { body: body.json as never, status: response.status };
+}
+
+async function call<T>(cookie: string, path: string, json: unknown = {}) {
+  const { body, status } = await rpc(cookie, path, json);
+  expect(status, JSON.stringify(body)).toBe(200);
+  return body as T;
+}
+
+async function wordId(slug: string): Promise<number> {
+  const row = await env.DB.prepare("select id from word where slug = ?")
+    .bind(slug)
+    .first<{ id: number }>();
+  if (!row) {
+    throw new Error(`no word ${slug}`);
+  }
+  return row.id;
+}
+
+async function sentenceIds(slug: string): Promise<number[]> {
+  const rows = await env.DB.prepare(
+    "select sentence_id as id from sentence_word where word_id = ? order by sentence_id"
+  )
+    .bind(await wordId(slug))
+    .all<{ id: number }>();
+  return rows.results.map((row) => row.id);
+}
+
+/** A model that answers with `words`, and records what it was asked. */
+function fakeChat(words: unknown[], asked: string[] = []): Chat {
+  return (system, user) => {
+    asked.push(user);
+    expect(system).toContain("json");
+    return Promise.resolve({
+      content: JSON.stringify({ words }),
+      usage: { inputTokens: 1000, outputTokens: 400 },
+    });
+  };
+}
+
+/** A model whose answer was cut off mid-JSON. */
+const brokenChat: Chat = () =>
+  Promise.resolve({
+    content: '{"words": [',
+    usage: { inputTokens: 10, outputTokens: 5 },
+  });
+
+interface WordDetail {
+  senses: { gloss: string; short: string | null }[];
+  examples: { id: number; ru: string }[];
+  usageNote: string | null;
+}
+
+beforeAll(async () => {
+  const statements = buildSeedSql(fixtureContent(), credits, {
+    approve: true,
+    run: "test",
+  });
+  await env.DB.batch(statements.map((statement) => env.DB.prepare(statement)));
+  admin = await signIn();
+  learner = await signIn();
+  ({ id: adminId } = await call<{ id: string }>(admin, "me"));
+  await env.DB.prepare("update user set role = 'admin' where id = ?")
+    .bind(adminId)
+    .run();
+});
+
+describe("AI pipeline", () => {
+  it("is for admins only", async () => {
+    const { status } = await rpc(learner, "admin/ai/estimate", SCOPE);
+    expect(status).toBe(403);
+  });
+
+  it("estimates a run before it starts", async () => {
+    const estimate = await call<{
+      words: number;
+      estimateUsd: number;
+      configured: boolean;
+      basis: string;
+    }>(admin, "admin/ai/estimate", SCOPE);
+    // Every fixture word but none rejected; the stage has no model key.
+    expect(estimate.words).toBe(8);
+    expect(estimate.estimateUsd).toBeGreaterThan(0);
+    expect(estimate.estimateUsd).toBeLessThan(0.05);
+    expect(estimate).toMatchObject({ basis: "default", configured: false });
+
+    const narrow = await call<{ words: number }>(admin, "admin/ai/estimate", {
+      ...SCOPE,
+      toRank: 150,
+    });
+    expect(narrow.words).toBe(2);
+  });
+
+  it("won't start without a model key", async () => {
+    const { status } = await rpc(admin, "admin/ai/runs/start", SCOPE);
+    expect(status).toBe(412);
+  });
+
+  it("applies output, flags errors and undoes it", async () => {
+    const db = createDb(env);
+    const kniga = await wordId("kniga");
+    const vykhod = await wordId("vykhod");
+    const zamok = await wordId("zamok");
+    const [knigaSentence] = await sentenceIds("kniga");
+    const [vykhodSentence] = await sentenceIds("vykhod");
+
+    const run = await createRun(db, {
+      model: "fake",
+      scope: SCOPE,
+      startedBy: adminId,
+    });
+    const asked: string[] = [];
+    const result = await enrichBatch(
+      db,
+      fakeChat(
+        [
+          {
+            card_sentence: knigaSentence,
+            glosses: { "0": "a book", "7": "not a sense" },
+            id: kniga,
+            usage_note: "Used for any bound book. A notebook is тетра́дь.",
+          },
+          {
+            card_sentence: 999_999,
+            flags: [{ kind: "mood", note: "not a kind" }],
+            hide_sentences: [vykhodSentence],
+            id: vykhod,
+          },
+          {
+            flags: [
+              { kind: "homograph", note: "Spelled like за́мок (castle)." },
+            ],
+            id: zamok,
+          },
+          { glosses: { "0": "stray" }, id: 123_456 },
+        ],
+        asked
+      ),
+      run.id,
+      [kniga, vykhod, zamok]
+    );
+    expect(result).toMatchObject({ applied: 3, failed: 0 });
+    expect(asked[0]).toContain("кни́га");
+
+    // Learners: the short gloss, the usage note, the hidden sentence.
+    const detail = await call<WordDetail>(learner, "words/get", {
+      slug: "kniga",
+    });
+    expect(detail.senses[0]).toMatchObject({ gloss: "book", short: "a book" });
+    expect(detail.usageNote).toContain("тетра́дь");
+    expect(detail.examples[0]?.id).toBe(knigaSentence);
+    const exit = await call<WordDetail>(learner, "words/get", {
+      slug: "vykhod",
+    });
+    expect(exit.examples).toEqual([]);
+    const found = await call<{ slug: string; gloss: string }[]>(
+      learner,
+      "words/search",
+      { query: "kniga" }
+    );
+    expect(found.find((w) => w.slug === "kniga")?.gloss).toBe("a book");
+
+    // Admin: run totals, the flag queue and the word's AI history.
+    const runRow = await call<{ applied: number; inputTokens: number }>(
+      admin,
+      "admin/ai/runs/get",
+      { id: run.id }
+    );
+    expect(runRow).toMatchObject({ applied: 3, inputTokens: 1000 });
+    const flags = await call<{ rows: { kind: string; slug: string }[] }>(
+      admin,
+      "admin/ai/flags/list",
+      {}
+    );
+    expect(flags.rows.map((f) => [f.kind, f.slug])).toEqual([
+      ["homograph", "zamok"],
+    ]);
+    const adminWord = await call<{ ai: { current: boolean }[] }>(
+      admin,
+      "admin/words/get",
+      { id: kniga }
+    );
+    expect(adminWord.ai).toHaveLength(1);
+
+    // A second run replaces kniga's gloss; undoing the word goes back to the
+    // first run, undoing the first run goes back to the seed.
+    await call(admin, "admin/ai/runs/cancel", { id: run.id });
+    const second = await createRun(db, {
+      model: "fake",
+      scope: SCOPE,
+      startedBy: adminId,
+    });
+    await enrichBatch(
+      db,
+      fakeChat([{ glosses: { "0": "volume" }, id: kniga }]),
+      second.id,
+      [kniga]
+    );
+    const glossNow = async () => {
+      const now = await call<WordDetail>(learner, "words/get", {
+        slug: "kniga",
+      });
+      return now.senses[0]?.short;
+    };
+    expect(await glossNow()).toBe("volume");
+    await call(admin, "admin/ai/undoWord", { wordId: kniga });
+    expect(await glossNow()).toBe("a book");
+
+    await call(admin, "admin/ai/runs/undo", { id: run.id });
+    expect(await glossNow()).toBeNull();
+    const after = await call<WordDetail>(learner, "words/get", {
+      slug: "vykhod",
+    });
+    expect(after.examples).toHaveLength(1);
+    const open = await call<{ rows: unknown[] }>(
+      admin,
+      "admin/ai/flags/list",
+      {}
+    );
+    expect(open.rows).toEqual([]);
+  });
+
+  it("counts words the model skipped as failed", async () => {
+    const db = createDb(env);
+    await env.DB.prepare(
+      "update ai_run set status = 'cancelled' where status = 'running'"
+    ).run();
+    const run = await createRun(db, {
+      model: "fake",
+      scope: SCOPE,
+      startedBy: adminId,
+    });
+    const result = await enrichBatch(db, brokenChat, run.id, [
+      await wordId("kniga"),
+    ]);
+    expect(result).toMatchObject({ applied: 0, failed: 1 });
+  });
+});

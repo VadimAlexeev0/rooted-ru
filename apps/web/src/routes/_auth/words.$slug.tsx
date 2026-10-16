@@ -222,18 +222,38 @@ function Meanings({ senses }: { senses: Word["senses"] }) {
                 {index + 1}
               </span>
             ) : null}
-            <span className="flex-1">
-              {sense.gloss}
-              {sense.labels.length > 0 ? (
-                <span className="text-muted-foreground">
-                  {" "}
-                  ({sense.labels.join(", ")})
+            <span className="grid flex-1 gap-0.5">
+              <span>
+                {sense.short ?? sense.gloss}
+                {sense.labels.length > 0 ? (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    ({sense.labels.join(", ")})
+                  </span>
+                ) : null}
+              </span>
+              {sense.short ? (
+                <span className="text-muted-foreground text-[15px]/[22px]">
+                  {sense.gloss}
                 </span>
               ) : null}
             </span>
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+/** A short note on how the word is used, from the AI pipeline (M9). */
+function Usage({ note }: { note: string | null }) {
+  if (!note) {
+    return null;
+  }
+  return (
+    <section className="grid gap-2.5">
+      <Label>Usage</Label>
+      <p className="text-[17px]/6">{note}</p>
     </section>
   );
 }
@@ -495,6 +515,7 @@ function WordRoute() {
 
         <Progress wordId={word.id} />
         <Meanings senses={word.senses} />
+        <Usage note={word.usageNote} />
         <Chips title="Aspect partner" words={word.aspectPartners} />
         <Examples examples={word.examples} />
         <Forms word={word} />

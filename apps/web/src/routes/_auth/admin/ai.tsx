@@ -1,0 +1,474 @@
+import { Button } from "@rooted-ru/ui/components/button";
+import { Checkbox } from "@rooted-ru/ui/components/checkbox";
+import { Input } from "@rooted-ru/ui/components/input";
+import { Label } from "@rooted-ru/ui/components/label";
+import { Stressed } from "@rooted-ru/ui/components/stressed";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { toast } from "sonner";
+import { z } from "zod";
+
+import { AdminShell } from "@/components/admin/admin-shell";
+import { FLAG_LABELS } from "@/components/admin/ai-section";
+import {
+  Pager,
+  Select,
+  tableClass,
+  tdClass,
+  thClass,
+} from "@/components/admin/bits";
+import { orpc } from "@/utils/orpc";
+
+const PAGE_SIZE = 50;
+const FLAG_STATUSES = ["open", "fixed", "dismissed"] as const;
+
+export const Route = createFileRoute("/_auth/admin/ai")({
+  component: AiPipeline,
+  validateSearch: z.object({
+    flags: z.enum(FLAG_STATUSES).optional(),
+    page: z.number().int().min(0).optional(),
+  }),
+});
+
+const usd = (value: number) =>
+  value < 0.01 && value > 0 ? "under $0.01" : `$${value.toFixed(2)}`;
+
+const when = (date: Date) =>
+  date.toLocaleString("en-GB", {
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    month: "short",
+  });
+
+const onError = (error: Error) => {
+  toast.error(error.message);
+};
+
+const rank = (value: string) => Math.max(0, Math.floor(Number(value) || 0));
+
+/** A button that asks once more before it acts: runs cost money, undo is wide. */
+function ConfirmButton({
+  children,
+  confirmLabel,
+  disabled,
+  onConfirm,
+  size,
+  variant,
+}: {
+  children: ReactNode;
+  confirmLabel: string;
+  disabled?: boolean;
+  onConfirm: () => void;
+  size?: "sm";
+  variant?: "outline";
+}) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <Button
+        disabled={disabled}
+        onClick={() => setAsking(true)}
+        size={size}
+        variant={variant}
+      >
+        {children}
+      </Button>
+    );
+  }
+  return (
+    <span className="inline-flex flex-wrap justify-end gap-2">
+      <Button onClick={() => setAsking(false)} size={size} variant="ghost">
+        Keep
+      </Button>
+      <Button
+        disabled={disabled}
+        onClick={() => {
+          setAsking(false);
+          onConfirm();
+        }}
+        size={size}
+      >
+        {confirmLabel}
+      </Button>
+    </span>
+  );
+}
+
+/**
+ * The AI pipeline (plan M9): estimate and start enrichment runs, watch them,
+ * undo them, and work through what the AI flagged.
+ */
+function AiPipeline() {
+  return (
+    <AdminShell title="AI pipeline">
+      <p className="text-muted-foreground max-w-prose text-sm">
+        A run tidies glosses into short learner glosses, picks each word’s card
+        sentence, hides bad examples and writes usage notes. Its changes go live
+        straight away and can be undone per word or per run. Stress, gender,
+        aspect and missing meanings are only flagged below, never changed.
+      </p>
+      <NewRun />
+      <Runs />
+      <Flags />
+    </AdminShell>
+  );
+}
+
+function NewRun() {
+  const queryClient = useQueryClient();
+  const [fromRank, setFromRank] = useState(1);
+  const [toRank, setToRank] = useState(500);
+  const [onlyNew, setOnlyNew] = useState(true);
+  const valid = fromRank >= 1 && toRank >= fromRank;
+  const scope = { fromRank, onlyNew, toRank };
+  const { data: estimate } = useQuery({
+    ...orpc.admin.ai.estimate.queryOptions({ input: scope }),
+    enabled: valid,
+    placeholderData: keepPreviousData,
+  });
+  const start = useMutation(
+    orpc.admin.ai.runs.start.mutationOptions({
+      onError,
+      onSuccess: () => {
+        toast.success("Run started");
+        return queryClient.invalidateQueries({ queryKey: orpc.admin.key() });
+      },
+    })
+  );
+  return (
+    <section className="bg-card grid gap-4 rounded-lg border p-4">
+      <h2 className="text-sm font-medium">New run</h2>
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="grid gap-1">
+          <Label htmlFor="from-rank">From rank</Label>
+          <Input
+            className="w-28"
+            id="from-rank"
+            inputMode="numeric"
+            min={1}
+            onChange={(e) => setFromRank(rank(e.target.value))}
+            type="number"
+            value={fromRank}
+          />
+        </div>
+        <div className="grid gap-1">
+          <Label htmlFor="to-rank">To rank</Label>
+          <Input
+            className="w-28"
+            id="to-rank"
+            inputMode="numeric"
+            min={1}
+            onChange={(e) => setToRank(rank(e.target.value))}
+            type="number"
+            value={toRank}
+          />
+        </div>
+        <Label className="flex h-9 items-center gap-2 font-normal">
+          <Checkbox
+            checked={onlyNew}
+            onCheckedChange={(on) => setOnlyNew(on === true)}
+          />
+          Skip words the AI has already done
+        </Label>
+      </div>
+      {valid && estimate ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">
+            <span className="font-medium">
+              {estimate.words.toLocaleString("en-GB")} words
+            </span>
+            {estimate.capped ? " (the most one run takes)" : ""} · about{" "}
+            <span className="font-medium">{usd(estimate.estimateUsd)}</span>{" "}
+            <span className="text-muted-foreground">
+              with {estimate.model ?? "no model"},{" "}
+              {estimate.basis === "history"
+                ? "from past runs"
+                : "a first guess until a run finishes"}
+            </span>
+          </p>
+          <ConfirmButton
+            confirmLabel={`Start: ${estimate.words} words, about ${usd(estimate.estimateUsd)}`}
+            disabled={
+              !estimate.configured || estimate.words === 0 || start.isPending
+            }
+            onConfirm={() => start.mutate(scope)}
+          >
+            Start run
+          </ConfirmButton>
+        </div>
+      ) : null}
+      {valid ? null : (
+        <p className="text-destructive text-sm">
+          The range has to start at 1 or more and end after it starts.
+        </p>
+      )}
+      {estimate && !estimate.configured ? (
+        <p className="text-muted-foreground text-sm">
+          This stage has no DEEPSEEK_API_KEY, so runs can’t start.
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  cancelled: "Cancelled",
+  complete: "Done",
+  errored: "Failed",
+  running: "Running",
+};
+
+function Runs() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({
+    ...orpc.admin.ai.runs.list.queryOptions({
+      input: { page: 0, pageSize: 20 },
+    }),
+    refetchInterval: (query) =>
+      query.state.data?.rows.some((run) => run.status === "running")
+        ? 5000
+        : false,
+  });
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: orpc.admin.key() });
+  const cancel = useMutation(
+    orpc.admin.ai.runs.cancel.mutationOptions({
+      onError,
+      onSuccess: invalidate,
+    })
+  );
+  const undo = useMutation(
+    orpc.admin.ai.runs.undo.mutationOptions({
+      onError,
+      onSuccess: () => {
+        toast.success("Run undone");
+        return invalidate();
+      },
+    })
+  );
+  const rows = data?.rows ?? [];
+  if (data && rows.length === 0) {
+    return null;
+  }
+  return (
+    <section className="grid gap-2">
+      <h2 className="text-sm font-medium">Runs</h2>
+      <div className="bg-card overflow-x-auto rounded-lg border">
+        <table className={tableClass}>
+          <thead>
+            <tr className="border-b">
+              <th className={thClass}>Run</th>
+              <th className={thClass}>Ranks</th>
+              <th className={thClass}>Progress</th>
+              <th className={thClass}>Cost</th>
+              <th className={thClass}>Status</th>
+              <th className={thClass}>
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {rows.map((run) => (
+              <tr key={run.id}>
+                <td className={tdClass}>
+                  <span className="font-medium">#{run.id}</span>
+                  <span className="text-muted-foreground block text-xs">
+                    {when(run.createdAt)} · {run.model}
+                  </span>
+                </td>
+                <td className={tdClass}>
+                  {run.scope.fromRank}–{run.scope.toRank}
+                </td>
+                <td className={tdClass}>
+                  {run.applied} / {run.words}
+                  {run.failed > 0 ? (
+                    <span className="text-muted-foreground block text-xs">
+                      {run.failed} failed
+                    </span>
+                  ) : null}
+                </td>
+                <td className={tdClass}>
+                  {usd(run.costUsd)}
+                  <span className="text-muted-foreground block text-xs">
+                    est. {usd(run.estimateUsd)}
+                  </span>
+                </td>
+                <td className={tdClass}>
+                  {run.revertedAt ? "Undone" : STATUS_LABELS[run.status]}
+                  {run.error ? (
+                    <span className="text-destructive block max-w-60 truncate text-xs">
+                      {run.error}
+                    </span>
+                  ) : null}
+                </td>
+                <td className={`${tdClass} text-right`}>
+                  {run.status === "running" ? (
+                    <Button
+                      disabled={cancel.isPending}
+                      onClick={() => cancel.mutate({ id: run.id })}
+                      size="sm"
+                      variant="outline"
+                    >
+                      Cancel
+                    </Button>
+                  ) : null}
+                  {run.status !== "running" && !run.revertedAt ? (
+                    <ConfirmButton
+                      confirmLabel="Undo every change"
+                      disabled={undo.isPending}
+                      onConfirm={() => undo.mutate({ id: run.id })}
+                      size="sm"
+                      variant="outline"
+                    >
+                      Undo
+                    </ConfirmButton>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function Flags() {
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const queryClient = useQueryClient();
+  const page = search.page ?? 0;
+  const status = search.flags ?? "open";
+  const { data } = useQuery({
+    ...orpc.admin.ai.flags.list.queryOptions({
+      input: { page, pageSize: PAGE_SIZE, status },
+    }),
+    placeholderData: keepPreviousData,
+  });
+  const resolve = useMutation(
+    orpc.admin.ai.flags.resolve.mutationOptions({
+      onError,
+      onSuccess: () =>
+        queryClient.invalidateQueries({ queryKey: orpc.admin.key() }),
+    })
+  );
+  const rows = data?.rows ?? [];
+  return (
+    <section className="grid gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-medium">
+          Flags{data ? ` (${data.total})` : ""}
+        </h2>
+        <Select
+          aria-label="Flag status"
+          className="w-40"
+          onChange={(event) =>
+            navigate({
+              search: {
+                flags: event.target.value as (typeof FLAG_STATUSES)[number],
+              },
+            })
+          }
+          value={status}
+        >
+          <option value="open">Open</option>
+          <option value="fixed">Fixed</option>
+          <option value="dismissed">Dismissed</option>
+        </Select>
+      </div>
+      {rows.length === 0 && data ? (
+        <p className="text-muted-foreground text-sm">
+          Nothing here. Likely errors the AI finds show up as runs go.
+        </p>
+      ) : null}
+      {rows.length > 0 ? (
+        <ul className="bg-card divide-y rounded-lg border">
+          {rows.map((flag) => (
+            <li
+              className="flex flex-wrap items-start justify-between gap-3 p-3"
+              key={flag.id}
+            >
+              <div className="grid gap-0.5">
+                <span className="flex items-baseline gap-2">
+                  <Link
+                    className="hover:underline"
+                    params={{ id: String(flag.wordId) }}
+                    to="/admin/words/$id"
+                  >
+                    <Stressed
+                      className="font-headword text-lg"
+                      text={flag.lemma}
+                    />
+                  </Link>
+                  <span className="text-muted-foreground text-sm">
+                    {flag.gloss}
+                  </span>
+                </span>
+                <span className="text-sm">
+                  <span className="font-medium">
+                    {FLAG_LABELS[flag.kind] ?? flag.kind}:
+                  </span>{" "}
+                  {flag.note}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                {flag.status === "open" ? (
+                  <>
+                    <Button
+                      disabled={resolve.isPending}
+                      onClick={() =>
+                        resolve.mutate({ id: flag.id, status: "dismissed" })
+                      }
+                      size="sm"
+                      variant="outline"
+                    >
+                      Dismiss
+                    </Button>
+                    <Button
+                      disabled={resolve.isPending}
+                      onClick={() =>
+                        resolve.mutate({ id: flag.id, status: "fixed" })
+                      }
+                      size="sm"
+                    >
+                      Mark fixed
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    disabled={resolve.isPending}
+                    onClick={() =>
+                      resolve.mutate({ id: flag.id, status: "open" })
+                    }
+                    size="sm"
+                    variant="outline"
+                  >
+                    Reopen
+                  </Button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {data && data.total > PAGE_SIZE ? (
+        <Pager
+          onPage={(next) =>
+            navigate({ search: (prev) => ({ ...prev, page: next }) })
+          }
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={data.total}
+        />
+      ) : null}
+    </section>
+  );
+}

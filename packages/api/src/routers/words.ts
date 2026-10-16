@@ -205,6 +205,10 @@ export async function getWord(db: Database, slug: string) {
     }
   }
 
+  // A word already in a root family isn't listed again under Related.
+  const inFamily = new Set(
+    [...rootsById.values()].flatMap((entry) => entry.family.map((m) => m.id))
+  );
   return {
     ...found,
     aspectPartners: relations
@@ -212,7 +216,9 @@ export async function getWord(db: Database, slug: string) {
       .map(({ kind: _kind, ...partner }) => partner),
     examples,
     forms,
-    related: relations.filter((r) => r.kind !== "aspect_partner"),
+    related: relations.filter(
+      (r) => r.kind !== "aspect_partner" && !inFamily.has(r.id)
+    ),
     roots: [...rootsById.values()],
     senses: senses.map((s) => ({ ...s, labels: s.labels ?? [] })),
   };

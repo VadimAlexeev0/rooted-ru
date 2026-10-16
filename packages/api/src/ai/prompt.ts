@@ -1,3 +1,4 @@
+import { isGrammarHeading } from "@rooted-ru/content";
 import { WORD_FLAG_KINDS } from "@rooted-ru/db/schema/ai";
 import type { WordFlagKind } from "@rooted-ru/db/schema/ai";
 import { z } from "zod";
@@ -84,9 +85,6 @@ const answerSchema = z.object({
   ),
 });
 
-/** A Wiktionary grammar heading standing in as a sense: "[with dative]". */
-export const isHeading = (gloss: string) => /^\[[^\]]*\]$/u.test(gloss.trim());
-
 const clean = (text: string) => text.replaceAll(/\s+/gu, " ").trim();
 
 const isFlagKind = (kind: string): kind is WordFlagKind =>
@@ -124,7 +122,7 @@ export function parseEnrichment(
     // Grammar headings ("[with prepositional]") are not meanings to gloss.
     const positions = new Set(
       input.senses
-        .filter((s) => !isHeading(s.gloss))
+        .filter((s) => !isGrammarHeading(s.gloss))
         .map((s) => String(s.position))
     );
     const sentenceIds = new Set(input.sentences.map((s) => s.id));

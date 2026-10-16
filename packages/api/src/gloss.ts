@@ -12,6 +12,8 @@ import { learnerGloss } from "./ai/applied";
  * else shortened to card size (`shortGloss`), since a seed first sense can
  * be a whole definition. Word detail reads senses in full.
  *
+ * Grammar headings ("[with prepositional]") are skipped: they aren't meanings.
+ *
  * The correlation is written out with explicit names: in a single-table
  * select drizzle renders columns unqualified, and an unqualified "id" inside
  * the subquery binds to sense.id instead of the outer word's id.
@@ -19,6 +21,6 @@ import { learnerGloss } from "./ai/applied";
 export const glossOf = (table: SQLiteTable): SQL<string | null> =>
   sql<
     string | null
-  >`(select ${learnerGloss(sql`g.word_id`, sql`g.position`, sql`g.gloss`)} from ${sense} g where g.word_id = ${table}.id order by g.position limit 1)`.mapWith(
+  >`(select ${learnerGloss(sql`g.word_id`, sql`g.position`, sql`g.gloss`)} from ${sense} g where g.word_id = ${table}.id and not (g.gloss like '[%' and g.gloss like '%]') order by g.position limit 1)`.mapWith(
     (value: string | null) => (value ? shortGloss(value) : null)
   );

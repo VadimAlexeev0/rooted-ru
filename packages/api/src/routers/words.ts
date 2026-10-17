@@ -15,7 +15,7 @@ import {
   wordRoot,
 } from "@rooted-ru/db/schema/content";
 import { REPORT_REASONS } from "@rooted-ru/db/schema/study";
-import { and, asc, desc, eq, gte, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
@@ -37,6 +37,11 @@ const MAX_RELATED = 20;
 const PREFIX_END = "￿";
 
 const approved = eq(word.review, "approved");
+
+const RANK_ORDER = { core: 0, rare: 2, useful: 1 } as const;
+/** Unranked senses (no AI output) keep their place among useful ones. */
+const rankOrder = (rank: keyof typeof RANK_ORDER | null) =>
+  rank ? RANK_ORDER[rank] : RANK_ORDER.useful;
 
 const firstGloss = glossOf(word);
 
@@ -81,6 +86,7 @@ export async function getWord(db: Database, slug: string) {
         gloss: sense.gloss,
         id: sense.id,
         labels: sense.labels,
+        position: sense.position,
         // The AI's short learner gloss (plan M9), when it wrote one.
         short: sql<
           string | null
@@ -183,7 +189,18 @@ export async function getWord(db: Database, slug: string) {
       )
       .limit(MAX_EXAMPLES),
     db
-      .select({ usageNote: wordEnrichment.usageNote })
+      .select({
+        cefr: wordEnrichment.cefr,
+        cognate: wordEnrichment.cognate,
+        collocations: wordEnrichment.collocations,
+        confusables: wordEnrichment.confusables,
+        emoji: wordEnrichment.emoji,
+        falseFriend: wordEnrichment.falseFriend,
+        government: wordEnrichment.government,
+        register: wordEnrichment.register,
+        senseRanks: wordEnrichment.senseRanks,
+        usageNote: wordEnrichment.usageNote,
+      })
       .from(wordEnrichment)
       .where(
         and(
@@ -234,6 +251,19 @@ export async function getWord(db: Database, slug: string) {
     }
   }
 
+  const [ai] = notes;
+  // Confusables link to their words, and only to approved ones.
+  const confusableIds = (ai?.confusables ?? []).map((c) => c.wordId);
+  const confusableWords =
+    confusableIds.length > 0
+      ? await db
+          .select(wordSummary)
+          .from(word)
+          .where(and(inArray(word.id, confusableIds), approved))
+      : [];
+  const confusableById = new Map(confusableWords.map((w) => [w.id, w]));
+  const ranks = ai?.senseRanks ?? {};
+
   // A word already in a root family isn't listed again under Related.
   const inFamily = new Set(
     [...rootsById.values()].flatMap((entry) => entry.family.map((m) => m.id))
@@ -243,18 +273,38 @@ export async function getWord(db: Database, slug: string) {
     aspectPartners: relations
       .filter((r) => r.kind === "aspect_partner")
       .map(({ kind: _kind, ...partner }) => partner),
+    enrichment: ai
+      ? {
+          cefr: ai.cefr,
+          cognate: ai.cognate,
+          collocations: ai.collocations,
+          confusables: ai.confusables.flatMap(({ note, wordId }) => {
+            const target = confusableById.get(wordId);
+            return target ? [{ note, word: target }] : [];
+          }),
+          emoji: ai.emoji,
+          falseFriend: ai.falseFriend,
+          government: ai.government,
+          register: ai.register,
+        }
+      : null,
     examples,
     forms,
     related: relations.filter(
       (r) => r.kind !== "aspect_partner" && !inFamily.has(r.id)
     ),
     roots: [...rootsById.values()],
-    senses: senses.map((s) => ({
-      ...s,
-      labels: s.labels ?? [],
-      short: s.short && s.short !== s.gloss ? s.short : null,
-    })),
-    usageNote: notes[0]?.usageNote ?? null,
+    // Most useful meanings first (the AI's ranking), in dictionary order
+    // within a rank; rare ones are for clients to fold away.
+    senses: senses
+      .map(({ position, ...s }) => ({
+        ...s,
+        labels: s.labels ?? [],
+        rank: ranks[String(position)] ?? null,
+        short: s.short && s.short !== s.gloss ? s.short : null,
+      }))
+      .toSorted((a, b) => rankOrder(a.rank) - rankOrder(b.rank)),
+    usageNote: ai?.usageNote ?? null,
   };
 }
 

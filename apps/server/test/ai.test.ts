@@ -97,8 +97,14 @@ const brokenChat: Chat = () =>
   });
 
 interface WordDetail {
-  senses: { gloss: string; short: string | null }[];
+  senses: { gloss: string; rank: string | null; short: string | null }[];
   examples: { id: number; ru: string }[];
+  enrichment: {
+    cefr: string | null;
+    collocations: { ru: string; en: string }[];
+    confusables: { note: string; word: { slug: string } }[];
+    emoji: string | null;
+  } | null;
   usageNote: string | null;
 }
 
@@ -220,8 +226,20 @@ describe("AI pipeline", () => {
     const detail = await call<WordDetail>(learner, "words/get", {
       slug: "kniga",
     });
-    expect(detail.senses[0]).toMatchObject({ gloss: "book", short: "a book" });
+    expect(detail.senses[0]).toMatchObject({
+      gloss: "book",
+      rank: "core",
+      short: "a book",
+    });
     expect(detail.usageNote).toContain("тетра́дь");
+    expect(detail.enrichment).toMatchObject({
+      cefr: "A1",
+      collocations: [{ en: "to read a book", ru: "чита́ть кни́гу" }],
+      confusables: [
+        { note: "Not alike, but in the fixtures.", word: { slug: "vykhod" } },
+      ],
+      emoji: "📕",
+    });
     expect(detail.examples[0]?.id).toBe(knigaSentence);
     const exit = await call<WordDetail>(learner, "words/get", {
       slug: "vykhod",
@@ -286,6 +304,12 @@ describe("AI pipeline", () => {
       slug: "vykhod",
     });
     expect(after.examples).toHaveLength(1);
+    // Undone: the word reads as the seed wrote it.
+    const seedOnly = await call<WordDetail>(learner, "words/get", {
+      slug: "kniga",
+    });
+    expect(seedOnly.enrichment).toBeNull();
+    expect(seedOnly.senses[0]?.rank).toBeNull();
     const open = await call<{ rows: unknown[] }>(
       admin,
       "admin/ai/flags/list",

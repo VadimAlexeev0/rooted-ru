@@ -7,6 +7,7 @@ import {
   stressLabel,
   stripStress,
   syllableCount,
+  unstressMonosyllables,
 } from "./stress";
 
 describe("stress", () => {
@@ -49,5 +50,30 @@ describe("stress", () => {
     expect(stressLabel("вы́ход")).toBe("выход, stress on the first syllable");
     expect(stressLabel("дом")).toBeUndefined();
     expect(stressLabel("до́брый день")).toBeUndefined();
+  });
+});
+
+describe("unstressMonosyllables", () => {
+  it("drops marks from one-syllable words", () => {
+    expect(unstressMonosyllables("Зде́сь мой бра́т, со мно́й.")).toBe(
+      "Здесь мой брат, со мной."
+    );
+  });
+
+  it("keeps marks on longer words", () => {
+    expect(unstressMonosyllables("три дня́ подря́д")).toBe("три дня подря́д");
+  });
+
+  it("keeps a preposition that takes the stress of the next word", () => {
+    expect(unstressMonosyllables("бок о́ бок, на́ пол")).toBe(
+      "бок о́ бок, на́ пол"
+    );
+    expect(unstressMonosyllables("на́ сто́л")).toBe("на стол");
+  });
+
+  it("leaves English alone", () => {
+    expect(unstressMonosyllables("in a row (подря́д)")).toBe(
+      "in a row (подря́д)"
+    );
   });
 });

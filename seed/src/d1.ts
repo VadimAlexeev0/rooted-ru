@@ -1,8 +1,11 @@
 // A minimal client for D1's HTTP query API, for the seed loader and the
-// admin bootstrap. Needs CLOUDFLARE_ACCOUNT_ID, plus CLOUDFLARE_API_TOKEN or
-// a `wrangler login` on this machine.
+// admin bootstrap. Needs CLOUDFLARE_ACCOUNT_ID (from the environment, or else
+// from packages/infra/.env.dev.local or .env.prod.local: both stages share one
+// account), plus CLOUDFLARE_API_TOKEN or a `wrangler login` on this machine.
 
 import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const API = "https://api.cloudflare.com/client/v4";
@@ -52,8 +55,26 @@ function loginToken(): string {
   return token;
 }
 
+/** The account id from a stage's local env file, when the shell has none. */
+function accountFromEnvFile(): string | undefined {
+  for (const stage of ["dev", "prod"]) {
+    const file = path.join(
+      import.meta.dirname,
+      `../../packages/infra/.env.${stage}.local`
+    );
+    if (existsSync(file)) {
+      const match = /^CLOUDFLARE_ACCOUNT_ID=(?<id>\S+)/mu.exec(
+        readFileSync(file, "utf-8")
+      );
+      if (match?.groups?.id) {
+        return match.groups.id;
+      }
+    }
+  }
+}
+
 function credentials() {
-  const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID || accountFromEnvFile();
   if (!account) {
     throw new Error("set CLOUDFLARE_ACCOUNT_ID");
   }

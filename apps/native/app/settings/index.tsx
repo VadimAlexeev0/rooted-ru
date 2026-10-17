@@ -1,5 +1,9 @@
 import { describeDevice } from "@rooted-ru/client/account/devices";
 import { displayName } from "@rooted-ru/client/account/name";
+import {
+  isPremiumRequired,
+  premiumLocked,
+} from "@rooted-ru/client/billing/gate";
 import { premiumRow } from "@rooted-ru/client/billing/plans";
 import { roughRank } from "@rooted-ru/client/progress/charts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -209,15 +213,24 @@ function Study() {
   );
 }
 
+const toPaywall = () =>
+  router.push({ params: { from: "cards" }, pathname: "/premium" });
+
 /** Optional card types and audio, switched in place (spec §4.2, §4.6). */
 function Cards() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { data: profile } = useQuery(orpc.profile.get.queryOptions());
+  const { data: billing } = useQuery(orpc.billing.status.queryOptions());
+  // Type and Listen cards are Premium extras: locked, a toggle opens the
+  // paywall, and the server leaves them out of rounds either way.
+  const locked = premiumLocked(billing);
   const update = useMutation(
     orpc.profile.update.mutationOptions({
       onError: (error) =>
-        toast.show({ label: error.message, variant: "danger" }),
+        isPremiumRequired(error)
+          ? toPaywall()
+          : toast.show({ label: error.message, variant: "danger" }),
       onSuccess: async (next) => {
         queryClient.setQueryData(orpc.profile.get.queryKey(), next);
         await queryClient.invalidateQueries({ queryKey: orpc.study.key() });
@@ -235,20 +248,25 @@ function Cards() {
     key: "autoplay" | "typeAnswers" | "listenCards",
     label: string,
     detail?: string
-  ) => (
-    <ListRow
-      detail={detail}
-      label={label}
-      onPress={() => update.mutate({ [key]: !shown[key] })}
-      value={
-        <Switch
-          accessibilityLabel={label}
-          isSelected={shown[key]}
-          onSelectedChange={(on) => update.mutate({ [key]: on })}
-        />
-      }
-    />
-  );
+  ) => {
+    const gated = locked && key !== "autoplay";
+    const set = (on: boolean) =>
+      gated ? toPaywall() : update.mutate({ [key]: on });
+    return (
+      <ListRow
+        detail={gated && detail ? `Premium · ${detail}` : detail}
+        label={label}
+        onPress={() => set(!shown[key])}
+        value={
+          <Switch
+            accessibilityLabel={label}
+            isSelected={shown[key] && !gated}
+            onSelectedChange={set}
+          />
+        }
+      />
+    );
+  };
   return (
     <ListGroup
       footer="Type and Listen cards mix into reviews of words you know well. Typing takes Latin letters too."

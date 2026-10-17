@@ -1,8 +1,9 @@
+import { premiumLocked } from "@rooted-ru/client/billing/gate";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Search, X } from "lucide-react";
+import { Lock, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 
@@ -133,6 +134,8 @@ function SavedPanel() {
 /** A set as a tile: one of its words, its name, and how far in you are. */
 function ExplorePanel() {
   const { data } = useQuery(orpc.collections.list.queryOptions());
+  const { data: billing } = useQuery(orpc.billing.status.queryOptions());
+  const locked = premiumLocked(billing);
   if (!data) {
     return <Skeleton className="h-72 w-full rounded-2xl" />;
   }
@@ -168,9 +171,16 @@ function ExplorePanel() {
                 <span className="grid gap-2">
                   <span className="flex items-baseline justify-between gap-2 text-[15px]">
                     <span className="truncate font-semibold">{set.title}</span>
-                    <span className="text-muted-foreground">
-                      {set.wordCount}
-                    </span>
+                    {locked && !set.starter ? (
+                      <Lock
+                        aria-label="Premium"
+                        className="text-muted-foreground size-3.5 shrink-0 self-center"
+                      />
+                    ) : (
+                      <span className="text-muted-foreground">
+                        {set.wordCount}
+                      </span>
+                    )}
                   </span>
                   <span
                     aria-label={`${set.started} of ${set.wordCount} started`}

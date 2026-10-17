@@ -66,6 +66,7 @@ describe("pickOptions", () => {
       "read",
       "study",
     ]);
+    expect(glossMeanings("oh!")).toEqual(glossMeanings("ah, oh").slice(1));
     expect(glossMeanings(null)).toEqual([]);
   });
 

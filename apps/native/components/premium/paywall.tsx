@@ -205,16 +205,9 @@ export function Paywall({
                 />
               </View>
               <View className="flex-1 gap-0.5">
-                <View className="flex-row items-center gap-2">
-                  <Text className="text-foreground font-sans-semibold text-[16px]">
-                    {feature.title}
-                  </Text>
-                  {"soon" in feature ? (
-                    <Text className="text-muted-foreground bg-foreground/7 font-sans-medium overflow-hidden rounded-full px-2 py-0.5 text-[11px]">
-                      Soon
-                    </Text>
-                  ) : null}
-                </View>
+                <Text className="text-foreground font-sans-semibold text-[16px]">
+                  {feature.title}
+                </Text>
                 <Text className="text-muted-foreground font-sans text-[14px] leading-[20px]">
                   {feature.detail}
                 </Text>

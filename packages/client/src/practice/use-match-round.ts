@@ -7,6 +7,7 @@ import {
 } from "react";
 
 import type { AppRouterClient } from "../api";
+import { isPremiumRequired } from "../billing/gate";
 import { matchReducer, matchResults, newMatch } from "./match";
 import type { MatchAction, MatchSide, MatchState, MatchWord } from "./match";
 
@@ -16,7 +17,7 @@ export interface UseMatchRoundOptions {
   onFinished?: (state: MatchState) => void;
 }
 
-export type MatchLoad = "loading" | "ready" | "empty" | "error";
+export type MatchLoad = "loading" | "ready" | "empty" | "error" | "locked";
 
 interface RoundState {
   load: MatchLoad;
@@ -26,7 +27,7 @@ interface RoundState {
 type RoundAction =
   | { type: "loading" }
   | { type: "dealt"; words: MatchWord[]; at: number }
-  | { type: "failed" }
+  | { type: "failed"; locked: boolean }
   | MatchAction;
 
 function roundReducer(state: RoundState, action: RoundAction): RoundState {
@@ -41,7 +42,8 @@ function roundReducer(state: RoundState, action: RoundAction): RoundState {
       };
     }
     case "failed": {
-      return { ...state, load: "error" };
+      // A free learner once Premium is enforced: the paywall, not an error.
+      return { ...state, load: action.locked ? "locked" : "error" };
     }
     default: {
       return { ...state, game: matchReducer(state.game, action) };
@@ -72,9 +74,9 @@ export function useMatchRound({ client, onFinished }: UseMatchRoundOptions) {
       if (alive.current) {
         dispatch({ at: Date.now(), type: "dealt", words });
       }
-    } catch {
+    } catch (error) {
       if (alive.current) {
-        dispatch({ type: "failed" });
+        dispatch({ locked: isPremiumRequired(error), type: "failed" });
       }
     }
   }, [client]);

@@ -9,18 +9,22 @@ import {
 } from "@rooted-ru/db/schema/content";
 import type { studySession } from "@rooted-ru/db/schema/study";
 import { studySessionCard, userWordState } from "@rooted-ru/db/schema/study";
-import { and, asc, desc, eq, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
-import { isCardSentence, learnerGloss, notHiddenSentence } from "../ai/applied";
+import {
+  isCardSentence,
+  learnerGloss,
+  notHiddenSentence,
+  senseRankOrder,
+  wordEmoji,
+} from "../ai/applied";
 import { sentenceAudioKey, wordAudioKey } from "../ai/audio";
 import { glossOf } from "../gloss";
 import { chunks } from "./plan";
 
 /** Senses shown on a card; word detail has the rest. */
 const CARD_SENSES = 3;
-/** Extra senses read so grammar headings among the first don't crowd out meanings. */
-const HEADING_ROOM = 3;
 
 export type SessionRow = typeof studySession.$inferSelect;
 export type CardRow = typeof studySessionCard.$inferSelect;
@@ -52,6 +56,9 @@ export interface CardWord {
   gender: string | null;
   aspect: string | null;
   animate: boolean | null;
+  /** The AI's emoji for the word (plan M9), when it has a clear one. */
+  emoji: string | null;
+  /** Most useful first; rare meanings only when there is nothing else. */
   senses: string[];
   /** Recorded headword (plan M9), as a key under the server's /audio/. */
   audio: string | null;
@@ -116,6 +123,23 @@ export function cardView(
   };
 }
 
+/** The sort key `senseRankOrder` gives a rare sense. */
+const RARE = 2;
+
+/**
+ * Card-sized meanings in display order: grammar headings dropped, rare
+ * meanings only when the word has nothing else, no repeats.
+ */
+export function cardSenses(senses: { gloss: string; rank: number }[]) {
+  const meanings = senses.filter((s) => !isGrammarHeading(s.gloss));
+  const common = meanings.filter((s) => s.rank < RARE);
+  const pool = common.length > 0 ? common : meanings;
+  return [...new Set(pool.map((s) => shortGloss(s.gloss)))].slice(
+    0,
+    CARD_SENSES
+  );
+}
+
 async function cardWords(
   db: Database,
   userId: string,
@@ -133,6 +157,7 @@ async function cardWords(
           animate: word.animate,
           aspect: word.aspect,
           audio: wordAudioKey(sql`${word}.id`),
+          emoji: wordEmoji(sql`${word}.id`),
           gender: word.gender,
           id: word.id,
           lemma: word.lemma,
@@ -151,16 +176,17 @@ async function cardWords(
             sql`${sense}.position`,
             sql`${sense}.gloss`
           ),
+          rank: senseRankOrder(sql`${sense}.word_id`, sql`${sense}.position`),
           wordId: sense.wordId,
         })
         .from(sense)
-        .where(
-          and(
-            inArray(sense.wordId, part),
-            lt(sense.position, CARD_SENSES + HEADING_ROOM)
-          )
-        )
-        .orderBy(asc(sense.wordId), asc(sense.position)),
+        .where(inArray(sense.wordId, part))
+        // Core meanings first once the AI ranked them, else dictionary order.
+        .orderBy(
+          asc(sense.wordId),
+          senseRankOrder(sql`${sense}.word_id`, sql`${sense}.position`),
+          asc(sense.position)
+        ),
       db
         .select({
           audio: sentenceAudioKey(sentence.id),
@@ -231,13 +257,7 @@ async function cardWords(
           ? { gloss: known.gloss, lemma: known.lemma, slug: known.slug }
           : null,
         // Card-sized; word detail has the full definitions.
-        senses: [
-          ...new Set(
-            senses
-              .filter((s) => s.wordId === row.id && !isGrammarHeading(s.gloss))
-              .map((s) => shortGloss(s.gloss))
-          ),
-        ].slice(0, CARD_SENSES),
+        senses: cardSenses(senses.filter((s) => s.wordId === row.id)),
       });
     }
   }

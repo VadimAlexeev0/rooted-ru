@@ -1,0 +1,1 @@
+ALTER TABLE `collection` ADD `ai_built_at` integer;

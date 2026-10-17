@@ -7,6 +7,7 @@ const NAV = [
   { label: "Overview", to: "/admin" },
   { label: "Words", to: "/admin/words" },
   { label: "Sentences", to: "/admin/sentences" },
+  { label: "Drafts", to: "/admin/drafts" },
   { label: "Sets", to: "/admin/collections" },
   { label: "Learners", to: "/admin/learners" },
   { label: "Reports", to: "/admin/reports" },

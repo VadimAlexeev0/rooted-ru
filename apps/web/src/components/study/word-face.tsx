@@ -25,6 +25,8 @@ export function WordMeaning({ word }: { word: CardWord }) {
     <div className="animate-in fade-in slide-in-from-bottom-2 grid gap-4 duration-200">
       <hr className="border-border" />
       <div className="grid gap-1">
+        {/* The emoji sits with the meaning, never the headword: on a review
+            it would give the answer away before the card is turned. */}
         <p
           className={
             (word.senses[0]?.length ?? 0) > 40
@@ -32,6 +34,11 @@ export function WordMeaning({ word }: { word: CardWord }) {
               : "text-2xl/[30px] font-semibold"
           }
         >
+          {word.emoji ? (
+            <span aria-hidden className="mr-2">
+              {word.emoji}
+            </span>
+          ) : null}
           {word.senses[0]}
         </p>
         {word.senses.length > 1 ? (

@@ -31,3 +31,34 @@ export const notHiddenSentence = (
   sentenceId: SQLiteColumn
 ): SQL =>
   sql`not exists (select 1 from ${wordEnrichment} ae, json_each(ae.hidden_sentence_ids) h where ae.word_id = ${wordId} and ae.current = 1 and h.value = ${sentenceId})`;
+
+/**
+ * The AI's rank for a sense ("core", "useful" or "rare"), or null before it
+ * ranked the word. Pass the sense's word id and position columns.
+ */
+export const senseRank = (
+  wordId: SQLiteColumn | SQL,
+  position: SQLiteColumn | SQL
+): SQL<string | null> =>
+  sql<
+    string | null
+  >`(select json_extract(ae.sense_ranks, '$."' || ${position} || '"') from ${wordEnrichment} ae where ae.word_id = ${wordId} and ae.current = 1)`;
+
+/** Sort key for senses by rank: core 0, useful or unranked 1, rare 2. */
+export const senseRankOrder = (
+  wordId: SQLiteColumn | SQL,
+  position: SQLiteColumn | SQL
+): SQL<number> =>
+  sql<number>`case ${senseRank(wordId, position)} when 'core' then 0 when 'rare' then 2 else 1 end`;
+
+/** The word's emoji from its live AI output, if it has one. */
+export const wordEmoji = (wordId: SQLiteColumn | SQL): SQL<string | null> =>
+  sql<
+    string | null
+  >`(select ae.emoji from ${wordEnrichment} ae where ae.word_id = ${wordId} and ae.current = 1)`;
+
+/** The word's CEFR level from its live AI output (display only). */
+export const wordCefr = (wordId: SQLiteColumn | SQL): SQL<string | null> =>
+  sql<
+    string | null
+  >`(select ae.cefr from ${wordEnrichment} ae where ae.word_id = ${wordId} and ae.current = 1)`;

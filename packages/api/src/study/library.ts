@@ -7,8 +7,9 @@ import {
 } from "@rooted-ru/db/schema/study";
 import { deriveStage } from "@rooted-ru/study-engine";
 import type { Stage } from "@rooted-ru/study-engine";
-import { and, asc, desc, eq, inArray, max } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, max, sql } from "drizzle-orm";
 
+import { wordCefr } from "../ai/applied";
 import { glossOf } from "../gloss";
 import { notFound } from "./errors";
 import { approvedWord, chunks } from "./plan";
@@ -169,7 +170,9 @@ export async function listSaved(
 export async function queueCollection(
   db: Database,
   userId: string,
-  slug: string
+  slug: string,
+  /** Only words at these CEFR levels, as the set page's level filter shows. */
+  levels?: readonly string[]
 ): Promise<{ queued: number }> {
   const [found] = await db
     .select({ id: collection.id })
@@ -181,7 +184,10 @@ export async function queueCollection(
   }
   const [members, [last]] = await Promise.all([
     db
-      .select({ wordId: collectionWord.wordId })
+      .select({
+        cefr: wordCefr(sql`${word}.id`),
+        wordId: collectionWord.wordId,
+      })
       .from(collectionWord)
       .innerJoin(word, and(eq(word.id, collectionWord.wordId), approvedWord))
       .where(eq(collectionWord.collectionId, found.id))
@@ -198,7 +204,8 @@ export async function queueCollection(
   );
   const fresh = members.filter((m) => {
     const mark = marks.get(m.wordId);
-    return mark?.stage === "new" && !mark.queued;
+    const level = !levels || (m.cefr !== null && levels.includes(m.cefr));
+    return level && mark?.stage === "new" && !mark.queued;
   });
   if (fresh.length === 0) {
     return { queued: 0 };

@@ -120,7 +120,6 @@ function Screens() {
 
   // Ties analytics to the learner, and forgets them on sign-out.
   const userId = session?.user.id;
-  const anonymous = session?.user.isAnonymous === true;
   // Another learner's cached Today must never show: drop the cache when the
   // account changes (not on the first sign-in, which onboarding pre-fills).
   const lastUser = useRef(userId);
@@ -136,11 +135,11 @@ function Screens() {
 
   useEffect(() => {
     if (userId) {
-      analytics.identify(userId, { anonymous });
+      analytics.identify(userId);
     } else if (!isPending) {
       analytics.reset();
     }
-  }, [anonymous, isPending, userId]);
+  }, [isPending, userId]);
 
   if (!ready) {
     return null;

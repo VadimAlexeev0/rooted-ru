@@ -11,7 +11,7 @@ pnpm workspace orchestrated by Turborepo.
 - `apps/server`: Hono Worker. oRPC on `/rpc`, OpenAPI reference on `/api-reference`, Better Auth on `/api/auth/*`.
 - `packages/analytics`: typed PostHog event names and properties, shared by web and native. Off when no PostHog key is set.
 - `packages/api`: oRPC routers and procedure builders (`publicProcedure`, `protectedProcedure`, `adminProcedure`).
-- `packages/auth`: Better Auth config (email/password, anonymous, admin, Expo plugins).
+- `packages/auth`: Better Auth config (email/password, admin, Expo and Stripe plugins).
 - `packages/content`: pure Russian text helpers (stress marks, ё/е, transliteration, search keys, labels), shared by the API, the seed and later the clients.
 - `packages/db`: Drizzle schema and migrations for Cloudflare D1.
 - `packages/infra`: Alchemy stack (D1, R2 seed bucket, server Worker, web Worker, domains per stage).

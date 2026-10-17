@@ -297,7 +297,6 @@ export default function Today() {
   const today = useQuery(
     orpc.study.today.queryOptions({ input: { timeZone: timeZone() } })
   );
-  const { data: session } = authClient.useSession();
   const { data } = today;
 
   if (cannotLoad(today)) {
@@ -370,19 +369,6 @@ export default function Today() {
 
       {data.wordsToWatch.length > 0 ? (
         <WordsToWatch words={data.wordsToWatch} />
-      ) : null}
-
-      {session?.user.isAnonymous && data.studiedWords > 0 ? (
-        <ListGroup footer="An account keeps your words if you change phones, and on the web.">
-          <ListRow
-            chevron
-            label="Save your progress"
-            onPress={() =>
-              router.push({ params: { mode: "signup" }, pathname: "/login" })
-            }
-            tone="primary"
-          />
-        </ListGroup>
       ) : null}
     </Screen>
   );

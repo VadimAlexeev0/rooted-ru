@@ -49,28 +49,25 @@ describe("server", () => {
     expect(response.status).toBe(401);
   });
 
-  it("signs in anonymously against D1 and sets a Lax cookie", async () => {
+  it("has no guest sign-in", async () => {
     const signIn = await post("/api/auth/sign-in/anonymous", {});
-    expect(signIn.status).toBe(200);
-    const setCookie = signIn.headers.getSetCookie().join("\n");
-    expect(setCookie).toMatch(/SameSite=Lax/iu);
-
-    const me = await post("/rpc/me", {}, sessionCookie(signIn));
-    expect(me.status).toBe(200);
-    expect(await me.json()).toMatchObject({ json: { isAnonymous: true } });
+    expect(signIn.status).toBe(404);
   });
 
-  it("signs up with email and password", async () => {
+  it("signs up with email and password and sets a Lax cookie", async () => {
     const signUp = await post("/api/auth/sign-up/email", {
       email: "learner@example.com",
       name: "Learner",
       password: "correct horse battery",
     });
     expect(signUp.status).toBe(200);
+    const setCookie = signUp.headers.getSetCookie().join("\n");
+    expect(setCookie).toMatch(/SameSite=Lax/iu);
 
     const me = await post("/rpc/me", {}, sessionCookie(signUp));
+    expect(me.status).toBe(200);
     expect(await me.json()).toMatchObject({
-      json: { email: "learner@example.com", isAnonymous: false },
+      json: { email: "learner@example.com" },
     });
   });
 });

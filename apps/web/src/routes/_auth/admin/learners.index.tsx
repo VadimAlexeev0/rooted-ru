@@ -72,12 +72,10 @@ function Learners() {
                     params={{ userId: learner.id }}
                     to="/admin/learners/$userId"
                   >
-                    {learner.isAnonymous
-                      ? "Guest"
-                      : learner.name || learner.email}
+                    {learner.name || learner.email}
                   </Link>
                   <span className="text-muted-foreground ml-2 text-xs">
-                    {learner.isAnonymous ? "no account" : learner.email}
+                    {learner.email}
                     {learner.role === "admin" ? " · admin" : ""}
                     {learner.banned ? " · banned" : ""}
                   </span>

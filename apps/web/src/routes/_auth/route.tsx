@@ -21,10 +21,10 @@ export const Route = createFileRoute("/_auth")({
 function AuthLayout() {
   const { session } = Route.useRouteContext();
   const user = session.data?.user;
-  // Ties analytics to the learner (anonymous learners included).
+  // Ties analytics to the learner.
   useEffect(() => {
     if (user) {
-      analytics().identify(user.id, { anonymous: user.isAnonymous === true });
+      analytics().identify(user.id);
     }
   }, [user]);
   return <Outlet />;

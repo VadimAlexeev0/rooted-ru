@@ -4,6 +4,8 @@ import { buildSeedSql } from "@rooted-ru/seed/sql";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { signUp } from "./accounts";
+
 // AI-drafted example sentences (M9): the admin queue, accepting an edited
 // draft into an approved example, and dismissing one.
 
@@ -26,7 +28,7 @@ function post(pathname: string, json: unknown, cookie: string) {
 }
 
 async function signIn(): Promise<string> {
-  const response = await post("/api/auth/sign-in/anonymous", {}, "");
+  const response = await signUp();
   expect(response.status).toBe(200);
   return response.headers
     .getSetCookie()

@@ -8,15 +8,7 @@ import {
 } from "@rooted-ru/db/schema/content";
 import type { ReviewState } from "@rooted-ru/db/schema/content";
 import { reviewLog, wordReport } from "@rooted-ru/db/schema/study";
-import {
-  and,
-  count,
-  countDistinct,
-  eq,
-  gte,
-  isNotNull,
-  sql,
-} from "drizzle-orm";
+import { and, count, countDistinct, eq, gte, isNotNull } from "drizzle-orm";
 
 const DAY_MS = 86_400_000;
 
@@ -65,7 +57,6 @@ export async function adminOverview(db: Database, now: Date) {
       .groupBy(collection.review),
     db
       .select({
-        anonymous: count(sql`case when ${user.isAnonymous} then 1 end`),
         total: count(),
       })
       .from(user),
@@ -87,7 +78,6 @@ export async function adminOverview(db: Database, now: Date) {
     collections: byReview(collections),
     learners: {
       activeThisWeek: active[0]?.learners ?? 0,
-      anonymous: learners[0]?.anonymous ?? 0,
       answersThisWeek: active[0]?.answers ?? 0,
       total: learners[0]?.total ?? 0,
     },

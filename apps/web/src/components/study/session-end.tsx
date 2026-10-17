@@ -10,12 +10,10 @@ import { Sprout } from "lucide-react";
 import { useEffect } from "react";
 
 import { analytics } from "@/lib/analytics";
-import { authClient } from "@/lib/auth-client";
 import { takeFirstRoundOffer } from "@/lib/billing";
 import { newRound } from "@/lib/round";
 import { orpc, timeZone } from "@/utils/orpc";
 
-import { ListGroup, ListRow } from "../list";
 import { STAGE_LABELS } from "../stage-dot";
 import type { Stage } from "../stage-dot";
 import { StageGlyph } from "../stage-glyph";
@@ -133,7 +131,6 @@ export function SessionEnd({
   recallBefore: number | null;
 }) {
   const navigate = useNavigate();
-  const { data: session } = authClient.useSession();
   const today = useQuery(
     orpc.study.today.queryOptions({ input: { timeZone: timeZone() } })
   );
@@ -195,18 +192,6 @@ export function SessionEnd({
       </dl>
 
       <Landed state={state} />
-
-      {session?.user.isAnonymous ? (
-        <ListGroup footer="A free account keeps these words on every device.">
-          <ListRow
-            chevron
-            label="Save your progress"
-            search={{ mode: "signup" }}
-            to="/login"
-            tone="primary"
-          />
-        </ListGroup>
-      ) : null}
 
       <div className="grid grid-cols-2 gap-3 pt-2">
         <Button

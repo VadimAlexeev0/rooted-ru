@@ -4,6 +4,8 @@ import { buildSeedSql } from "@rooted-ru/seed/sql";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { signUp } from "./accounts";
+
 // The learner's Words tab (M7): stage marks on search results, saved words
 // and pulling an Explore set into study.
 
@@ -32,7 +34,7 @@ function post(pathname: string, json: unknown, cookie: string) {
 }
 
 async function newLearner(): Promise<string> {
-  const response = await post("/api/auth/sign-in/anonymous", {}, "");
+  const response = await signUp();
   expect(response.status).toBe(200);
   return response.headers
     .getSetCookie()

@@ -5,8 +5,8 @@ import { authClient } from "@/lib/auth-client";
 
 /**
  * Another learner's cached Today must never show: drops the query cache
- * when the signed-in account changes (signing in over a guest, signing
- * out), but not on the first load, which onboarding pre-fills.
+ * when the signed-in account changes (signing out, signing in as someone
+ * else), but not on the first load, which onboarding pre-fills.
  */
 export function LearnerCache() {
   const queryClient = useQueryClient();

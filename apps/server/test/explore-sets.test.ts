@@ -4,6 +4,8 @@ import { buildSeedSql } from "@rooted-ru/seed/sql";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { signUp } from "./accounts";
+
 // Explore sets built from the AI's themes (M9): the admin build, review of
 // new sets, editors' changes surviving a rebuild, and the level filter.
 
@@ -27,7 +29,7 @@ function post(pathname: string, json: unknown, cookie: string) {
 }
 
 async function signIn(): Promise<string> {
-  const response = await post("/api/auth/sign-in/anonymous", {}, "");
+  const response = await signUp();
   expect(response.status).toBe(200);
   return response.headers
     .getSetCookie()

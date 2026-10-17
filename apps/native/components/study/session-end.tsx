@@ -10,7 +10,6 @@ import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { analytics } from "@/lib/analytics";
-import { authClient } from "@/lib/auth-client";
 import { takeFirstRoundOffer } from "@/lib/billing";
 import { haptic } from "@/lib/haptics";
 import { startRound } from "@/lib/round";
@@ -22,7 +21,6 @@ import { StageGlyph } from "../stage-glyph";
 import { Stressed } from "../stressed";
 import { BigButton } from "../ui/big-button";
 import { Icon } from "../ui/icon";
-import { ListGroup, ListRow } from "../ui/list";
 
 const LANES: readonly Stage[] = ["learning", "growing", "solid", "rooted"];
 const STRESS = /́/gu;
@@ -177,26 +175,6 @@ function headline(
   return parts.join(" ") || "Every word here is now on your schedule.";
 }
 
-/** After a guest's round: keep it by making an account (§7.1 step 6). */
-function SaveProgress() {
-  const { data: session } = authClient.useSession();
-  if (!session?.user.isAnonymous) {
-    return null;
-  }
-  return (
-    <ListGroup footer="A free account keeps these words on every device.">
-      <ListRow
-        chevron
-        label="Save your progress"
-        onPress={() =>
-          router.push({ params: { mode: "signup" }, pathname: "/login" })
-        }
-        tone="primary"
-      />
-    </ListGroup>
-  );
-}
-
 /** The only place the app celebrates (product spec §7.4, deck redesign). */
 export function SessionEnd({
   recallBefore,
@@ -285,7 +263,6 @@ export function SessionEnd({
         </Animated.View>
 
         <Landed state={state} />
-        <SaveProgress />
       </ScrollView>
 
       <View className="flex-row gap-3 px-4 pt-4">

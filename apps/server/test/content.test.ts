@@ -5,6 +5,8 @@ import { buildSeedSql } from "@rooted-ru/seed/sql";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { signUp } from "./accounts";
+
 const ORIGIN = "http://localhost:3001";
 const BASE = "http://localhost:3000";
 
@@ -41,14 +43,7 @@ beforeAll(async () => {
   });
   await env.DB.batch(statements.map((statement) => env.DB.prepare(statement)));
 
-  const signIn = await exports.default.fetch(
-    `${BASE}/api/auth/sign-in/anonymous`,
-    {
-      body: "{}",
-      headers: { "Content-Type": "application/json", Origin: ORIGIN },
-      method: "POST",
-    }
-  );
+  const signIn = await signUp();
   cookie = signIn.headers
     .getSetCookie()
     .map((value: string) => value.split(";")[0])

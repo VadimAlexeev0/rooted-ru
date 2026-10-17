@@ -15,7 +15,7 @@ Drafted 10 Oct 2026, updated the same day with Vadim's answers. Status: Vadim ga
 | Backend | Hono on Cloudflare Workers |
 | API | oRPC |
 | Database | Drizzle + SQLite on Cloudflare D1 |
-| Auth | Better Auth (email/password, anonymous, admin plugin) |
+| Auth | Better Auth (email/password, admin plugin) |
 | Payments | Better Auth Stripe plugin on web (not the boilerplate's Polar); RevenueCat in-app purchases on native, both feeding one server-side entitlement |
 | Domain | `rootedrussian.com` |
 | Web scope | Full learner app at parity with native, plus `/admin` |
@@ -81,7 +81,7 @@ packages/
   db/            Drizzle schema, migrations, query helpers (batched writes, chunked inserts)
 seed/            seed sources, Python build scripts and @rooted-ru/seed (content.json → SQL)
   api/           oRPC routers + procedures (public / protected / entitled / admin)
-  auth/          Better Auth config (anonymous, admin, expo, stripe plugins)
+  auth/          Better Auth config (admin, expo, stripe plugins)
   client/        shared, platform-free client logic: oRPC client factory, query keys, study-session hook
   analytics/     shared PostHog event names and property types
   ui/            web components (shadcn)
@@ -100,7 +100,7 @@ These are the capabilities the product needs. How each one looks and behaves is 
 
 | Capability | Requirements | Phase |
 |---|---|---|
-| Accounts | Start without an account (anonymous), upgrade later without losing progress. Email/password; social sign-in decided in P0. An expired session never wipes progress. | MVP |
+| Accounts | Every learner has an account, created during onboarding (decided 17 Oct 2026: guest accounts removed). Email/password; social sign-in decided in P0. An expired session never wipes progress. | MVP |
 | Onboarding | Short, then straight into studying. The level estimate is adaptive and happens while studying, not as an up-front test. | MVP |
 | Study | Short, bounded sessions scheduled by FSRS (§5), with a clear end, resumable, and new words paced to how the learner is doing. The answer model and card design come from P0. | MVP |
 | Word detail | Meanings, stress, audio, grammatical forms, aspect pairs, related words, example sentences with translations, save for later. | MVP |
@@ -193,7 +193,7 @@ Schema in `packages/db/src/schema/study.ts`; procedures in `packages/api/src/rou
 
 **Expiry:** a session expires at the end of the learner's local day; unanswered cards are dropped, so new words stay new and due words stay due.
 
-**Accounts:** when an anonymous learner signs up or signs in, `moveLearnerData` (`packages/db/src/learner.ts`, called from Better Auth's `onLinkAccount`) moves their study data to the account before the anonymous user is deleted. For a word both have studied, the more recently reviewed state wins. The "merge?" prompt in product spec §7.9 is a client decision for M6; the server always merges.
+**Accounts:** there are no guest accounts (removed 17 Oct 2026). Web sends *Start learning* to sign-up and then onboarding; native asks the onboarding questions first and creates the account just before the paywall and the first round.
 
 ### Testing
 

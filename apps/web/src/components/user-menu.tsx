@@ -33,22 +33,6 @@ export default function UserMenu() {
     );
   }
 
-  // A guest keeps their progress by creating an account (it moves over).
-  if (session.user.isAnonymous) {
-    return (
-      <Button
-        nativeButton={false}
-        render={<Link search={{ mode: "signup" }} to="/login" />}
-        className="rounded-full"
-        size="sm"
-        variant="outline"
-      >
-        <span className="sm:hidden">Save progress</span>
-        <span className="hidden sm:inline">Save your progress</span>
-      </Button>
-    );
-  }
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="outline" />}>

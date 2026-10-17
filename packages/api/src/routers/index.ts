@@ -37,7 +37,6 @@ export const appRouter = {
     email: context.session.user.email,
     id: context.session.user.id,
     isAdmin: context.session.user.role === "admin",
-    isAnonymous: context.session.user.isAnonymous ?? false,
     name: context.session.user.name,
   })),
   practice: practiceRouter,

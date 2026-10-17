@@ -1,10 +1,9 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { expo } from "@better-auth/expo";
 import type { Database } from "@rooted-ru/db";
-import { moveLearnerData } from "@rooted-ru/db/learner";
 import * as schema from "@rooted-ru/db/schema/auth";
 import { betterAuth } from "better-auth";
-import { admin, anonymous } from "better-auth/plugins";
+import { admin } from "better-auth/plugins";
 
 import { resetPasswordEmail, verifyEmail } from "./emails";
 import type { SendEmail } from "./emails";
@@ -101,18 +100,6 @@ export function createAuth(
       : {}),
     plugins: [
       expo(),
-      // Learners can start without an account. When they sign up or sign in,
-      // Better Auth links the anonymous user to the account and then deletes
-      // it, so its learning data is moved across first.
-      anonymous({
-        onLinkAccount: async ({ anonymousUser, newUser }) => {
-          await moveLearnerData(
-            database,
-            anonymousUser.user.id,
-            newUser.user.id
-          );
-        },
-      }),
       admin(),
       // Stripe checkout, portal and webhook on stages with Stripe keys.
       ...stripePlugins(env, database),
@@ -127,10 +114,9 @@ export function createAuth(
       ...DEFAULT_RATE_LIMIT,
     },
     secret: env.BETTER_AUTH_SECRET,
-    // A guest has no password to sign back in with, so a lapsed session
-    // would strand their progress (spec §7.9: an expired session never
-    // wipes it). Sessions last a year and renew daily while in use; a
-    // learner can end any of them from Settings, Devices.
+    // Sessions last a year and renew daily while in use, so a daily learner
+    // is never asked to sign in again; a learner can end any of them from
+    // Settings, Devices.
     session: {
       expiresIn: SESSION_DAYS * DAY_SECONDS,
       updateAge: DAY_SECONDS,

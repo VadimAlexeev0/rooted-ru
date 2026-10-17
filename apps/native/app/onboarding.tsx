@@ -22,7 +22,14 @@ import {
 import type { LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { BackHandler, Pressable, Text, TextInput, View } from "react-native";
+import {
+  BackHandler,
+  Linking,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
@@ -60,6 +67,7 @@ import {
 } from "@/lib/reminders";
 import type { ReminderTime } from "@/lib/reminders";
 import { startRound } from "@/lib/round";
+import { ENV } from "@/src/env";
 import { client, orpc, queryClient, timeZone } from "@/utils/orpc";
 
 type Cyrillic = "yes" | "little" | "no";
@@ -74,6 +82,7 @@ const STEPS = [
   "plan",
   "pledge",
   "reminder",
+  "account",
   "premium",
   "build",
 ] as const;
@@ -102,6 +111,9 @@ interface Answers {
   reminder: ReminderTime | null;
   /** Skipped the questions: keep the defaults. */
   skipped: boolean;
+  /** The new account's sign-in, held only until it's created. */
+  email: string;
+  password: string;
 }
 
 interface Choice<T extends string | number> {
@@ -283,17 +295,13 @@ type Built =
     };
 
 /**
- * Creates the learner (anonymously, if they're new), saves the answers and
- * fetches the first round's deck. Nothing touches the server before this, so
- * leaving onboarding halfway leaves nothing behind.
+ * Saves the answers to the learner's new account and fetches the first
+ * round's deck. Only the account step touches the server before this.
  */
 async function finish(answers: Answers): Promise<Built> {
   const { data } = await authClient.getSession();
   if (!data) {
-    const signedIn = await authClient.signIn.anonymous();
-    if (signedIn.error) {
-      return { status: "failed" };
-    }
+    return { status: "failed" };
   }
   const name = answers.name.trim();
   if (name) {
@@ -705,10 +713,126 @@ function reminderStep(props: StepProps): StepView {
   };
 }
 
+const MIN_PASSWORD = 8;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
+
+/** Creates the account, signed in at once; the questions so far ride along. */
+function AccountContinue({ answers, name, next, update }: StepProps) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const email = answers.email.trim();
+  const ready = EMAIL.test(email) && answers.password.length >= MIN_PASSWORD;
+  const onPress = async () => {
+    setBusy(true);
+    const { error } = await authClient.signUp.email({
+      // The emailed confirmation link opens the website.
+      callbackURL: `${ENV.EXPO_PUBLIC_SITE_URL}/today`,
+      email,
+      name: name || email.split("@")[0] || "Learner",
+      password: answers.password,
+    });
+    setBusy(false);
+    if (error) {
+      toast.show({
+        label: error.message || "Couldn’t create your account",
+        variant: "danger",
+      });
+      return;
+    }
+    update({ password: "" });
+    analytics.track("account_created", { from: "onboarding" });
+    next();
+  };
+  return (
+    <View className="gap-3">
+      <BigButton
+        isDisabled={!ready}
+        isLoading={busy}
+        label="Create account"
+        onPress={onPress}
+      />
+      <Text className="text-muted-foreground text-center font-sans text-[13px] leading-[18px]">
+        By creating an account you agree to the{" "}
+        <Text
+          accessibilityRole="link"
+          className="text-primary font-sans-medium"
+          onPress={() => Linking.openURL(`${ENV.EXPO_PUBLIC_SITE_URL}/terms`)}
+        >
+          Terms
+        </Text>{" "}
+        and{" "}
+        <Text
+          accessibilityRole="link"
+          className="text-primary font-sans-medium"
+          onPress={() => Linking.openURL(`${ENV.EXPO_PUBLIC_SITE_URL}/privacy`)}
+        >
+          Privacy policy
+        </Text>
+        .
+      </Text>
+    </View>
+  );
+}
+
+const FIELD =
+  "bg-card text-foreground h-[60px] rounded-[18px] px-5 font-sans text-[18px]";
+
+function accountStep(props: StepProps): StepView {
+  const { answers, name, update } = props;
+  return {
+    body: (
+      <>
+        <Heading
+          hint="Your words and your plan, kept on every device and on the web."
+          title={name ? `Save your plan, ${name}` : "Save your plan"}
+        />
+        <View className="gap-3">
+          <TextInput
+            accessibilityLabel="Email"
+            autoCapitalize="none"
+            autoComplete="email"
+            className={FIELD}
+            inputMode="email"
+            keyboardType="email-address"
+            onChangeText={(value) => update({ email: value })}
+            placeholder="Email"
+            placeholderTextColorClassName="accent-muted-foreground"
+            returnKeyType="next"
+            textContentType="emailAddress"
+            value={answers.email}
+          />
+          <TextInput
+            accessibilityLabel="Password"
+            autoComplete="new-password"
+            className={FIELD}
+            onChangeText={(value) => update({ password: value })}
+            placeholder="Password, at least 8 characters"
+            placeholderTextColorClassName="accent-muted-foreground"
+            secureTextEntry
+            textContentType="newPassword"
+            value={answers.password}
+          />
+        </View>
+        <Pressable
+          accessibilityRole="link"
+          className="self-start py-1"
+          onPress={() => router.push("/login")}
+        >
+          <Text className="text-primary font-sans-medium text-[15px]">
+            I already have an account
+          </Text>
+        </Pressable>
+      </>
+    ),
+    footer: <AccountContinue {...props} />,
+  };
+}
+
 const QUESTION_VIEWS: Record<
   Exclude<Step, "premium" | "build">,
   (props: StepProps) => StepView
 > = {
+  account: accountStep,
   cyrillic: cyrillicStep,
   level: levelStep,
   motivation: motivationStep,
@@ -798,8 +922,10 @@ function buildStep(
 
 const EMPTY: Answers = {
   cyrillic: null,
+  email: "",
   motivation: null,
   name: "",
+  password: "",
   pledged: false,
   // Evening is when most people have a spare five minutes.
   reminder: REMINDER_PRESETS[2]?.time ?? null,
@@ -910,9 +1036,9 @@ function TopBar({
 
 /**
  * Onboarding (product spec §7.1, redesigned 15 Oct 2026): a few personal
- * questions, a plan and a pledge, a reminder, Premium, then the first round.
- * Nothing reaches the server until the end, and the first round follows
- * without passing through an empty Today.
+ * questions, a plan and a pledge, a reminder, the account, Premium, then the
+ * first round. The answers reach the server at the end, and the first round
+ * follows without passing through an empty Today.
  */
 export default function Onboarding() {
   const insets = useSafeAreaInsets();
@@ -920,6 +1046,16 @@ export default function Onboarding() {
   const [answers, setAnswers] = useState<Answers>(EMPTY);
   const [built, setBuilt] = useState<Built>({ status: "working" });
   const step: Step = STEPS[index] ?? "name";
+  const { data: session } = authClient.useSession();
+  const signedIn = Boolean(session);
+
+  // A learner who already has an account (signed in, then onboarding)
+  // skips making one.
+  useEffect(() => {
+    if (step === "account" && signedIn) {
+      forward();
+    }
+  }, [forward, signedIn, step]);
 
   const update = useCallback(
     (patch: Partial<Answers>) =>
@@ -1008,7 +1144,7 @@ export default function Onboarding() {
           onBack={back}
           onSkip={() => {
             update({ skipped: true });
-            go("premium");
+            go(signedIn ? "premium" : "account");
           }}
         />
         <Animated.ScrollView

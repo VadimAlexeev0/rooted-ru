@@ -7,8 +7,8 @@ import { BigButton } from "@/components/ui/big-button";
 import { RootFamily } from "@/components/welcome/root-family";
 
 /**
- * Welcome (product spec §7.1): studying within a minute, no account needed.
- * Onboarding creates the (anonymous) learner at its end, not here.
+ * Welcome (product spec §7.1): a few questions, an account, then the first
+ * round. Onboarding creates the account near its end, not here.
  */
 const start = () => {
   router.push("/onboarding");
@@ -39,7 +39,7 @@ export default function Welcome() {
         />
         <View className="flex-row items-center justify-between">
           <Text className="text-muted-foreground font-sans text-sm">
-            No account needed.
+            Free to start.
           </Text>
           <Link className="text-primary font-sans-medium text-sm" href="/login">
             I have an account

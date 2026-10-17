@@ -25,7 +25,7 @@ const CONTACT = "privacy@rootedrussian.com";
 const SECTIONS: LegalSection[] = [
   {
     body: [
-      "Your account: your email address, the name you give, and a hashed password. If you study as a guest, there is only a random id.",
+      "Your account: your email address, the name you give, and a hashed password.",
       "Your study: every answer you give, each word’s schedule, saved words, your settings and level, and any word reports you send.",
       "Sign-ins: the IP address and browser or device of each signed-in session, so you stay signed in and can see your devices in Settings.",
     ],
@@ -61,7 +61,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     body: [
-      "Delete account, in Settings, removes your account and all of your study at once, guests included. Nothing is kept afterwards apart from short-lived server logs at Cloudflare.",
+      "Delete account, in Settings, removes your account and all of your study at once. Nothing is kept afterwards apart from short-lived server logs at Cloudflare.",
       "Download my data, in Settings, saves a copy of everything above as a JSON file: your account, settings, every word's schedule, your answers, saved words and reports.",
       `Any question about your data: ${CONTACT}.`,
     ],
@@ -79,7 +79,7 @@ const SECTIONS: LegalSection[] = [
 function Privacy() {
   return (
     <LegalPage
-      intro="What Rooted Russian keeps about you, and why. Last updated 16 October 2026."
+      intro="What Rooted Russian keeps about you, and why. Last updated 17 October 2026."
       sections={SECTIONS}
       title="Privacy"
     />

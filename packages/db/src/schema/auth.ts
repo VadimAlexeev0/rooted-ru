@@ -14,7 +14,6 @@ export const user = sqliteTable("user", {
     .notNull(),
   id: text("id").primaryKey(),
   image: text("image"),
-  isAnonymous: integer("is_anonymous", { mode: "boolean" }).default(false),
   name: text("name").notNull(),
   role: text("role"),
   /** The learner's Stripe customer, set at their first checkout. */

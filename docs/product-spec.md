@@ -204,14 +204,14 @@ Wireframe-level descriptions. The [clickable prototype](https://claude.ai/artifa
 
 ### 7.1 Welcome and onboarding (MVP)
 
-Goal: studying within 60 seconds, no account needed.
+Goal: studying within a couple of minutes, with an account from the start (decided 17 Oct 2026; there are no guest accounts).
 
 1. **Welcome.** Wordmark, one line ("A few minutes a day, and the words stay."), *Start learning*, and a small *I have an account* link.
 2. **Cyrillic.** "Can you read Cyrillic?" *Yes* / *A little* / *Not yet*. *Not yet* opens the alphabet primer (§7.1.1) before the first session.
 3. **Starting point.** "How much Russian do you know?" *None* / *Some basics* / *I can hold a conversation*. This only seeds the level estimate, which corrects itself within a session or two.
 4. **Daily goal.** 1, 2 or 3 sessions a day, with *Skip* (keeps 1).
-5. **First session** starts straight away, anonymously.
-6. After the first session's end screen: the **Save your progress** sheet (§7.9), dismissible.
+5. **Account.** Email and password (native: after the questions; web: before them).
+6. **First session** starts straight away.
 
 Notifications permission (native) is asked after the second finished session, not during onboarding, with a reminder time picker.
 
@@ -278,18 +278,17 @@ Reachable from search, session end, Today, Progress and the *i* button on a reve
 
 ### 7.8 Profile and settings
 
-MVP: account status (anonymous or signed in), *Save your progress* if anonymous, appearance (system, light, dark), session length, daily goal, audio autoplay, reminder time (native), sign out, delete account.
+MVP: the signed-in account, appearance (system, light, dark), session length, daily goal, audio autoplay, reminder time (native), sign out, delete account.
 
 v1 adds: **target recall** (80–95%, Default 90%, explained as "Higher means more reviews and fewer forgotten words"), type answers, listen cards, reset level estimate, alphabet primer, subscription management.
 
-**Delete account** (required before native release) explains that learning data is deleted too, asks for confirmation by typing DELETE, and works for anonymous users as well.
+**Delete account** (required before native release) explains that learning data is deleted too, asks for confirmation by typing DELETE.
 
 ### 7.9 Accounts (MVP)
 
-- Everyone starts anonymous. Progress is real from the first answer.
-- **Save your progress** sheet: *Continue with Apple*, *Continue with Google*, *Use email*. Linking keeps all progress (Better Auth anonymous linking).
-- **Sign in** offers the same three options. Signing in on a device that has anonymous progress asks whether to merge it into the account (Default: yes).
-- An expired or invalid session never wipes local progress or silently signs out an anonymous learner. The app shows "Reconnect" and keeps the anonymous identity until the learner chooses otherwise.
+- Every learner has an account, made during onboarding. There are no guest accounts (decided 17 Oct 2026).
+- **Create account** and **Sign in** offer email now; *Continue with Apple* and *Continue with Google* join them when social sign-in lands.
+- An expired or invalid session never wipes progress: it lives on the server, so signing back in restores it.
 - **Social sign-in (Default):** Apple and Google in MVP. Apple is required on iOS once any third-party sign-in is offered.
 
 ### 7.10 Practice (v1)

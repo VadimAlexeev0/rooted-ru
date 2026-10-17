@@ -48,9 +48,8 @@ function Login() {
           />
           <p className="text-muted-foreground max-w-sm text-[17px]/[26px]">
             <span lang="ru">Ко́рень</span> is Russian for root. An account keeps
-            every word you’ve studied, and when each one is due, on any device.
-            If you started without one, your progress moves across when you
-            create it.
+            every word you’ve studied, and when each one is due, on the web and
+            in the app.
           </p>
         </div>
         <div className="border-primary/35 sm:col-span-5 sm:col-start-8 sm:border-l sm:pl-10">

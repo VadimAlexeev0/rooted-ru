@@ -72,7 +72,6 @@ function Actions({
     id: string;
     role: string | null;
     banned: boolean | null;
-    isAnonymous: boolean | null;
   };
   premiumGranted: boolean;
 }) {
@@ -101,16 +100,14 @@ function Actions({
   return (
     <>
       <PremiumAction granted={premiumGranted} userId={user.id} />
-      {user.isAnonymous ? null : (
-        <Button
-          disabled={run.isPending}
-          onClick={() => run.mutate(user.role === "admin" ? "user" : "admin")}
-          size="sm"
-          variant="outline"
-        >
-          {user.role === "admin" ? "Remove admin" : "Make admin"}
-        </Button>
-      )}
+      <Button
+        disabled={run.isPending}
+        onClick={() => run.mutate(user.role === "admin" ? "user" : "admin")}
+        size="sm"
+        variant="outline"
+      >
+        {user.role === "admin" ? "Remove admin" : "Make admin"}
+      </Button>
       <Button
         disabled={run.isPending}
         onClick={() => run.mutate(user.banned ? "unban" : "ban")}
@@ -140,10 +137,9 @@ function Learner() {
       }
       title={
         <span className="grid">
-          {user.isAnonymous ? "Guest" : user.name || user.email}
+          {user.name || user.email}
           <span className="text-muted-foreground text-sm font-normal">
-            {user.isAnonymous ? "No account" : user.email} · joined{" "}
-            {DATE.format(user.createdAt)}
+            {user.email} · joined {DATE.format(user.createdAt)}
             {user.role === "admin" ? " · admin" : ""}
             {data.premium.premium ? ` · premium (${data.premium.source})` : ""}
             {user.banned ? " · banned" : ""}

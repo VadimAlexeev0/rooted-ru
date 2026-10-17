@@ -24,7 +24,6 @@ export async function listReports(
         note: wordReport.note,
         reason: wordReport.reason,
         reporter: user.name,
-        reporterAnonymous: user.isAnonymous,
         resolvedAt: wordReport.resolvedAt,
         slug: word.slug,
         status: wordReport.status,

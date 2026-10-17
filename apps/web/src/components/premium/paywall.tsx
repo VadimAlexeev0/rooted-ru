@@ -11,14 +11,12 @@ import { Button } from "@rooted-ru/ui/components/button";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { cn } from "@rooted-ru/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { Ear, LayoutGrid, Leaf, Shuffle, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { analytics } from "@/lib/analytics";
-import { authClient } from "@/lib/auth-client";
 import { startCheckout } from "@/lib/billing";
 import { orpc } from "@/utils/orpc";
 
@@ -139,8 +137,6 @@ export function Paywall({
 }) {
   const [plan, setPlan] = useState<PlanId>("yearly");
   const [busy, setBusy] = useState(false);
-  const navigate = useNavigate();
-  const { data: session } = authClient.useSession();
   const { data: status } = useQuery(orpc.billing.status.queryOptions());
   // A learner who had Premium before (any store) subscribes without a trial.
   const trial = status?.trialAvailable !== false;
@@ -156,15 +152,6 @@ export function Paywall({
         description: "We’ll let you know the moment it’s ready.",
       });
       onClose();
-      return;
-    }
-    // Premium belongs to an account, so it follows the learner to every
-    // device. A guest's progress moves across when they create one.
-    if (session?.user.isAnonymous) {
-      toast("Create an account first", {
-        description: "Premium stays with your account on every device.",
-      });
-      navigate({ search: { mode: "signup" }, to: "/login" });
       return;
     }
     setBusy(true);

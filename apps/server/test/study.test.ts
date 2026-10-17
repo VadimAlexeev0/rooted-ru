@@ -4,6 +4,8 @@ import { buildSeedSql } from "@rooted-ru/seed/sql";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { signUp } from "./accounts";
+
 // Study API against a local D1 with the real migrations (plan §5 testing):
 // abandoned sessions, double submits, concurrent starts, undo, and a learner
 // with 800+ studied words still getting new ones.
@@ -59,7 +61,7 @@ const cookieOf = (response: Response) =>
     .join("; ");
 
 async function newLearner(): Promise<string> {
-  const response = await post("/api/auth/sign-in/anonymous", {}, "");
+  const response = await signUp();
   expect(response.status).toBe(200);
   return cookieOf(response);
 }
@@ -589,47 +591,6 @@ describe("scheduling", () => {
       .all<{ word_id: number }>();
     const studiedIds = new Set(studied.results.map((row) => row.word_id));
     expect(intros.some((card) => studiedIds.has(card.wordId))).toBe(false);
-  });
-});
-
-describe("accounts", () => {
-  it("keep anonymous progress when the learner signs up", async () => {
-    const cookie = await newLearner();
-    const anonymousId = await userIdOf(cookie);
-    let session = await start(cookie);
-    for (;;) {
-      // oxlint-disable-next-line no-await-in-loop -- cards go in order
-      const { card } = await answerNext(cookie, session);
-      if (card.prompt === "check") {
-        break;
-      }
-      // oxlint-disable-next-line no-await-in-loop
-      session = await reload(cookie, session);
-    }
-    expect(await stateCount(anonymousId)).toBe(1);
-    const saved = session.words[0]?.id;
-    await call(cookie, "words/save", { saved: true, wordId: saved });
-
-    const signUp = await post(
-      "/api/auth/sign-up/email",
-      {
-        email: `learner-${crypto.randomUUID()}@example.com`,
-        name: "Learner",
-        password: "correct horse battery staple",
-      },
-      cookie
-    );
-    expect(signUp.status).toBe(200);
-    const account = cookieOf(signUp);
-    const accountId = await userIdOf(account);
-    expect(accountId).not.toBe(anonymousId);
-    expect(await stateCount(accountId)).toBe(1);
-    const resumed = await call<Session>(account, "study/session", {
-      sessionId: session.id,
-    });
-    expect(resumed.id).toBe(session.id);
-    const savedAfter = await call<{ id: number }[]>(account, "words/saved", {});
-    expect(savedAfter.map((w) => w.id)).toContain(saved);
   });
 });
 

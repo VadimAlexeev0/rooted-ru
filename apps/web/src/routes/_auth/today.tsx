@@ -16,7 +16,6 @@ import { PageHeader } from "@/components/page-header";
 import { Sparkline } from "@/components/progress/charts";
 import { StageGlyph } from "@/components/stage-glyph";
 import { StreakDots } from "@/components/streak-dots";
-import { authClient } from "@/lib/auth-client";
 import { newRound } from "@/lib/round";
 import { orpc, timeZone } from "@/utils/orpc";
 
@@ -181,8 +180,6 @@ function Today() {
   const { data } = today;
   const profile = useQuery(orpc.profile.get.queryOptions());
   const navigate = useNavigate();
-  const { data: session } = authClient.useSession();
-  const isGuest = session?.user.isAnonymous === true;
 
   // A learner who hasn't studied or answered the onboarding questions yet
   // gets them first (product spec §7.1).
@@ -295,18 +292,6 @@ function Today() {
                 to="/words/$slug"
               />
             ))}
-          </ListGroup>
-        ) : null}
-
-        {isGuest && data.studiedWords > 0 ? (
-          <ListGroup footer="An account keeps your words on every device.">
-            <ListRow
-              chevron
-              label="Save your progress"
-              search={{ mode: "signup" }}
-              to="/login"
-              tone="primary"
-            />
           </ListGroup>
         ) : null}
       </div>

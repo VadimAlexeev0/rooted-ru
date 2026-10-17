@@ -63,12 +63,8 @@ function Overview() {
           </section>
           <section className="grid gap-2">
             <h2 className="text-sm font-medium">Learners</h2>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               <Stat label="Learners" value={data.learners.total} />
-              <Stat
-                label="Without an account"
-                value={data.learners.anonymous}
-              />
               <Stat
                 label="Active this week"
                 value={data.learners.activeThisWeek}

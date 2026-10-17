@@ -213,7 +213,7 @@ The full checklist is in [release.md](release.md). In short:
 - **Sign in with Apple and Google.** Optional. Each needs OAuth credentials: an Apple Services ID with a key, and a Google OAuth client.
 - **Contact mailboxes.** `/privacy` lists `privacy@rootedrussian.com` and `/terms` lists `hello@rootedrussian.com`. The domain's mail is on iCloud, so add both as iCloud custom-domain addresses, or give me other addresses. Account email goes out from `noreply@` and needs no mailbox.
 - **Terms.** `/terms` is a plain-language draft that assumes the law of England and Wales and that you run the app yourself. Have it checked before Premium goes on sale; its Premium section must then set out price, renewal, cancellation and refunds.
-- **Year-long guest sessions.** These keep guests from losing their study, at the cost of a lost phone staying signed in for a year.
+- **Year-long sessions.** A daily learner is never asked to sign in again, at the cost of a lost phone staying signed in for a year (end it from Settings, Devices).
 
 ## Optional: GitHub Actions again
 

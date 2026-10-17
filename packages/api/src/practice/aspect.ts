@@ -1,8 +1,9 @@
 import { word, wordRelation } from "@rooted-ru/db/schema/content";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { approvedWord, chunks } from "../study/plan";
+import { chunks } from "../study/plan";
 import type { Ctx, PoolWord } from "./pool";
+import { practiceWord } from "./pool";
 import { choices, shuffled, wordKey } from "./text";
 import type { ChoiceQuestion, PracticeRound } from "./types";
 
@@ -102,7 +103,7 @@ export async function aspectRound(ctx: Ctx): Promise<PracticeRound> {
         .from(wordRelation)
         .innerJoin(
           word,
-          and(eq(word.id, wordRelation.relatedWordId), approvedWord)
+          and(eq(word.id, wordRelation.relatedWordId), practiceWord)
         )
         .where(
           and(
@@ -116,7 +117,7 @@ export async function aspectRound(ctx: Ctx): Promise<PracticeRound> {
   const verbs = await db
     .select({ aspect: word.aspect, id: word.id, lemma: word.lemma })
     .from(word)
-    .where(and(approvedWord, eq(word.pos, "verb")));
+    .where(and(practiceWord, eq(word.pos, "verb")));
   const questions: ChoiceQuestion[] = [];
   for (const head of heads) {
     const question = aspectQuestion(

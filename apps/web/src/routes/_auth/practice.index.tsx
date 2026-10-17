@@ -41,7 +41,7 @@ function PracticeHub() {
             const body = (
               <>
                 <Stressed
-                  className="font-headword text-primary truncate text-[26px]/10"
+                  className="font-headword text-primary text-[26px]/10 text-balance"
                   text={copy.sample}
                 />
                 <span className="grid gap-1">

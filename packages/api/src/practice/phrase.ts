@@ -6,8 +6,8 @@ import {
   caseLike,
   choices,
   findForm,
-  formWith,
   shuffled,
+  soleFormWith,
   tokens,
   withGap,
   wordKey,
@@ -39,7 +39,13 @@ export function phraseQuestion(
   }
   const right = found.token.text;
   const wrong: string[] = [];
-  for (const other of shuffled(others, random)) {
+  // Same gender first, so an adjective's ending doesn't give the answer away.
+  const sameGender = (other: { word: PoolWord }) =>
+    Number(other.word.gender === head.word.gender);
+  const ordered = shuffled(others, random).toSorted(
+    (a, b) => sameGender(b) - sameGender(a)
+  );
+  for (const other of ordered) {
     if (
       other.word.id === head.word.id ||
       other.word.pos !== head.word.pos ||
@@ -50,7 +56,7 @@ export function phraseQuestion(
     ) {
       continue;
     }
-    const form = formWith(other.word.lemma, other.forms, found.tagsets);
+    const form = soleFormWith(other.word.lemma, other.forms, found.tagsets);
     if (form && wordKey(form) !== wordKey(right)) {
       wrong.push(caseLike(form, right));
     }

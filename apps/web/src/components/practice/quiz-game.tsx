@@ -103,6 +103,7 @@ function ChoiceView({
                   !chosen &&
                   "bg-card border-transparent opacity-50"
               )}
+              data-option={index}
               disabled={answered}
               key={option}
               onClick={() => pick(index)}
@@ -144,7 +145,7 @@ function StressView({
     <div className="grid gap-4">
       <div
         aria-label={answered ? undefined : "Letters of the word"}
-        className="font-headword flex flex-wrap justify-center gap-1 py-6 text-[44px]/none sm:text-[56px]/none"
+        className="font-headword flex flex-wrap justify-center py-6 text-[44px]/none sm:text-[56px]/none"
         lang="ru"
         role={answered ? undefined : "group"}
       >
@@ -153,7 +154,7 @@ function StressView({
           const right = question.answers.includes(index);
           if (!vowel) {
             return (
-              <span className="px-0.5 py-2" key={index}>
+              <span className="border-2 border-transparent py-2" key={index}>
                 {letter}
               </span>
             );
@@ -162,9 +163,9 @@ function StressView({
             <button
               aria-label={`${letter}, letter ${index + 1}`}
               className={cn(
-                "focus-visible:ring-ring rounded-lg border-2 px-1.5 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                "focus-visible:ring-ring rounded-lg border-2 px-0.5 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none",
                 !answered &&
-                  "bg-card hover:border-primary/40 border-transparent",
+                  "hover:bg-card hover:border-primary/40 decoration-primary/40 border-transparent underline decoration-2 underline-offset-[10px]",
                 answered && right && "text-stress border-transparent",
                 answered &&
                   picked === index &&
@@ -172,6 +173,7 @@ function StressView({
                   "border-forgot text-forgot",
                 answered && picked !== index && !right && "border-transparent"
               )}
+              data-option={index}
               disabled={answered}
               key={index}
               onClick={() => pick(index)}
@@ -225,6 +227,14 @@ function Feedback({
       {explain ? <p className="text-[15px]">{explain}</p> : null}
     </div>
   );
+}
+
+/** A missed question for the recap: the completed line, or the answer. */
+function recapLine(question: QuizQuestion): string {
+  const answer = answerText(question);
+  return question.kind === "choice" && question.ru.includes(GAP)
+    ? question.ru.replace(GAP, answer)
+    : answer;
 }
 
 export function QuizGame({
@@ -295,7 +305,7 @@ export function QuizGame({
           recap={quizMisses(state).map((miss, index) => ({
             en: miss.en,
             key: `${miss.wordId}-${index}`,
-            ru: answerText(miss),
+            ru: recapLine(miss),
             slug: miss.slug,
           }))}
           title={quizScore(state) === total ? "A clean sweep." : "Round done."}
@@ -312,7 +322,10 @@ export function QuizGame({
       total={total}
     >
       <ModeHeading mode={mode} />
-      <div className="grid flex-1 content-start gap-6" key={state.index}>
+      <div
+        className="grid flex-1 content-start gap-6 lg:flex-none"
+        key={state.index}
+      >
         {question.kind === "choice" ? (
           <ChoiceView picked={state.picked} pick={pick} question={question} />
         ) : (

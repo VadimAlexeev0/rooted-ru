@@ -94,6 +94,30 @@ export function formWith(
   return null;
 }
 
+/**
+ * The word's form for a token that may be read several ways, or null when
+ * the readings disagree: ма́тч is nominative or accusative, and игра́ / игру́
+ * would need to know which.
+ */
+export function soleFormWith(
+  lemma: string,
+  forms: readonly FormRow[],
+  tagsets: readonly (readonly string[])[]
+): string | null {
+  let sole: string | null = null;
+  for (const tags of tagsets) {
+    const form = formWith(lemma, forms, [tags]);
+    if (!form) {
+      continue;
+    }
+    if (sole !== null && wordKey(sole) !== wordKey(form)) {
+      return null;
+    }
+    sole ??= form;
+  }
+  return sole;
+}
+
 /** Copies the capital letter of `like` onto `text`. */
 export function caseLike(text: string, like: string): string {
   const first = like.at(0) ?? "";

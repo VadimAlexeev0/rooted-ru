@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import { aspectQuestion } from "./aspect";
-import { caseForms, caseQuestion, parsePattern, usablePatterns } from "./case";
+import {
+  caseForms,
+  caseQuestion,
+  caseSlots,
+  fitPattern,
+  parsePattern,
+  prepositionBefore,
+  slotQuestion,
+  soleReading,
+  usablePatterns,
+} from "./case";
 import { confusableQuestion } from "./confusable";
 import { genderByEnding, genderNote, genderQuestions } from "./gender";
 import { BOARD_SIZE, matchBoards, rootBoards } from "./match";
@@ -9,7 +19,14 @@ import { phraseQuestion } from "./phrase";
 import type { PoolWord } from "./pool";
 import { stressQuestion } from "./stress";
 import type { FormRow } from "./text";
-import { choices, findForm, formWith, stressTarget, withGap } from "./text";
+import {
+  choices,
+  findForm,
+  formWith,
+  soleFormWith,
+  stressTarget,
+  withGap,
+} from "./text";
 import { GAP } from "./types";
 
 /** A repeatable random source, so every run deals the same question. */
@@ -49,6 +66,21 @@ const brat = table("брат", "бра́та", "бра́ту", "бра́та", "
 const ruka = table("рука́", "руки́", "руке́", "ру́ку", "руко́й", "руке́");
 
 describe("text helpers", () => {
+  it("won't pick a form when the readings disagree", () => {
+    const either = [
+      ["nominative", "singular"],
+      ["accusative", "singular"],
+    ];
+    expect(soleFormWith("рука́", ruka, either)).toBeNull();
+    expect(soleFormWith("брат", brat, [["dative", "singular"]])).toBe("бра́ту");
+    expect(
+      soleFormWith("брат", brat, [
+        ["genitive", "singular"],
+        ["accusative", "singular"],
+      ])
+    ).toBe("бра́та");
+  });
+
   it("finds a word's form in a line, whatever its stress and ё", () => {
     const found = findForm("Это моему́ бра́ту.", "брат", brat);
     expect(found?.token.text).toBe("бра́ту");
@@ -205,6 +237,13 @@ describe("Case trainer", () => {
       slot: "thing",
     });
     expect(parsePattern("быть кем/чем (+ instrumental)")?.slot).toBe("any");
+    expect(parsePattern("получи́ть от кого́ (от + genitive)")).toMatchObject({
+      case: "genitive",
+      ru: "получи́ть от ___",
+    });
+    expect(
+      parsePattern("жить в ми́ре с кем (в + prepositional, с + instrumental)")
+    ).toBeNull();
     expect(parsePattern("something odd")).toBeNull();
     expect(parsePattern("ждать (+ genitive)")).toBeNull();
   });
@@ -246,6 +285,90 @@ describe("Case trainer", () => {
   });
 });
 
+describe("Case trainer collocations", () => {
+  const komanda = table(
+    "кома́нда",
+    "кома́нды",
+    "кома́нде",
+    "кома́нду",
+    "кома́ндой",
+    "кома́нде"
+  );
+  const bolet = word({ id: 1, lemma: "боле́ть", pos: "verb" });
+  const patterns = [
+    "боле́ть чем (+ instrumental)",
+    "боле́ть за кого́ (за + accusative)",
+  ].flatMap((text) => parsePattern(text) ?? []);
+
+  it("fits в, с, к and о to the next word", () => {
+    expect(prepositionBefore("во", "го́род")).toBe("в");
+    expect(prepositionBefore("в", "вто́рник")).toBe("во");
+    expect(prepositionBefore("в", "вы́ход")).toBe("в");
+    expect(prepositionBefore("с", "стола́")).toBe("со");
+    expect(prepositionBefore("о", "о́фисе")).toBe("об");
+    expect(prepositionBefore("за", "стол")).toBe("за");
+    expect(fitPattern("бро́сить во ___", "вы́ход")).toBe("бро́сить в ___");
+  });
+
+  it("finds the noun after the pattern's preposition", () => {
+    const slots = caseSlots(bolet, [], patterns, {
+      en: "to root for the team",
+      ru: "боле́ть за кома́нду",
+    });
+    expect(slots.map((slot) => [slot.pattern.case, slot.token.text])).toEqual([
+      ["instrumental", "за"],
+      ["accusative", "кома́нду"],
+    ]);
+  });
+
+  it("skips a noun form that fits two of the head's cases", () => {
+    const [read, readTo] = [
+      "чита́ть что (+ accusative)",
+      "чита́ть кому́ (+ dative)",
+    ].flatMap((text) => parsePattern(text) ?? []);
+    const mysli = [
+      { form: "мы́сли", tags: ["dative", "singular"], wordId: 9 },
+      { form: "мы́сли", tags: ["accusative", "plural"], wordId: 9 },
+    ];
+    const rivals = ["accusative", "dative"] as const;
+    expect(
+      read && soleReading(mysli, { pattern: read, rivals: [...rivals] })
+    ).toBeNull();
+    expect(
+      readTo &&
+        soleReading(mysli.slice(1), {
+          pattern: read ?? readTo,
+          rivals: [...rivals],
+        })
+    ).toMatchObject({ form: "мы́сли" });
+  });
+
+  it("gaps the noun and offers its other cases", () => {
+    const [, slot] = caseSlots(bolet, [], patterns, {
+      en: "to root for the team",
+      ru: "боле́ть за кома́нду",
+    });
+    const question =
+      slot &&
+      slotQuestion(
+        bolet,
+        slot,
+        { form: "кома́нду", tags: ["accusative", "singular"], wordId: 2 },
+        { gloss: "team", lemma: "кома́нда" },
+        komanda,
+        seeded()
+      );
+    expect(question?.ru).toBe("боле́ть за ___");
+    expect(question?.answers.map((index) => question.options[index])).toEqual([
+      "кома́нду",
+    ]);
+    expect(question?.explain).toBe(
+      "боле́ть за takes the accusative: боле́ть за кома́нду."
+    );
+    expect(question?.options).toHaveLength(4);
+  });
+});
+
 describe("Phrase builder", () => {
   const nouns = [
     {
@@ -265,6 +388,14 @@ describe("Phrase builder", () => {
       forms: table("дом", "до́ма", "до́му", "дом", "до́мом", "до́ме"),
       word: word({ id: 4, lemma: "дом" }),
     },
+    {
+      forms: table("стол", "стола́", "столу́", "стол", "столо́м", "столе́"),
+      word: word({ id: 5, lemma: "стол" }),
+    },
+    {
+      forms: table("сло́во", "сло́ва", "сло́ву", "сло́во", "сло́вом", "сло́ве"),
+      word: word({ id: 6, lemma: "сло́во" }),
+    },
   ];
 
   it("blanks the studied word and offers others in the same form", () => {
@@ -279,6 +410,10 @@ describe("Phrase builder", () => {
     expect(question?.answers.map((index) => question.options[index])).toEqual([
       "реше́ние",
     ]);
+    // реше́ние reads as nominative or accusative, and брат and рука́ differ
+    // between the two, so they can't be offered.
+    expect(question?.options).not.toContain("брат");
+    expect(question?.options).not.toContain("рука́");
   });
 
   it("skips a phrase without the word in it", () => {

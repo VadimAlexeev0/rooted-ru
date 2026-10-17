@@ -139,13 +139,13 @@ function StressView({
   const letters = [...question.text];
   return (
     <View className="gap-4">
-      <View className="flex-row flex-wrap justify-center gap-0.5 py-8">
+      <View className="flex-row flex-wrap justify-center py-8">
         {letters.map((letter, index) => {
           const right = question.answers.includes(index);
           if (!question.vowels.includes(index)) {
             return (
               <Text
-                className="font-headword text-foreground px-0.5 py-2 text-[44px] leading-[56px]"
+                className="font-headword text-foreground py-[10px] text-[44px] leading-[56px]"
                 key={index}
               >
                 {letter}
@@ -157,8 +157,8 @@ function StressView({
               accessibilityLabel={`${letter}, letter ${index + 1}`}
               accessibilityRole="button"
               className={cn(
-                "rounded-[12px] border-2 px-1.5 py-2",
-                !answered && "bg-card border-transparent",
+                "rounded-[12px] border-2 px-0.5 py-2",
+                !answered && "bg-primary/8 border-transparent",
                 answered && right && "border-transparent",
                 answered && picked === index && !right && "border-forgot",
                 answered && picked !== index && !right && "border-transparent"
@@ -229,6 +229,14 @@ function Feedback({
   );
 }
 
+/** A missed question for the recap: the completed line, or the answer. */
+function recapLine(question: QuizQuestion): string {
+  const answer = answerText(question);
+  return question.kind === "choice" && question.ru.includes(GAP)
+    ? question.ru.replace(GAP, answer)
+    : answer;
+}
+
 export function QuizGame({
   again,
   finish,
@@ -266,7 +274,7 @@ export function QuizGame({
           recap={quizMisses(state).map((miss, index) => ({
             en: miss.en,
             key: `${miss.wordId}-${index}`,
-            ru: answerText(miss),
+            ru: recapLine(miss),
             slug: miss.slug,
           }))}
           title={quizScore(state) === total ? "A clean sweep." : "Round done."}

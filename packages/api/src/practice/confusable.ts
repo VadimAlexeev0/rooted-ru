@@ -5,14 +5,14 @@ import { notHiddenSentence } from "../ai/applied";
 import { chunks } from "../study/plan";
 import { enrichmentById } from "./enrichment";
 import type { Ctx, PoolWord } from "./pool";
-import { formsById, wordsById } from "./pool";
+import { formsById, practiceSentence, wordsById } from "./pool";
 import type { FormRow } from "./text";
 import {
   caseLike,
   choices,
   findForm,
-  formWith,
   shuffled,
+  soleFormWith,
   withGap,
   wordKey,
 } from "./text";
@@ -45,7 +45,7 @@ export function confusableQuestion(
     return null;
   }
   const right = found.token.text;
-  const form = formWith(other.lemma, other.forms, found.tagsets);
+  const form = soleFormWith(other.lemma, other.forms, found.tagsets);
   if (!form || wordKey(form) === wordKey(right)) {
     return null;
   }
@@ -107,7 +107,8 @@ export async function confusableRound(ctx: Ctx): Promise<PracticeRound> {
           .where(
             and(
               inArray(sentenceWord.wordId, part),
-              notHiddenSentence(sentenceWord.wordId, sentence.id)
+              notHiddenSentence(sentenceWord.wordId, sentence.id),
+              practiceSentence
             )
           )
           .orderBy(asc(sentence.tokenCount), asc(sentence.id))

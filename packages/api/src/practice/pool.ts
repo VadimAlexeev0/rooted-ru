@@ -1,8 +1,14 @@
 import type { Database } from "@rooted-ru/db";
-import { word, wordForm } from "@rooted-ru/db/schema/content";
+import {
+  sense,
+  sentence,
+  sentenceWord,
+  word,
+  wordForm,
+} from "@rooted-ru/db/schema/content";
 import { userWordState } from "@rooted-ru/db/schema/study";
 import { deriveStage } from "@rooted-ru/study-engine";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import { glossOf } from "../gloss";
 import { approvedWord, chunks } from "../study/plan";
@@ -40,6 +46,20 @@ export interface Ctx {
   pool: PoolWord[];
 }
 
+/**
+ * Approved words that are fine to spring on a learner in a game: none with
+ * a vulgar, offensive or derogatory sense. They can still be studied.
+ */
+const coarse = sql`(${sense.labels} like '%"vulgar"%' or ${sense.labels} like '%"offensive"%' or ${sense.labels} like '%"derogatory"%')`;
+
+export const practiceWord = and(
+  approvedWord,
+  sql`not exists (select 1 from ${sense} where ${sense.wordId} = ${word.id} and ${coarse})`
+);
+
+/** A sentence with none of those words in it. */
+export const practiceSentence = sql`not exists (select 1 from ${sentenceWord} inner join ${sense} on ${sense.wordId} = ${sentenceWord.wordId} where ${sentenceWord.sentenceId} = ${sentence.id} and ${coarse})`;
+
 /** Approved words with their learner gloss, keyed by id. */
 export async function wordsById(
   db: Database,
@@ -59,7 +79,7 @@ export async function wordsById(
           slug: word.slug,
         })
         .from(word)
-        .where(and(inArray(word.id, part), approvedWord))
+        .where(and(inArray(word.id, part), practiceWord))
     )
   );
   return new Map(parts.flat().map((row) => [row.id, row]));

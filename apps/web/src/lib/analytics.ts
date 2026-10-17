@@ -83,7 +83,7 @@ function forgetDevice() {
   }
 }
 
-/** What the consent prompt and Settings show: hidden on the server. */
+/** What the Settings toggle shows: hidden on the server. */
 export function consentSnapshot(): "unasked" | AnalyticsConsent | "off" {
   if (!analyticsEnabled()) {
     return "off";
@@ -124,8 +124,8 @@ export async function setAnalyticsConsent(consent: AnalyticsConsent) {
 /**
  * PostHog on the web. Off (a no-op) during SSR and in builds without
  * VITE_POSTHOG_KEY; otherwise the SDK loads on first use, so it never sits
- * in the main bundle. Until the learner allows it (the consent prompt or
- * Settings), it stores nothing on the device and records nothing.
+ * in the main bundle. Until the learner turns on Help improve Rooted
+ * Russian in Settings, it stores nothing on the device and records nothing.
  */
 export function analytics(): Analytics {
   if (instance) {

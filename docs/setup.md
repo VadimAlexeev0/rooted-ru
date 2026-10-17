@@ -128,7 +128,7 @@ set -a && . packages/infra/.env.prod.local && set +a && pnpm --filter @rooted-ru
    - For store builds, add `"EXPO_PUBLIC_POSTHOG_KEY": "phc_…"` to both profiles in `apps/native/eas.json`.
 4. In the PostHog project settings, turn on session replay, heatmaps, exception autocapture and web vitals, and add `rootedrussian.com` and `dev.rootedrussian.com` as authorized domains.
 
-Without consent, the web app counts events with ids kept in memory: no cookie, nothing in localStorage. A learner who chooses Allow in the one-time prompt, or turns on Session recordings in Settings, also gets a persistent id, session replay (all inputs masked), click autocapture, heatmaps, dead clicks and web vitals. Error tracking, surveys and feature flags work either way. Native sends events, screens, app lifecycle events and errors; its session replay needs the development build.
+Without consent, the web app counts events with ids kept in memory: no cookie, nothing in localStorage. There is no consent banner: it is off by default. A learner who turns on Help improve Rooted Russian in Settings also gets a persistent id, session replay (all inputs masked), click autocapture, heatmaps, dead clicks and web vitals. Error tracking, surveys and feature flags work either way. Native sends events, screens, app lifecycle events and errors; its session replay needs the development build.
 
 Analytics stays off while the key is empty.
 

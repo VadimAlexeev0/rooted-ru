@@ -159,7 +159,7 @@ function ConfirmEmail({ email }: { email: string }) {
   );
 }
 
-/** Changes the answer to the analytics prompt. */
+/** The one analytics choice: off unless the learner turns it on. */
 function Recordings() {
   const consent = useSyncExternalStore(
     subscribeConsent,
@@ -170,10 +170,10 @@ function Recordings() {
     return null;
   }
   return (
-    <ListGroup footer="Shows us where the app gets confusing. Anything you type is hidden, and turning it off clears what this browser kept.">
+    <ListGroup footer="Off unless you turn it on. Shares how screens get used so we can make the app easier. What you type is never included.">
       <ToggleRow
         checked={consent === "granted"}
-        label="Session recordings"
+        label="Help improve Rooted Russian"
         onChange={(on) => {
           void setAnalyticsConsent(on ? "granted" : "denied");
         }}

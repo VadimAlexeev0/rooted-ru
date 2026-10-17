@@ -48,6 +48,17 @@ function LearnIndex() {
             <p className="max-w-2xl leading-relaxed">{entry.description}</p>
           </li>
         ))}
+        <li className="border-primary/35 grid gap-2 border-l pl-6">
+          <h2 className="text-lg font-semibold">
+            <Link className={link} to="/learn/russian-cases">
+              The six Russian cases, the short version
+            </Link>
+          </h2>
+          <p className="max-w-2xl leading-relaxed">
+            What each case does, the question it answers, and one word of each
+            gender in all six, with stress marked.
+          </p>
+        </li>
       </ul>
     </MarketingPage>
   );

@@ -158,6 +158,38 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     updated: "2026-10-17",
   },
   {
+    path: "/learn/is-duolingo-good-for-russian",
+    prerender: true,
+    summary:
+      "What Duolingo's Russian course does well, where it falls short (vocabulary, stress, cases, energy), and who it suits.",
+    title: "Is Duolingo good for learning Russian? An honest review",
+    updated: "2026-10-17",
+  },
+  {
+    path: "/learn/duolingo-energy",
+    prerender: true,
+    summary:
+      "How Duolingo's energy system works and how to keep practising Russian vocabulary for free.",
+    title: "Out of Duolingo energy? How to keep practising Russian",
+    updated: "2026-10-17",
+  },
+  {
+    path: "/learn/finished-duolingo-russian",
+    prerender: true,
+    summary:
+      "A step-by-step plan after the course: find your level, build vocabulary, learn stress and cases, then read and listen.",
+    title: "Finished Duolingo Russian? What to do next",
+    updated: "2026-10-17",
+  },
+  {
+    path: "/learn/russian-cases",
+    prerender: true,
+    summary:
+      "What each Russian case does, the question it answers, and стол, кни́га and окно́ in all six, with stress.",
+    title: "The six Russian cases, the short version",
+    updated: "2026-10-17",
+  },
+  {
     path: "/sources",
     prerender: false,
     summary:

@@ -352,6 +352,10 @@ export const COMPARISONS: readonly Comparison[] = [
       schedule: {
         value: "A lesson path, with practice sessions for review",
       },
+      stress: {
+        value: "Not shown in the Russian course (checked October 2026)",
+        winner: "us",
+      },
       teaches: {
         value: "A full course: words, sentences, listening and speaking",
         winner: "them",

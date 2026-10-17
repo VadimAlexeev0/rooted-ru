@@ -203,6 +203,242 @@ export const GUIDES: readonly Guide[] = [
     title: "Stuck after Duolingo Russian? It’s probably vocabulary",
   },
   {
+    compare: ["duolingo", "memrise"],
+    description:
+      "An honest look at Duolingo’s Russian course: what it does well, where it falls short (vocabulary, stress, cases, energy), and who it suits.",
+    faq: [
+      {
+        answer: [
+          "Unlikely. Learners and reviews describe finishing the Russian course at around A1 to A2. Understanding real Russian takes far more vocabulary, grammar and listening than the course covers.",
+        ],
+        question: "Can you become fluent in Russian with Duolingo alone?",
+      },
+      {
+        answer: [
+          "Its Russian course doesn’t show stress marks (checked by Vadim Alexeev in October 2026), so you have to catch the stress from the audio for every word.",
+        ],
+        question: "Does Duolingo show Russian stress?",
+      },
+      {
+        answer: [
+          "Yes, as a way to start. It’s free, short and gets you into a daily habit. Just don’t expect it to take you far on its own.",
+        ],
+        question: "Is Duolingo worth using for Russian at all?",
+      },
+    ],
+    lede: [
+      "For a first taste of Russian, yes: it’s free to start, the lessons are short, and it gets you into a daily habit. For reaching the point where you understand real Russian, no.",
+      "It teaches a limited set of words, shows no stress marks, explains little of the grammar, and since 2025 rations free practice with energy. If vocabulary is what’s holding you back, a vocabulary app will move you faster.",
+    ],
+    limits:
+      "Rooted Russian isn’t a course either. It teaches the words, not grammar, listening or conversation.",
+    sections: [
+      {
+        id: "does-well",
+        paragraphs: [
+          "Duolingo is free to start and asks for a few minutes a day. It mixes reading, listening and speaking exercises, and its streaks make it easy to keep showing up. For the first weeks of Russian, that’s a real help.",
+        ],
+        title: "What it does well",
+      },
+      {
+        id: "vocabulary",
+        paragraphs: [
+          "The course teaches words through its sentences, and that set is limited. Reviews and learner threads describe finishing at around A1 to A2: able to read simple sentences, lost when a native speaker talks.",
+        ],
+        title: "It doesn’t teach enough words",
+      },
+      {
+        id: "stress",
+        paragraphs: [
+          "The Russian course doesn’t show stress marks (checked by Vadim Alexeev in October 2026). In Russian, unstressed о sounds like а and stress can change the meaning, as in за́мок (castle) and замо́к (lock). Without the mark you have to catch the stress by ear, every time.",
+        ],
+        title: "It doesn’t show stress",
+      },
+      {
+        id: "cases",
+        paragraphs: [
+          "Russian has six cases, and Duolingo teaches them mostly by marking answers wrong. Learners describe picking up the endings by trial and error, without being told why.",
+        ],
+        title: "It explains little grammar",
+      },
+      {
+        id: "game",
+        paragraphs: [
+          "Streaks, leagues and gems keep you opening the app, but they measure activity, not what you remember. Since 2025, free practice runs on energy that drains with every exercise, right or wrong, and runs out after a few lessons.",
+        ],
+        title: "The game gets in the way",
+      },
+    ],
+    slug: "is-duolingo-good-for-russian",
+    solution: [
+      "About 5,000 of the most common Russian words, most common first, starting from your level.",
+      "A stress mark on every word, and audio generated from the stress-marked text.",
+      "Each word’s forms, case by case, on its word page.",
+      "Progress you can see per word, Learning to Rooted, instead of points and leagues.",
+      "Unlimited free reviews and new words: no hearts, energy or ads.",
+    ],
+    sources: [
+      {
+        label: "Kaiwa: Duolingo Russian vs real speaking (2026)",
+        url: "https://trykaiwa.com/blog/russian-duolingo-vs-real-speaking-2026",
+      },
+      {
+        label: "LingoDeer: Duolingo Russian review",
+        url: "https://blog.lingodeer.com/duolingo-russian-review/",
+      },
+      {
+        label: "Duolingo wiki: Energy",
+        url: "https://duolingo.fandom.com/wiki/Energy",
+      },
+      {
+        label: "Change.org: Duolingo hearts, not energy",
+        url: "https://www.change.org/p/duolingo-hearts-not-energy",
+      },
+    ],
+    title: "Is Duolingo good for learning Russian? An honest review",
+  },
+  {
+    compare: ["duolingo", "clozemaster"],
+    description:
+      "How Duolingo’s energy system works, why free practice runs out after a few lessons, and how to keep practising Russian without paying.",
+    faq: [
+      {
+        answer: [
+          "Energy refills over time. You can top it up by watching ads or spending gems (checked by Vadim Alexeev in October 2026), and Duolingo’s paid plan, Super, removes the limit.",
+        ],
+        question: "How do I get Duolingo energy back?",
+      },
+      {
+        answer: [
+          "Reviews and new words in Rooted Russian are free and unlimited. Premium adds extras like practice games and every Explore set, but core study is never limited.",
+        ],
+        question: "Is Rooted Russian limited on the free plan?",
+      },
+    ],
+    lede: [
+      "Since 2025, Duolingo’s free plan runs on energy: every exercise uses some, right or wrong, and a full bar lasts only a few lessons. When it’s gone, you wait, watch ads, spend gems or pay for Super.",
+      "To keep practising Russian vocabulary for free, Rooted Russian has no hearts, energy or ads: reviews and new words are unlimited.",
+    ],
+    limits:
+      "Rooted Russian practises vocabulary, not Duolingo’s mix of sentences, listening and speaking.",
+    sections: [
+      {
+        id: "how-energy-works",
+        paragraphs: [
+          "Energy replaced hearts for many accounts in 2025. Hearts were lost only on mistakes; energy drains on every exercise, so even perfect lessons use it up. Learners report a bar of about 25 units.",
+          "The change wasn’t popular. A petition asking Duolingo to drop it gathered almost 3,000 signatures, and the fan wiki records it as widely seen as a push toward Super. The rollout has been uneven, so some accounts still have hearts.",
+        ],
+        title: "How Duolingo energy works",
+      },
+      {
+        id: "keep-practising",
+        paragraphs: [
+          "Running out of energy is a good moment to work on what Duolingo covers least: vocabulary. Every word you know makes the next lesson easier.",
+        ],
+        title: "Keep practising when it runs out",
+      },
+    ],
+    slug: "duolingo-energy",
+    solution: [
+      "Unlimited reviews and new words on the free plan, every day.",
+      "No hearts, energy, gems or ads.",
+      "Rounds of 10, 20 or 40 cards, so a few minutes still counts.",
+      "If you stop paying for Premium, you keep every word and keep studying.",
+    ],
+    sources: [
+      {
+        label: "Duolingo wiki: Energy",
+        url: "https://duolingo.fandom.com/wiki/Energy",
+      },
+      {
+        label: "Change.org: Duolingo hearts, not energy",
+        url: "https://www.change.org/p/duolingo-hearts-not-energy",
+      },
+      {
+        label: "Android Authority: quitting Duolingo over energy",
+        url: "https://www.androidauthority.com/quitting-duolingo-energy-system-3599842/",
+      },
+    ],
+    title: "Out of Duolingo energy? How to keep practising Russian",
+  },
+  {
+    compare: ["duolingo", "clozemaster", "anki"],
+    description:
+      "Finished Duolingo’s Russian course? A step-by-step plan for what to do next: find your level, build vocabulary, learn stress and the cases, then read and listen.",
+    faq: [
+      {
+        answer: [
+          "Learners and reviews put it at around A1 to A2: simple sentences, but not real conversation or native-speed listening.",
+        ],
+        question: "What level is the end of Duolingo Russian?",
+      },
+      {
+        answer: [
+          "Vocabulary, for most learners. It’s the biggest gap between finishing the course and understanding real Russian.",
+        ],
+        question: "What should I focus on first?",
+      },
+    ],
+    lede: [
+      "Finishing Duolingo’s Russian course usually leaves you around A1 to A2. The next step is vocabulary: most of what you can’t understand yet is words you don’t know.",
+      "Find out how many of the most common words you know, fill the gap most common first with their stress, then add the cases and real listening.",
+    ],
+    limits:
+      "Rooted Russian covers the vocabulary steps. Grammar, listening and speaking need other practice.",
+    sections: [
+      {
+        id: "step-1",
+        paragraphs: [
+          "Start with a measure, not a guess. Rooted Russian works out your level from your first answers and shows it as roughly how many of the most common words you know, such as “You know roughly the top 1,500 words”.",
+        ],
+        title: "1. Find out how many words you know",
+      },
+      {
+        id: "step-2",
+        paragraphs: [
+          "Learn the most common words you don’t know yet, in order of frequency. A few minutes a day, on a spaced repetition schedule, adds words steadily without a pile of reviews.",
+        ],
+        title: "2. Fill the vocabulary gap, most common first",
+      },
+      {
+        id: "step-3",
+        paragraphs: [
+          "Learn each word with its stress mark and its sound. Duolingo’s Russian course doesn’t show stress, so words you learned there may need their stress checked.",
+        ],
+        title: "3. Learn the stress of every word",
+      },
+      {
+        id: "step-4",
+        paragraphs: [
+          "Get the six cases straight: what each one does and what its endings look like. Endings are much easier to notice on words you already know well.",
+        ],
+        title: "4. Get the cases straight",
+      },
+      {
+        id: "step-5",
+        paragraphs: [
+          "Read and listen to real Russian a little every day, at a level where you know most of the words. Each word you learn makes more of it make sense.",
+        ],
+        title: "5. Read and listen every day",
+      },
+    ],
+    slug: "finished-duolingo-russian",
+    solution: [
+      "A level estimate from your answers: no placement test.",
+      "About 5,000 of the most common words, starting just beyond what you know.",
+      "Stress marks and audio on every word.",
+      "Each word’s case forms on its word page.",
+      "FSRS scheduling in rounds of 10, 20 or 40 cards.",
+    ],
+    sources: [
+      {
+        label: "Kaiwa: Duolingo Russian vs real speaking (2026)",
+        url: "https://trykaiwa.com/blog/russian-duolingo-vs-real-speaking-2026",
+      },
+    ],
+    title: "Finished Duolingo Russian? What to do next",
+  },
+  {
     compare: ["memrise", "clozemaster"],
     description:
       "Learn the most common Russian words first. Why frequency beats topic lists, what a good frequency list leaves out, and how Rooted Russian builds its 5,000 words.",

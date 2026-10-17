@@ -2,6 +2,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { MarketingPage, Section } from "@/components/marketing/marketing-page";
 import { PickList, pickListData } from "@/components/marketing/pick-list";
+import { GUIDES } from "@/content/guides";
 import { PICKS } from "@/content/picks";
 import { marketingHead, publicPage } from "@/lib/page-head";
 
@@ -81,6 +82,32 @@ function DuolingoAlternatives() {
           compares them row by row.
         </p>
       </Section>
+
+      <nav aria-labelledby="guides" className="grid gap-3">
+        <h2 className="text-lg font-semibold" id="guides">
+          Guides for Duolingo learners
+        </h2>
+        <ul className="grid gap-1">
+          {GUIDES.filter((item) => item.compare.includes("duolingo")).map(
+            (item) => (
+              <li key={item.slug}>
+                <Link
+                  className={link}
+                  params={{ slug: item.slug }}
+                  to="/learn/$slug"
+                >
+                  {item.title}
+                </Link>
+              </li>
+            )
+          )}
+          <li>
+            <Link className={link} to="/learn/russian-cases">
+              The six Russian cases, the short version
+            </Link>
+          </li>
+        </ul>
+      </nav>
     </MarketingPage>
   );
 }

@@ -150,6 +150,15 @@ export function buildSeedSql(
       `INSERT INTO content_source (id, name, url, licence, licence_url, attribution, position) VALUES ${values} ON CONFLICT(id) DO UPDATE SET name = excluded.name, url = excluded.url, licence = excluded.licence, licence_url = excluded.licence_url, attribution = excluded.attribution, position = excluded.position;`
   );
 
+  // A word whose slug now names another Wiktionary entry (спешить: the
+  // common 'to hurry' in place of 'to dismount') loses its AI output, which
+  // was written for the old entry; the next run with "only new" redoes it.
+  many(
+    content.words.map((w) => [slugOf(w.key), w.sourceRef]),
+    (values) =>
+      `UPDATE word_enrichment SET current = 0 WHERE current = 1 AND word_id IN (SELECT w.id FROM word w JOIN (VALUES ${values}) v ON w.slug = v.column1 WHERE w.source_ref IS NOT v.column2 AND w.edited_at IS NULL);`
+  );
+
   // Words.
   many(
     content.words.map((w) => [

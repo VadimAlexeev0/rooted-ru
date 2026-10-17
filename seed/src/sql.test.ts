@@ -155,6 +155,52 @@ describe("buildSeedSql", () => {
     ).toEqual({ n: 2 });
   });
 
+  it("retires AI output when a slug moves to another entry", () => {
+    const db = migratedDb();
+    seed(db, "run-1", true);
+    // Every required column gets a stand-in, so the test outlives schema changes.
+    const filler = (table: string, given: Record<string, string>) => {
+      const columns = all(
+        db,
+        `SELECT name, type FROM pragma_table_info('${table}') WHERE "notnull" = 1 AND dflt_value IS NULL AND pk = 0`
+      ) as { name: string; type: string }[];
+      const values = { ...given };
+      for (const { name, type } of columns) {
+        values[name] ??= type === "INTEGER" ? "0" : "'[]'";
+      }
+      return {
+        names: Object.keys(values).join(", "),
+        values: Object.values(values).join(", "),
+      };
+    };
+    const run = filler("ai_run", {});
+    db.exec(`INSERT INTO ai_run (${run.names}) VALUES (${run.values});`);
+    const enrichment = filler("word_enrichment", {
+      run_id: "r.id",
+      word_id: "w.id",
+    });
+    db.exec(
+      `INSERT INTO word_enrichment (${enrichment.names}) SELECT ${enrichment.values} FROM ai_run r, word w WHERE w.slug IN ('kniga', 'chitat');`
+    );
+    const content = fixtureContent();
+    const kniga = content.words.find((w) => w.bare === "книга");
+    if (kniga) {
+      kniga.sourceRef = "книга#noun-2";
+    }
+    for (const statement of buildSeedSql(content, credits, { run: "run-2" })) {
+      db.exec(statement);
+    }
+    expect(
+      all(
+        db,
+        "SELECT w.slug, e.current FROM word_enrichment e JOIN word w ON w.id = e.word_id ORDER BY w.slug"
+      )
+    ).toEqual([
+      { current: 1, slug: "chitat" },
+      { current: 0, slug: "kniga" },
+    ]);
+  });
+
   it("withdraws pending words that a later build drops", () => {
     const db = migratedDb();
     seed(db, "run-1");

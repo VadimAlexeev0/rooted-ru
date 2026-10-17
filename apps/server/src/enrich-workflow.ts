@@ -23,8 +23,8 @@ import { textModel } from "./text-model";
 // from /admin, so a run survives deploys and restarts and resumes where it
 // stopped. Small runs ask the model directly, a few word batches at a time.
 // Large runs on Claude go through its Message Batches API at half price:
-// slices of requests are sent one after another, with the run's status
-// checked between slices and on every poll, so cancelling stops it.
+// every slice of requests is sent at once and they are polled together, with
+// the run's status checked on every poll, so cancelling stops them all.
 
 export interface EnrichParams {
   runId: number;
@@ -91,56 +91,69 @@ async function direct(context: RunContext): Promise<Status | null> {
   return null;
 }
 
-/** Sends the run as message batches, one slice at a time. */
+/** Sends the run as message batches: every slice at once, polled together. */
 async function viaBatchApi(
   context: RunContext,
   batches: Batches
 ): Promise<Status | null> {
   const { db, runId, step, wordBatches } = context;
+  const status = await step.do("status-submit", () => runStatus(db, runId));
+  if (status !== "running") {
+    return status;
+  }
+  let pending: { batchId: string; first: number; slice: number[][] }[] = [];
   for (let first = 0; first < wordBatches.length; first += BATCH_API_REQUESTS) {
     const slice = wordBatches.slice(first, first + BATCH_API_REQUESTS);
-    // oxlint-disable-next-line no-await-in-loop -- slices run one after another, so a cancelled run stops between them
-    const status = await step.do(`status-${first}`, () => runStatus(db, runId));
-    if (status !== "running") {
-      return status;
-    }
-    // oxlint-disable-next-line no-await-in-loop -- see above
+    // oxlint-disable-next-line no-await-in-loop -- each submit is its own step, so a retry never sends a slice twice
     const batchId = await step.do(`submit-${first}`, () =>
       submitBatch(db, batches, runId, slice, first)
     );
-    for (let poll = 0; ; poll += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- polling waits on purpose
-      await step.sleep(`wait-${first}-${poll}`, pollDelay(poll));
-      // oxlint-disable-next-line no-await-in-loop -- see above
-      const state = await step.do(`poll-${first}-${poll}`, async () => {
-        const current = await runStatus(db, runId);
-        if (current !== "running") {
-          await batches.cancel(batchId);
-          return current ?? "cancelled";
-        }
-        return (await batches.ended(batchId)) ? "ended" : "waiting";
-      });
-      if (state === "ended") {
-        break;
-      }
-      if (state !== "waiting") {
-        return state;
-      }
-      if (poll >= MAX_POLLS) {
-        throw new Error(`message batch ${batchId} did not finish`);
-      }
+    pending.push({ batchId, first, slice });
+  }
+
+  for (let poll = 0; pending.length > 0; poll += 1) {
+    if (poll >= MAX_POLLS) {
+      throw new Error(
+        `message batches ${pending.map((item) => item.batchId).join(", ")} did not finish`
+      );
     }
+    // oxlint-disable-next-line no-await-in-loop -- polling waits on purpose
+    await step.sleep(`wait-${poll}`, pollDelay(poll));
+    const waiting = pending;
     // oxlint-disable-next-line no-await-in-loop -- see above
-    const retry = await step.do(`collect-${first}`, () =>
-      collectBatch(db, batches, runId, batchId, slice, first)
-    );
-    for (const index of retry) {
-      const wordIds = wordBatches[index];
-      if (wordIds) {
-        // oxlint-disable-next-line no-await-in-loop -- retried one at a time
-        await wordBatch(context, wordIds, `retry-${index}`);
+    const state = await step.do(`poll-${poll}`, async () => {
+      const current = await runStatus(db, runId);
+      if (current !== "running") {
+        await Promise.all(waiting.map((item) => batches.cancel(item.batchId)));
+        return current ?? "cancelled";
+      }
+      const ended = await Promise.all(
+        waiting.map((item) => batches.ended(item.batchId))
+      );
+      return waiting
+        .filter((_, index) => ended[index])
+        .map((item) => item.batchId);
+    });
+    if (typeof state === "string") {
+      return state;
+    }
+    for (const { batchId, first, slice } of waiting) {
+      if (!state.includes(batchId)) {
+        continue;
+      }
+      // oxlint-disable-next-line no-await-in-loop -- slices are collected one at a time
+      const retry = await step.do(`collect-${first}`, () =>
+        collectBatch(db, batches, runId, batchId, slice, first)
+      );
+      for (const index of retry) {
+        const wordIds = wordBatches[index];
+        if (wordIds) {
+          // oxlint-disable-next-line no-await-in-loop -- retried one at a time
+          await wordBatch(context, wordIds, `retry-${index}`);
+        }
       }
     }
+    pending = waiting.filter((item) => !state.includes(item.batchId));
   }
   return null;
 }

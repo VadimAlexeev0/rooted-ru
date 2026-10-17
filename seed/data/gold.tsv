@@ -227,3 +227,8 @@ before	быть	verb	есть	-	-
 before	приве'т	noun	здра'вствуйте	-	-
 word	полчаса'	noun	g=m	-	half
 word	блядь	noun	g=f	-	whore,slut,prostitute
+word	спеши'ть	verb	a=impf	-	hurry
+word	па'хнуть	verb	a=impf	-	smell
+before	спеши'ть	verb	спе'шить	-	-
+before	па'хнуть	verb	пахну'ть	-	-
+word	па'пка	noun	g=f	-	folder

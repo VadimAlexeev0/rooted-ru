@@ -8,7 +8,8 @@
     "deploy": "alchemy deploy",
     "destroy": "alchemy destroy",
     "deploy:dev": "./deploy.sh dev",
-    "deploy:prod": "./deploy.sh prod"
+    "deploy:prod": "./deploy.sh prod",
+    "stripe-setup": "tsx scripts/stripe-setup.ts"
   },
   "dependencies": {
     "zod": "catalog:"
@@ -19,6 +20,8 @@
     "@rooted-ru/config": "workspace:*",
     "alchemy": "2.0.0-beta.80",
     "effect": "4.0.0",
+    "stripe": "22.6.1",
+    "tsx": "4.23.14",
     "typescript": "^6.0.3",
     "varlock": "catalog:"
   }

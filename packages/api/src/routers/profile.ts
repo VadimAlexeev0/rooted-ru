@@ -34,7 +34,7 @@ export const profileRouter = {
   deleteAccount: protectedProcedure
     .input(z.object({ confirm: z.literal("DELETE") }))
     .handler(({ context }) =>
-      deleteAccount(context.db, context.session.user.id)
+      deleteAccount(context.db, context.session.user.id, context.billing)
     ),
   /** "Download my data": everything kept about the learner, as JSON. */
   exportData: protectedProcedure.handler(({ context }) =>

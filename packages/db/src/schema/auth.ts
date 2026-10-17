@@ -17,6 +17,8 @@ export const user = sqliteTable("user", {
   isAnonymous: integer("is_anonymous", { mode: "boolean" }).default(false),
   name: text("name").notNull(),
   role: text("role"),
+  /** The learner's Stripe customer, set at their first checkout. */
+  stripeCustomerId: text("stripe_customer_id"),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" })
     .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
     .$onUpdate(() => new Date())
@@ -91,6 +93,40 @@ export const verification = sqliteTable(
     value: text("value").notNull(),
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)]
+);
+
+// Better Auth's Stripe plugin (plan M10): one row per Stripe subscription,
+// written by its webhook. referenceId is the learner's user id. Access is
+// read from the entitlement table, which the plugin's hooks keep in step.
+export const subscription = sqliteTable(
+  "subscription",
+  {
+    billingInterval: text("billing_interval"),
+    cancelAt: integer("cancel_at", { mode: "timestamp_ms" }),
+    cancelAtPeriodEnd: integer("cancel_at_period_end", {
+      mode: "boolean",
+    }).default(false),
+    canceledAt: integer("canceled_at", { mode: "timestamp_ms" }),
+    endedAt: integer("ended_at", { mode: "timestamp_ms" }),
+    id: text("id").primaryKey(),
+    periodEnd: integer("period_end", { mode: "timestamp_ms" }),
+    periodStart: integer("period_start", { mode: "timestamp_ms" }),
+    plan: text("plan").notNull(),
+    referenceId: text("reference_id").notNull(),
+    seats: integer("seats"),
+    status: text("status").default("incomplete"),
+    stripeCustomerId: text("stripe_customer_id"),
+    stripeScheduleId: text("stripe_schedule_id"),
+    stripeSubscriptionId: text("stripe_subscription_id"),
+    trialEnd: integer("trial_end", { mode: "timestamp_ms" }),
+    trialStart: integer("trial_start", { mode: "timestamp_ms" }),
+  },
+  (table) => [
+    index("subscription_referenceId_idx").on(table.referenceId),
+    index("subscription_stripeSubscriptionId_idx").on(
+      table.stripeSubscriptionId
+    ),
+  ]
 );
 
 export const authRelations = defineRelationsPart(

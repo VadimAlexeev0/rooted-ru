@@ -36,6 +36,12 @@ export interface AudioPipeline {
   store: AudioStore;
 }
 
+/** Payment providers the server can act on (plan M10). */
+export interface Billing {
+  /** Cancels the learner's live Stripe subscriptions at once. */
+  cancelStripe: (userId: string) => Promise<void>;
+}
+
 export interface Context {
   session: Session | null;
   db: Database;
@@ -49,4 +55,6 @@ export interface Context {
   ai?: AiPipeline | null;
   /** Absent in tests that don't need it. */
   audio?: AudioPipeline | null;
+  /** Null (or absent) on stages without Stripe keys. */
+  billing?: Billing | null;
 }

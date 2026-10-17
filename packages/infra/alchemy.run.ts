@@ -94,6 +94,11 @@ const serverEnv = {
   TTS_VOICE: Config.String("TTS_VOICE").pipe(Config.withDefault("Kore")),
   ...optionalSecret("GEMINI_API_KEY"),
   ...optionalSecret("REPLICATE_API_TOKEN"),
+  // Stripe on web (plan M10), through Better Auth's plugin. Optional: the
+  // plugin, its webhook and checkout stay off until a stage has both.
+  // packages/infra/scripts/stripe-setup.ts makes the webhook and its secret.
+  ...optionalSecret("STRIPE_SECRET_KEY"),
+  ...optionalSecret("STRIPE_WEBHOOK_SECRET"),
   // The RevenueCat webhook's bearer secret. Optional: the webhook route
   // answers 404 until a stage has one.
   ...(process.env.REVENUECAT_WEBHOOK_SECRET

@@ -64,6 +64,7 @@ Then fill it in:
 | `CORS_ORIGIN` | `https://rootedrussian.com` |
 | `PREMIUM_ENFORCED` | Leave empty until payments are live, then `true` |
 | `REVENUECAT_WEBHOOK_SECRET` | Leave empty until step 7 |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Leave empty until step 7 |
 | `VITE_POSTHOG_KEY` | Leave empty, or set it in step 6 |
 | `DEEPSEEK_API_KEY` | Your DeepSeek key, for AI runs in `/admin/ai`. Leave empty to keep them off |
 | `AI_REASONING` | Leave empty for `low` thinking. `off` is about 7x cheaper but less accurate |
@@ -155,7 +156,17 @@ The server side is built and waiting. The client purchase flow (RevenueCat SDK o
 5. Put the same secret in `REVENUECAT_WEBHOOK_SECRET` in `.env.prod.local`, then run `pnpm deploy:prod`. The route answers 404 until the secret exists.
 6. Send me the RevenueCat **public SDK keys** (iOS and Android). They aren't secret.
 
-**Stripe (web):** send the Price ids for the two plans. The secret key and webhook signing secret go in `.env.prod.local` when the Stripe integration lands; I'll add the variable names then.
+**Stripe (web):** Stripe Managed Payments is the merchant of record, so it handles VAT and sales tax, fraud and disputes.
+
+1. In the Stripe dashboard, turn on Managed Payments and accept its terms (Settings → Managed Payments), in live mode for prod.
+2. Put the secret key in `STRIPE_SECRET_KEY` in `.env.prod.local` (`sk_live_…`; dev uses `sk_test_…`).
+3. Run the setup. It makes the Rooted Premium product (tax code `txcd_10000000`), the £4.99 monthly and £39.99 yearly prices (VAT included, lookup keys `rooted_premium_monthly` and `rooted_premium_yearly`), the billing portal settings and the webhook to `https://api.rootedrussian.com/api/auth/stripe/webhook`. It writes the webhook's signing secret into `STRIPE_WEBHOOK_SECRET` and prints no keys. Running it again changes nothing that is already right.
+
+   ```bash
+   pnpm --filter @rooted-ru/infra stripe-setup prod
+   ```
+
+4. Run `pnpm deploy:prod`. Checkout, the portal and the webhook stay off until a stage has both Stripe variables.
 
 When both stores sell, set `PREMIUM_ENFORCED=true` and deploy. Until then every feature is open.
 

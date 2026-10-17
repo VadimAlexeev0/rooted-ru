@@ -45,6 +45,10 @@ export default defineConfig({
           MAIL_FROM: "noreply@mail.example.com",
           PREMIUM_ENFORCED: "false",
           REVENUECAT_WEBHOOK_SECRET: "test-revenuecat-secret",
+          // Never used to reach Stripe: the tests only send signed webhooks
+          // and checkouts the server refuses before calling it.
+          STRIPE_SECRET_KEY: "sk_test_not_a_real_key",
+          STRIPE_WEBHOOK_SECRET: "whsec_test_secret",
           TEST_MIGRATIONS: await readDrizzleMigrations(),
         },
         compatibilityDate: "2026-08-01",

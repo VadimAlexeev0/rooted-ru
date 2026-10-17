@@ -118,3 +118,16 @@ export async function endEntitlement(
     })
     .where(and(eq(entitlement.userId, userId), eq(entitlement.source, source)));
 }
+
+/** Whether the learner has ever had Premium from any source: no second trial. */
+export async function hadPremium(
+  db: Database,
+  userId: string
+): Promise<boolean> {
+  const rows = await db
+    .select({ source: entitlement.source })
+    .from(entitlement)
+    .where(eq(entitlement.userId, userId))
+    .limit(1);
+  return rows.length > 0;
+}

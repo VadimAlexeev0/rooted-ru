@@ -1,6 +1,6 @@
 import type { RouterClient } from "@orpc/server";
 
-import { premiumStatus } from "../billing/entitlement";
+import { hadPremium, premiumStatus } from "../billing/entitlement";
 import { protectedProcedure, publicProcedure } from "../index";
 import { adminRouter } from "./admin";
 import { collectionsRouter } from "./collections";
@@ -13,11 +13,23 @@ import { wordsRouter } from "./words";
 export const appRouter = {
   admin: adminRouter,
   billing: {
-    /** Premium for the signed-in learner, and whether it is enforced yet. */
-    status: protectedProcedure.handler(async ({ context }) => ({
-      ...(await premiumStatus(context.db, context.session.user.id, new Date())),
-      enforced: context.premiumEnforced,
-    })),
+    /**
+     * Premium for the signed-in learner, whether it is enforced yet, whether
+     * this stage sells it on web, and whether a free trial is still open.
+     */
+    status: protectedProcedure.handler(async ({ context }) => {
+      const userId = context.session.user.id;
+      const [status, had] = await Promise.all([
+        premiumStatus(context.db, userId, new Date()),
+        hadPremium(context.db, userId),
+      ]);
+      return {
+        ...status,
+        checkout: Boolean(context.billing),
+        enforced: context.premiumEnforced,
+        trialAvailable: !had,
+      };
+    }),
   },
   collections: collectionsRouter,
   healthCheck: publicProcedure.handler(() => "OK" as const),

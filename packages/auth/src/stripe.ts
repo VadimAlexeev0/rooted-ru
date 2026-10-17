@@ -3,12 +3,12 @@ import type { Subscription } from "@better-auth/stripe";
 import type { Database } from "@rooted-ru/db";
 import {
   endEntitlement,
+  hadPremium,
   premiumStatus,
   setEntitlement,
 } from "@rooted-ru/db/entitlement";
 import type { EntitlementWrite } from "@rooted-ru/db/entitlement";
 import { subscription as subscriptionTable } from "@rooted-ru/db/schema/auth";
-import { entitlement } from "@rooted-ru/db/schema/billing";
 import type { BetterAuthPlugin } from "better-auth";
 import {
   APIError,
@@ -134,19 +134,6 @@ export async function checkoutRefusal(
       : "You already have Premium.";
   }
   return null;
-}
-
-/** Whether the learner has ever had Premium from any source: no second trial. */
-export async function hadPremium(
-  db: Database,
-  userId: string
-): Promise<boolean> {
-  const rows = await db
-    .select({ source: entitlement.source })
-    .from(entitlement)
-    .where(eq(entitlement.userId, userId))
-    .limit(1);
-  return rows.length > 0;
 }
 
 /**

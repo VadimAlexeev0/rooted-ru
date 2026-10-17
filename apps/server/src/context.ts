@@ -7,6 +7,7 @@ import type { Context as HonoContext } from "hono";
 
 import { ENV } from "./env.server";
 import { createAuth, getDb } from "./services";
+import { textModel } from "./text-model";
 import { audioStore, voiceConfig } from "./voice";
 
 export interface CreateContextOptions {
@@ -15,12 +16,20 @@ export interface CreateContextOptions {
 
 /** The admin AI pipeline (plan M9), or null when the stage has no model key. */
 function aiPipeline(): AiPipeline | null {
-  if (!(ENV as { DEEPSEEK_API_KEY?: string }).DEEPSEEK_API_KEY) {
+  const text = textModel(ENV);
+  if (!text.chat) {
     return null;
   }
   return {
-    // Shown in /admin and kept on each run, so costs can be compared.
-    model: `${ENV.AI_MODEL || "deepseek-flash"}, thinking ${ENV.AI_REASONING || "low"}`,
+    async cancelBatch(batchId) {
+      try {
+        await text.batches?.cancel(batchId);
+      } catch (error) {
+        // Already ended: nothing left to bill.
+        console.warn("batch cancel", batchId, error);
+      }
+    },
+    model: text.label,
     async startEnrich(runId) {
       const instance = await ENV.ENRICH_WORKFLOW.create({ params: { runId } });
       return instance.id;

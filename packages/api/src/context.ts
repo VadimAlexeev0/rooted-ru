@@ -3,12 +3,14 @@ import type { Database } from "@rooted-ru/db";
 
 /** The admin AI pipeline's Workflows (plan M9), as the server wires them. */
 export interface AiPipeline {
-  /** The text model runs use, e.g. "deepseek-flash". */
+  /** The run label: model and thinking, e.g. "claude-haiku-5-5, thinking low". */
   model: string;
   /** Starts the enrichment Workflow for a run; returns its instance id. */
   startEnrich: (runId: number) => Promise<string>;
   /** Stops a run's Workflow instance, if it is still going. */
   stop: (instanceId: string) => Promise<void>;
+  /** Cancels a run's message batch at the provider, so a stopped run stops billing. */
+  cancelBatch: (batchId: string) => Promise<void>;
 }
 
 /** Where generated clips are kept (the audio R2 bucket). */

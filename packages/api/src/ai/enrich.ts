@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server";
+import { stripStress } from "@rooted-ru/content";
 import type { Database } from "@rooted-ru/db";
 import { aiRun, wordEnrichment, wordFlag } from "@rooted-ru/db/schema/ai";
 import type {
@@ -11,6 +12,8 @@ import {
   sentence,
   sentenceWord,
   word,
+  wordForm,
+  wordRelation,
 } from "@rooted-ru/db/schema/content";
 import {
   and,
@@ -27,26 +30,54 @@ import {
   sum,
 } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import { alias } from "drizzle-orm/sqlite-core";
 
 import { chunks } from "../study/plan";
-import { costOf } from "./model";
-import type { Chat, Usage } from "./model";
+import { costOf, isAnthropic } from "./model";
+import type { Batches, Chat, ChatResult, Usage } from "./model";
 import { SYSTEM_PROMPT, enrichMessage, parseEnrichment } from "./prompt";
 import type { EnrichInput, EnrichOutput } from "./prompt";
+import { addKnown, checkStress, russianWords } from "./stress-check";
+import type { KnownStress } from "./stress-check";
 
 // Enrichment runs (plan M9, §8): pick the words, estimate the cost, then the
 // Workflow calls `enrichBatch` once per batch. Output is applied straight
 // away and every change can be undone, per word or per run.
 
-/** Words per model call: small enough to answer well, big enough to share the prompt. */
-export const BATCH_WORDS = 8;
-/** Example sentences the model sees per word. */
-export const MAX_SENTENCES = 8;
+/**
+ * Words per model call. One: in the 16-word comparison (17 Oct 2026) one
+ * word per call cost the same as four (the cached prompt makes the extra
+ * input cheap, and thinking per word didn't change), words in a shared call
+ * leaked into each other's answers, and a bad answer loses one word, not four.
+ */
+export const BATCH_WORDS = 1;
+/** Example sentences the model sees per word: enough that a good card sentence is usually among them. */
+export const MAX_SENTENCES = 12;
 /** Words one run can cover. */
 export const MAX_RUN_WORDS = 6000;
 
-/** Tokens per word before any run has finished, from a 16-word trial with low thinking. */
-const DEFAULT_PER_WORD: Usage = { inputTokens: 450, outputTokens: 1800 };
+/**
+ * Tokens per word before a run with this model has finished. From the
+ * 56-word trial with the full set of fields (17 Oct 2026): Claude Haiku 5.5
+ * at high effort, one word per call, used about 7,700 in (mostly the cached
+ * prompt, so the estimate errs high) and 4,200 out, thinking included.
+ */
+const DEFAULT_PER_WORD: Usage = { inputTokens: 7700, outputTokens: 4200 };
+
+/**
+ * Runs with more words than this go through the provider's message batches
+ * (half price, slower); smaller ones get answers straight away.
+ */
+export const BATCH_API_MIN_WORDS = 100;
+/**
+ * Requests per message batch, about $0.25 at batch prices: the run checks
+ * its spend limit between batches.
+ */
+export const BATCH_API_REQUESTS = 200;
+
+export const usesBatchApi = (model: string, words: number) =>
+  isAnthropic(model) && words > BATCH_API_MIN_WORDS;
+
 /** Finished words needed before past runs replace the default. */
 const HISTORY_MIN_WORDS = 20;
 
@@ -82,8 +113,14 @@ export async function scopeWordIds(
   return rows.map((row) => row.id);
 }
 
-/** Tokens per word: the average of finished runs, or a default. */
-async function tokensPerWord(db: Database): Promise<Usage & { basis: string }> {
+/**
+ * Tokens per word: the average of finished runs with this model label (models
+ * think at very different lengths), or a default.
+ */
+async function tokensPerWord(
+  db: Database,
+  model: string | undefined
+): Promise<Usage & { basis: string }> {
   const [row] = await db
     .select({
       applied: sum(aiRun.applied).mapWith(Number),
@@ -91,7 +128,13 @@ async function tokensPerWord(db: Database): Promise<Usage & { basis: string }> {
       output: sum(aiRun.outputTokens).mapWith(Number),
     })
     .from(aiRun)
-    .where(and(eq(aiRun.kind, "enrich"), gte(aiRun.applied, 1)));
+    .where(
+      and(
+        eq(aiRun.kind, "enrich"),
+        gte(aiRun.applied, 1),
+        model ? eq(aiRun.model, model) : undefined
+      )
+    );
   if (!row?.applied || row.applied < HISTORY_MIN_WORDS) {
     return { ...DEFAULT_PER_WORD, basis: "default" };
   }
@@ -102,16 +145,25 @@ async function tokensPerWord(db: Database): Promise<Usage & { basis: string }> {
   };
 }
 
-export async function estimateRun(db: Database, scope: AiRunScope) {
+/** `model` is the stage's run label, e.g. "claude-haiku-5-5, thinking low". */
+export async function estimateRun(
+  db: Database,
+  scope: AiRunScope,
+  model?: string
+) {
   const wordIds = await scopeWordIds(db, scope);
-  const perWord = await tokensPerWord(db);
+  const perWord = await tokensPerWord(db, model);
   const usage = {
     inputTokens: perWord.inputTokens * wordIds.length,
     outputTokens: perWord.outputTokens * wordIds.length,
   };
   return {
     basis: perWord.basis,
-    estimateUsd: costOf(usage),
+    estimateUsd: costOf(
+      usage,
+      model,
+      model ? usesBatchApi(model, wordIds.length) : false
+    ),
     usage,
     wordIds,
     words: wordIds.length,
@@ -163,13 +215,9 @@ export async function insertRun(
 /** Records a new enrichment run; the caller then starts its Workflow. */
 export async function createRun(
   db: Database,
-  input: {
-    scope: AiRunScope;
-    model: string;
-    startedBy: string;
-  }
+  input: { scope: AiRunScope; model: string; startedBy: string }
 ) {
-  const estimate = await estimateRun(db, input.scope);
+  const estimate = await estimateRun(db, input.scope, input.model);
   return await insertRun(db, {
     ...input,
     estimateUsd: estimate.estimateUsd,
@@ -219,19 +267,119 @@ export async function runPlan(db: Database, runId: number) {
   return run ?? null;
 }
 
-/** What the model sees for each word, in the order given. */
-export async function enrichInputs(
+/** Entries spelled like these words (other parts of speech, homographs), with their first gloss. */
+async function otherEntries(
+  db: Database,
+  words: { bare: string }[]
+): Promise<
+  { id: number; bare: string; lemma: string; pos: string; gloss: string }[]
+> {
+  const bares = [...new Set(words.map((w) => w.bare))];
+  if (bares.length === 0) {
+    return [];
+  }
+  const rows = await db
+    .select({
+      bare: word.bare,
+      gloss: sql<string>`(select ${sense.gloss} from ${sense} where ${sense.wordId} = ${word.id} and ${sense.gloss} not like '[%' order by ${sense.position} limit 1)`,
+      id: word.id,
+      lemma: word.lemma,
+      pos: word.pos,
+    })
+    .from(word)
+    .where(and(inArray(word.bare, bares), ne(word.review, "rejected")));
+  return rows.map((row) => ({ ...row, gloss: row.gloss ?? "" }));
+}
+
+/** The rows `enrichInputs` reads, so trials can build the same inputs from a dump. */
+export interface InputRows {
+  words: {
+    id: number;
+    bare: string;
+    lemma: string;
+    pos: string;
+    gender: string | null;
+    aspect: string | null;
+    frequencyRank: number;
+  }[];
+  /** Aspect partners from word_relation. */
+  partners: { wordId: number; lemma: string }[];
+  senses: {
+    wordId: number;
+    position: number;
+    gloss: string;
+    labels: string[] | null;
+  }[];
+  forms: { wordId: number; form: string; tags: string[] }[];
+  /** Best first: Tatoeba, then most common words, then id. */
+  sentences: { wordId: number; id: number; ru: string; en: string }[];
+  others: {
+    id: number;
+    bare: string;
+    lemma: string;
+    pos: string;
+    gloss: string;
+  }[];
+}
+
+/** Pure: what the model sees for each word, in `wordIds` order. */
+export function assembleInputs(
+  wordIds: number[],
+  rows: InputRows
+): EnrichInput[] {
+  const byId = new Map(rows.words.map((w) => [w.id, w]));
+  const out: EnrichInput[] = [];
+  for (const id of wordIds) {
+    const w = byId.get(id);
+    if (!w) {
+      continue;
+    }
+    out.push({
+      aspect: w.aspect,
+      aspectPartners: rows.partners
+        .filter((p) => p.wordId === id)
+        .map((p) => p.lemma),
+      forms: rows.forms
+        .filter((f) => f.wordId === id)
+        .map(({ form, tags }) => ({ form, tags })),
+      frequencyRank: w.frequencyRank,
+      gender: w.gender,
+      id,
+      lemma: w.lemma,
+      others: rows.others
+        .filter((o) => o.bare === w.bare && o.id !== id)
+        .map(({ gloss, lemma, pos }) => ({ gloss, lemma, pos })),
+      pos: w.pos,
+      senses: rows.senses
+        .filter((s) => s.wordId === id)
+        .map((s) => ({
+          gloss: s.gloss,
+          labels: s.labels ?? [],
+          position: s.position,
+        })),
+      sentences: rows.sentences
+        .filter((s) => s.wordId === id)
+        .slice(0, MAX_SENTENCES)
+        .map(({ en, id: sentenceId, ru }) => ({ en, id: sentenceId, ru })),
+    });
+  }
+  return out;
+}
+
+async function loadInputs(
   db: Database,
   wordIds: number[]
 ): Promise<EnrichInput[]> {
   if (wordIds.length === 0) {
     return [];
   }
-  const [words, senses, sentences] = await db.batch([
+  const partner = alias(word, "partner");
+  const [words, senses, forms, sentences, partners] = await db.batch([
     db
       .select({
         aspect: word.aspect,
-        editedAt: word.editedAt,
+        bare: word.bare,
+        frequencyRank: word.frequencyRank,
         gender: word.gender,
         id: word.id,
         lemma: word.lemma,
@@ -249,6 +397,15 @@ export async function enrichInputs(
       .from(sense)
       .where(inArray(sense.wordId, wordIds))
       .orderBy(asc(sense.wordId), asc(sense.position)),
+    db
+      .select({
+        form: wordForm.form,
+        tags: wordForm.tags,
+        wordId: wordForm.wordId,
+      })
+      .from(wordForm)
+      .where(inArray(wordForm.wordId, wordIds))
+      .orderBy(asc(wordForm.wordId), asc(wordForm.position)),
     db
       .select({
         en: sentence.en,
@@ -270,42 +427,75 @@ export async function enrichInputs(
         asc(sentence.maxRank),
         asc(sentence.id)
       ),
+    db
+      .select({ lemma: partner.lemma, wordId: wordRelation.wordId })
+      .from(wordRelation)
+      .innerJoin(
+        partner,
+        and(
+          eq(partner.id, wordRelation.relatedWordId),
+          ne(partner.review, "rejected")
+        )
+      )
+      .where(
+        and(
+          inArray(wordRelation.wordId, wordIds),
+          eq(wordRelation.kind, "aspect_partner")
+        )
+      ),
   ]);
-  const byId = new Map(words.map((w) => [w.id, w]));
-  const out: EnrichInput[] = [];
-  for (const id of wordIds) {
-    const w = byId.get(id);
-    if (!w) {
-      continue;
-    }
-    out.push({
-      aspect: w.aspect,
-      edited: w.editedAt !== null,
-      gender: w.gender,
-      id,
-      lemma: w.lemma,
-      pos: w.pos,
-      senses: senses
-        .filter((s) => s.wordId === id)
-        .map((s) => ({
-          gloss: s.gloss,
-          labels: s.labels ?? [],
-          position: s.position,
-        })),
-      sentences: sentences
-        .filter((s) => s.wordId === id)
-        .slice(0, MAX_SENTENCES)
-        .map(({ en, id: sentenceId, ru }) => ({ en, id: sentenceId, ru })),
-    });
-  }
-  return out;
+  const others = await otherEntries(db, words);
+  return assembleInputs(wordIds, {
+    forms,
+    others,
+    partners,
+    senses,
+    sentences,
+    words,
+  });
 }
+
+/** What the model sees for each word, in the order given. */
+export async function enrichInputs(
+  db: Database,
+  wordIds: number[]
+): Promise<EnrichInput[]> {
+  const parts: EnrichInput[][] = [];
+  // D1 binds at most 100 values per query.
+  for (const part of chunks(wordIds, 90)) {
+    // oxlint-disable-next-line no-await-in-loop -- a few chunks, one after another
+    parts.push(await loadInputs(db, part));
+  }
+  return parts.flat();
+}
+
+/** An answer ready to store: its confusables resolved to dictionary words. */
+type Checked = Omit<EnrichOutput, "confusables"> & {
+  confusables: { wordId: number; note: string }[];
+};
+
+const enrichmentValues = (output: Checked) => ({
+  cardSentenceId: output.cardSentenceId,
+  cefr: output.cefr,
+  cognate: output.cognate,
+  collocations: output.collocations,
+  confusables: output.confusables,
+  draftSentence: output.draftSentence,
+  emoji: output.emoji,
+  falseFriend: output.falseFriend,
+  glosses: output.glosses,
+  government: output.government,
+  hiddenSentenceIds: output.hiddenSentenceIds,
+  senseRanks: output.senseRanks,
+  themes: output.themes,
+  usageNote: output.usageNote,
+});
 
 /** Statements that make `output` the word's live AI output for this run. */
 function applyStatements(
   db: Database,
   runId: number,
-  output: EnrichOutput
+  output: Checked
 ): BatchItem<"sqlite">[] {
   const statements: BatchItem<"sqlite">[] = [
     db
@@ -320,23 +510,9 @@ function applyStatements(
       ),
     db
       .insert(wordEnrichment)
-      .values({
-        cardSentenceId: output.cardSentenceId,
-        glosses: output.glosses,
-        hiddenSentenceIds: output.hiddenSentenceIds,
-        runId,
-        usageNote: output.usageNote,
-        wordId: output.wordId,
-      })
+      .values({ ...enrichmentValues(output), runId, wordId: output.wordId })
       .onConflictDoUpdate({
-        set: {
-          cardSentenceId: output.cardSentenceId,
-          current: true,
-          glosses: output.glosses,
-          hiddenSentenceIds: output.hiddenSentenceIds,
-          revertedAt: null,
-          usageNote: output.usageNote,
-        },
+        set: { ...enrichmentValues(output), current: true, revertedAt: null },
         target: [wordEnrichment.runId, wordEnrichment.wordId],
       }),
     // A retried batch replaces its own flags rather than adding copies.
@@ -365,10 +541,242 @@ function applyStatements(
   return statements;
 }
 
+/** Stressed spellings the seed knows for these bare words (forms and lemmas). */
+async function knownStress(
+  db: Database,
+  bares: string[]
+): Promise<KnownStress> {
+  const known: KnownStress = new Map();
+  // D1 binds at most 100 values per query.
+  const parts = chunks(bares, 90);
+  const rows = await Promise.all(
+    parts.flatMap((part) => [
+      db
+        .select({ stressed: wordForm.form })
+        .from(wordForm)
+        .where(inArray(wordForm.bare, part)),
+      db
+        .select({ stressed: word.lemma })
+        .from(word)
+        .where(and(inArray(word.bare, part), ne(word.review, "rejected"))),
+    ])
+  );
+  for (const row of rows.flat()) {
+    addKnown(known, row.stressed);
+  }
+  return known;
+}
+
+/** Every piece of text in an answer that can hold Russian, rewritten by `fix`. */
+function mapRussian(
+  output: EnrichOutput,
+  fix: (text: string) => string
+): EnrichOutput {
+  const fixOrNull = (text: string | null) => (text ? fix(text) : text);
+  return {
+    ...output,
+    collocations: output.collocations.map((c) => ({ ...c, ru: fix(c.ru) })),
+    confusables: output.confusables.map((c) => ({
+      lemma: fix(c.lemma),
+      note: fix(c.note),
+    })),
+    draftSentence: output.draftSentence
+      ? { ...output.draftSentence, ru: fix(output.draftSentence.ru) }
+      : null,
+    falseFriend: fixOrNull(output.falseFriend),
+    government: output.government.map(fix),
+    usageNote: fixOrNull(output.usageNote),
+  };
+}
+
+/**
+ * Puts the stress marks in every Russian phrase through the dictionary
+ * check, and resolves confusables to approved dictionary words (dropping
+ * any the dictionary doesn't have).
+ */
+async function checkOutputs(
+  db: Database,
+  outputs: EnrichOutput[]
+): Promise<Checked[]> {
+  const bares = new Set<string>();
+  for (const output of outputs) {
+    mapRussian(output, (text) => {
+      for (const bare of russianWords(text)) {
+        bares.add(bare);
+      }
+      return text;
+    });
+  }
+  const known = await knownStress(db, [...bares]);
+  const checked = outputs.map((output) =>
+    mapRussian(output, (text) => checkStress(text, known).text)
+  );
+  const lemmas = [
+    ...new Set(
+      checked.flatMap((o) => o.confusables.map((c) => stripStress(c.lemma)))
+    ),
+  ];
+  const found = await Promise.all(
+    chunks(lemmas, 90).map((part) =>
+      db
+        .select({ bare: word.bare, id: word.id, lemma: word.lemma })
+        .from(word)
+        .where(and(inArray(word.bare, part), eq(word.review, "approved")))
+        .orderBy(asc(word.frequencyRank))
+    )
+  );
+  const bySpelling = Map.groupBy(found.flat(), (row) => row.bare);
+  // The entry with this exact stress, else the most frequent other entry
+  // with this spelling.
+  const resolve = (lemma: string, self: number) => {
+    const rows = (bySpelling.get(stripStress(lemma)) ?? []).filter(
+      (row) => row.id !== self
+    );
+    const lower = lemma.toLowerCase();
+    return (rows.find((row) => row.lemma.toLowerCase() === lower) ?? rows[0])
+      ?.id;
+  };
+  return checked.map((output) => ({
+    ...output,
+    confusables: output.confusables.flatMap((c) => {
+      const wordId = resolve(c.lemma, output.wordId);
+      return wordId ? [{ note: c.note, wordId }] : [];
+    }),
+  }));
+}
+
+/** A word Claude's safeguards declined even on its own. */
+interface Refusal {
+  wordId: number;
+  category: string;
+}
+
+interface Answers {
+  outputs: EnrichOutput[];
+  calls: ChatResult[];
+  refusals: Refusal[];
+}
+
+/**
+ * Asks the model about these words. A refused or cut-off request is split
+ * in halves and asked again, so one word the safeguards decline can't sink the words
+ * around it. A word refused on its own is recorded, flagged for an editor and
+ * left without AI output. `first` is an answer already in hand (from a
+ * message batch).
+ */
+export async function answerWords(
+  chat: Chat,
+  inputs: EnrichInput[],
+  first?: ChatResult
+): Promise<Answers> {
+  const result = first ?? (await chat(SYSTEM_PROMPT, enrichMessage(inputs)));
+  if (!result.refused && !result.truncated) {
+    return {
+      calls: [result],
+      outputs: parseEnrichment(result.content, inputs),
+      refusals: [],
+    };
+  }
+  // A cut-off answer is split too: the same words would hit the same cap.
+  if (inputs.length > 1) {
+    const half = Math.ceil(inputs.length / 2);
+    const parts = await Promise.all([
+      answerWords(chat, inputs.slice(0, half)),
+      answerWords(chat, inputs.slice(half)),
+    ]);
+    return {
+      calls: [result, ...parts.flatMap((part) => part.calls)],
+      outputs: parts.flatMap((part) => part.outputs),
+      refusals: parts.flatMap((part) => part.refusals),
+    };
+  }
+  if (!result.refused) {
+    // One word that still doesn't fit: counted as failed.
+    return { calls: [result], outputs: [], refusals: [] };
+  }
+  return {
+    calls: [result],
+    outputs: [],
+    refusals: inputs.map((input) => ({
+      category: result.refused ?? "unspecified",
+      wordId: input.id,
+    })),
+  };
+}
+
+const refusalFlag = (refusal: Refusal) => ({
+  kind: "refused" as const,
+  note: `Claude declined this word (${refusal.category}), so it has no AI output yet.`,
+});
+
 export interface BatchResult {
   applied: number;
   failed: number;
+  refused: number;
   usage: Usage;
+}
+
+/** Applies answers to the database and adds their cost and tokens to the run. */
+async function applyAnswers(
+  db: Database,
+  runId: number,
+  inputs: EnrichInput[],
+  answers: Answers
+): Promise<BatchResult> {
+  const outputs = await checkOutputs(db, answers.outputs);
+  const failed = inputs.length - outputs.length;
+  const usage = { inputTokens: 0, outputTokens: 0 };
+  let costUsd = 0;
+  for (const call of answers.calls) {
+    usage.inputTokens += call.usage.inputTokens;
+    usage.outputTokens += call.usage.outputTokens;
+    costUsd += call.costUsd;
+  }
+  const statements = outputs.flatMap((output) =>
+    applyStatements(db, runId, output)
+  );
+  // A refused word gets a flag, so an editor sees it. Replaced on a retry.
+  for (const refusal of answers.refusals) {
+    statements.push(
+      db
+        .delete(wordFlag)
+        .where(
+          and(
+            eq(wordFlag.runId, runId),
+            eq(wordFlag.wordId, refusal.wordId),
+            eq(wordFlag.status, "open")
+          )
+        ),
+      db.insert(wordFlag).values({
+        ...refusalFlag(refusal),
+        runId,
+        wordId: refusal.wordId,
+      })
+    );
+  }
+  statements.push(
+    db
+      .update(aiRun)
+      .set({
+        // Counted from the rows, so a retried batch isn't counted twice.
+        applied: sql`(select count(*) from ${wordEnrichment} where ${wordEnrichment.runId} = ${runId})`,
+        costUsd: sql`${aiRun.costUsd} + ${costUsd}`,
+        failed: sql`${aiRun.failed} + ${failed}`,
+        inputTokens: sql`${aiRun.inputTokens} + ${usage.inputTokens}`,
+        outputTokens: sql`${aiRun.outputTokens} + ${usage.outputTokens}`,
+      })
+      .where(eq(aiRun.id, runId))
+  );
+  for (const part of chunks(statements, 90)) {
+    // oxlint-disable-next-line no-await-in-loop -- D1 batches are capped, so apply in order
+    await db.batch(part as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  }
+  return {
+    applied: outputs.length,
+    failed,
+    refused: answers.refusals.length,
+    usage,
+  };
 }
 
 /**
@@ -387,32 +795,109 @@ export async function enrichBatch(
     return {
       applied: 0,
       failed: 0,
+      refused: 0,
       usage: { inputTokens: 0, outputTokens: 0 },
     };
   }
-  const result = await chat(SYSTEM_PROMPT, enrichMessage(inputs));
-  const outputs = parseEnrichment(result.content, inputs);
-  const failed = inputs.length - outputs.length;
-  const statements = outputs.flatMap((output) =>
-    applyStatements(db, runId, output)
-  );
-  const counters = db
-    .update(aiRun)
-    .set({
-      // Counted from the rows, so a retried batch isn't counted twice.
-      applied: sql`(select count(*) from ${wordEnrichment} where ${wordEnrichment.runId} = ${runId})`,
-      costUsd: sql`${aiRun.costUsd} + ${costOf(result.usage)}`,
-      failed: sql`${aiRun.failed} + ${failed}`,
-      inputTokens: sql`${aiRun.inputTokens} + ${result.usage.inputTokens}`,
-      outputTokens: sql`${aiRun.outputTokens} + ${result.usage.outputTokens}`,
-    })
+  return await applyAnswers(db, runId, inputs, await answerWords(chat, inputs));
+}
+
+/** Inputs for every word in these batches, loaded together. */
+async function inputsById(db: Database, wordBatches: number[][]) {
+  const inputs = await enrichInputs(db, wordBatches.flat());
+  return new Map(inputs.map((input) => [input.id, input]));
+}
+
+const pick = (byId: Map<number, EnrichInput>, wordIds: number[]) =>
+  wordIds.flatMap((id) => {
+    const input = byId.get(id);
+    return input ? [input] : [];
+  });
+
+/**
+ * Sends one slice of the run's word batches as a message batch and records
+ * it on the run. If the run already has a batch in flight (this step is
+ * being retried after it was sent), returns that one instead of paying twice.
+ */
+export async function submitBatch(
+  db: Database,
+  batches: Batches,
+  runId: number,
+  wordBatches: number[][],
+  firstIndex: number
+): Promise<string> {
+  const [run] = await db
+    .select({ batchId: aiRun.batchId })
+    .from(aiRun)
     .where(eq(aiRun.id, runId));
-  statements.push(counters);
-  for (const part of chunks(statements, 90)) {
-    // oxlint-disable-next-line no-await-in-loop -- D1 batches are capped, so apply in order
-    await db.batch(part as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  if (run?.batchId) {
+    return run.batchId;
   }
-  return { applied: outputs.length, failed, usage: result.usage };
+  const byId = await inputsById(db, wordBatches);
+  const requests = wordBatches.map((wordIds, offset) => ({
+    id: String(firstIndex + offset),
+    system: SYSTEM_PROMPT,
+    user: enrichMessage(pick(byId, wordIds)),
+  }));
+  const batchId = await batches.submit(requests);
+  await db.update(aiRun).set({ batchId }).where(eq(aiRun.id, runId));
+  return batchId;
+}
+
+/**
+ * Applies a finished message batch. Refused answers are split and asked
+ * again straight away; word batches that errored or expired are returned
+ * by index, for the Workflow to retry one step at a time.
+ */
+export async function collectBatch(
+  db: Database,
+  batches: Batches,
+  chat: Chat,
+  runId: number,
+  batchId: string,
+  wordBatches: number[][],
+  firstIndex: number
+): Promise<number[]> {
+  const results = await batches.results(batchId);
+  const byId = await inputsById(db, wordBatches);
+  const retry: number[] = [];
+  // Every answer in the slice is applied together, so a 200-request slice
+  // costs a handful of database round trips rather than hundreds.
+  const applied: EnrichInput[] = [];
+  const all: Answers = { calls: [], outputs: [], refusals: [] };
+  for (const [offset, wordIds] of wordBatches.entries()) {
+    const index = firstIndex + offset;
+    const result = results.get(String(index));
+    if (!result) {
+      retry.push(index);
+      continue;
+    }
+    const inputs = pick(byId, wordIds);
+    // oxlint-disable-next-line no-await-in-loop -- asks the model again only for a refused or cut-off answer
+    const answers = await answerWords(chat, inputs, result);
+    all.calls.push(...answers.calls);
+    // A batch answer that parsed to nothing is retried like an error; its
+    // cost still counts.
+    if (answers.outputs.length === 0 && answers.refusals.length === 0) {
+      retry.push(index);
+      continue;
+    }
+    applied.push(...inputs);
+    all.outputs.push(...answers.outputs);
+    all.refusals.push(...answers.refusals);
+  }
+  await applyAnswers(db, runId, applied, all);
+  await db.update(aiRun).set({ batchId: null }).where(eq(aiRun.id, runId));
+  return retry;
+}
+
+/** The run's message batch in flight, if any, so a cancel can stop it. */
+export async function runBatchId(db: Database, runId: number) {
+  const [run] = await db
+    .select({ batchId: aiRun.batchId })
+    .from(aiRun)
+    .where(eq(aiRun.id, runId));
+  return run?.batchId ?? null;
 }
 
 /** Ends a run that is still going. */

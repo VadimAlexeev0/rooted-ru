@@ -32,6 +32,7 @@ import {
   MAX_RUN_WORDS,
   createRun,
   estimateRun,
+  runBatchId,
   finishRun,
   insertRun,
   getRun,
@@ -142,7 +143,11 @@ export const adminRouter = {
     estimate: adminProcedure
       .input(scope)
       .handler(async ({ context, input }) => {
-        const estimate = await estimateRun(context.db, input);
+        const estimate = await estimateRun(
+          context.db,
+          input,
+          context.ai?.model
+        );
         return {
           basis: estimate.basis,
           capped: estimate.words >= MAX_RUN_WORDS,
@@ -178,6 +183,10 @@ export const adminRouter = {
           if (run.status === "running" && instanceId && pipeline) {
             await pipeline.stop(instanceId);
           }
+          const batchId = await runBatchId(context.db, input.id);
+          if (batchId && context.ai) {
+            await context.ai.cancelBatch(batchId);
+          }
           await finishRun(context.db, input.id, "cancelled", new Date());
           return getRun(context.db, input.id);
         }),
@@ -187,12 +196,13 @@ export const adminRouter = {
       list: adminProcedure
         .input(z.object(page))
         .handler(({ context, input }) => listRuns(context.db, input)),
-      /** Starts an enrichment run as a Workflow. No hard cap: the estimate is the check. */
+      /** Starts an enrichment run as a Workflow. */
       start: adminProcedure.input(scope).handler(async ({ context, input }) => {
         const { ai } = context;
         if (!ai) {
           throw new ORPCError("PRECONDITION_FAILED", {
-            message: "This stage has no AI model key (DEEPSEEK_API_KEY).",
+            message:
+              "This stage has no key for its AI model (ANTHROPIC_API_KEY or DEEPSEEK_API_KEY).",
           });
         }
         const run = await createRun(context.db, {

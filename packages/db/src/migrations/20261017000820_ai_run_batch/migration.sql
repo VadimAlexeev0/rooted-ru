@@ -1,0 +1,1 @@
+ALTER TABLE `ai_run` ADD `batch_id` text;

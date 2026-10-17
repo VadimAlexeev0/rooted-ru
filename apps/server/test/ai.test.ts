@@ -77,6 +77,7 @@ function fakeChat(words: unknown[], asked: string[] = []): Chat {
     expect(system).toContain("json");
     return Promise.resolve({
       content: JSON.stringify({ words }),
+      costUsd: 0.001,
       usage: { inputTokens: 1000, outputTokens: 400 },
     });
   };
@@ -86,6 +87,7 @@ function fakeChat(words: unknown[], asked: string[] = []): Chat {
 const brokenChat: Chat = () =>
   Promise.resolve({
     content: '{"words": [',
+    costUsd: 0,
     usage: { inputTokens: 10, outputTokens: 5 },
   });
 
@@ -160,8 +162,19 @@ describe("AI pipeline", () => {
         [
           {
             card_sentence: knigaSentence,
-            glosses: { "0": "a book", "7": "not a sense" },
+            cefr: "A1",
+            collocations: [{ en: "to read a book", ru: "чита́ть кни́гу" }],
+            confusables: [
+              { lemma: "вы́ход", note: "Not alike, but in the fixtures." },
+              { lemma: "тетра́дь", note: "Not in the dictionary here." },
+            ],
+            emoji: "📕",
+            glosses: [
+              { gloss: "a book", n: 0, rank: "core" },
+              { gloss: "not a sense", n: 7, rank: "core" },
+            ],
             id: kniga,
+            themes: ["education"],
             usage_note: "Used for any bound book. A notebook is тетра́дь.",
           },
           {
@@ -184,6 +197,18 @@ describe("AI pipeline", () => {
       [kniga, vykhod, zamok]
     );
     expect(result).toMatchObject({ applied: 3, failed: 0 });
+    // Confusables resolve to dictionary words; unknown ones are dropped.
+    const stored = await env.DB.prepare(
+      "select cefr, collocations, confusables, emoji, sense_ranks, themes from word_enrichment where word_id = ?"
+    )
+      .bind(kniga)
+      .first<Record<string, string>>();
+    expect(stored).toMatchObject({ cefr: "A1", emoji: "📕" });
+    expect(JSON.parse(stored?.confusables ?? "")).toEqual([
+      { note: "Not alike, but in the fixtures.", wordId: vykhod },
+    ]);
+    expect(JSON.parse(stored?.sense_ranks ?? "")).toEqual({ "0": "core" });
+    expect(JSON.parse(stored?.themes ?? "")).toEqual(["education"]);
     expect(asked[0]).toContain("кни́га");
 
     // Learners: the short gloss, the usage note, the hidden sentence.
@@ -278,5 +303,55 @@ describe("AI pipeline", () => {
       await wordId("kniga"),
     ]);
     expect(result).toMatchObject({ applied: 0, failed: 1 });
+  });
+
+  it("splits a refused batch and flags the word Claude declines", async () => {
+    const db = createDb(env);
+    await env.DB.prepare(
+      "update ai_run set status = 'cancelled' where status = 'running'"
+    ).run();
+    const kniga = await wordId("kniga");
+    const zamok = await wordId("zamok");
+    const run = await createRun(db, {
+      model: "fake",
+      scope: SCOPE,
+      startedBy: adminId,
+    });
+    // Declines any request that includes за́мок; answers the rest.
+    const asked: number[] = [];
+    const picky: Chat = (_system, user) => {
+      const ids = (JSON.parse(user) as { words: { id: number }[] }).words.map(
+        (w) => w.id
+      );
+      asked.push(ids.length);
+      if (ids.includes(zamok)) {
+        return Promise.resolve({
+          content: "",
+          costUsd: 0.0001,
+          refused: "general_harms",
+          usage: { inputTokens: 100, outputTokens: 0 },
+        });
+      }
+      return Promise.resolve({
+        content: JSON.stringify({
+          words: ids.map((id) => ({
+            glosses: [{ gloss: "a book", n: 0 }],
+            id,
+          })),
+        }),
+        costUsd: 0.001,
+        usage: { inputTokens: 1000, outputTokens: 400 },
+      });
+    };
+    const result = await enrichBatch(db, picky, run.id, [kniga, zamok]);
+    expect(result).toMatchObject({ applied: 1, failed: 1, refused: 1 });
+    expect(asked).toEqual([2, 1, 1]);
+    const flag = await env.DB.prepare(
+      "select kind, note from word_flag where run_id = ? and word_id = ?"
+    )
+      .bind(run.id, zamok)
+      .first<{ kind: string; note: string }>();
+    expect(flag).toMatchObject({ kind: "refused" });
+    expect(flag?.note).toContain("general_harms");
   });
 });

@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const [pw, chrome, jar, out, ...paths] = process.argv.slice(2);
 const { chromium } = require(pw);
+const WEB = process.env.QA_WEB ?? "https://dev.rootedrussian.com";
 const cookies = readFileSync(jar, "utf8")
   .split("\n")
   .filter((l) => l.startsWith("#HttpOnly_") || (l && !l.startsWith("#")))
@@ -41,7 +42,7 @@ for (const [label, viewport] of [
       problems.push(`${label} ${page.url()} ${m.text().slice(0, 160)}`);
   });
   for (const path of paths) {
-    await page.goto(`https://dev.rootedrussian.com${path}`, {
+    await page.goto(`${WEB}${path}`, {
       waitUntil: "networkidle",
     });
     await page.waitForTimeout(1200);

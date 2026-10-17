@@ -1,6 +1,6 @@
 # QA scripts
 
-Hand-run checks against a deployed stage (dev unless a script says otherwise). They read keys from `packages/infra/.env.<stage>.local` at run time and never print them. Screenshots and logs go to `.scratch/` (git-ignored).
+Hand-run checks against a deployed stage: dev, unless a script says otherwise or `QA_WEB=https://rootedrussian.com` points the browser scripts at prod. They read keys from `packages/infra/.env.<stage>.local` at run time and never print them. Screenshots and logs go to `.scratch/` (git-ignored).
 
 Browser scripts take the playwright-core directory and a Chrome binary first, for example:
 

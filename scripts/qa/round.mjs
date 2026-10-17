@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const [pw, chrome, out] = process.argv.slice(2);
 const { chromium } = require(pw);
+const WEB = process.env.QA_WEB ?? "https://dev.rootedrussian.com";
 const browser = await chromium.launch({ executablePath: chrome });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 await ctx.addInitScript(() => {
@@ -31,7 +32,7 @@ page.on("response", async (r) => {
     );
   }
 });
-await page.goto("https://dev.rootedrussian.com/login?mode=signup", {
+await page.goto(`${WEB}/login?mode=signup`, {
   waitUntil: "networkidle",
 });
 await page.getByLabel("Name").fill("Loop QA");
@@ -81,7 +82,7 @@ for (let step = 0; step < 80; step++) {
   });
   console.log(
     step,
-    page.url().replace("https://dev.rootedrussian.com", ""),
+    page.url().replace(WEB, ""),
     "|",
     text.slice(0, 110),
     "| buttons:",

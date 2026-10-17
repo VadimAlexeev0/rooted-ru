@@ -193,14 +193,7 @@ export function Paywall({
                 <Glyph aria-hidden className="size-5" strokeWidth={1.75} />
               </span>
               <span className="grid gap-0.5">
-                <span className="flex items-center gap-2 font-semibold">
-                  {feature.title}
-                  {"soon" in feature ? (
-                    <span className="text-muted-foreground bg-foreground/[0.07] rounded-full px-2 py-0.5 text-[11px] font-medium">
-                      Soon
-                    </span>
-                  ) : null}
-                </span>
+                <span className="font-semibold">{feature.title}</span>
                 <span className="text-muted-foreground text-sm/5">
                   {feature.detail}
                 </span>

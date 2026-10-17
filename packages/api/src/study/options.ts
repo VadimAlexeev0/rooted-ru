@@ -36,7 +36,25 @@ export function seededRandom(seed: string): () => number {
   };
 }
 
-const glossKey = (gloss: string | null) => gloss?.trim().toLowerCase() ?? "";
+/**
+ * The separate meanings in a gloss, normalised: "for, after" is "for" and
+ * "after", "to read" is "read" and "oh!" is "oh". Two options that share one read as the
+ * same answer.
+ */
+export function glossMeanings(gloss: string | null): string[] {
+  return (gloss ?? "")
+    .toLowerCase()
+    .replaceAll(/\([^)]*\)/gu, " ")
+    .split(/[,;/]/u)
+    .map((part) =>
+      part
+        .trim()
+        .replaceAll(/[!?.…]/gu, "")
+        .replace(/^(?:to|a|an|the) /u, "")
+        .replaceAll(/\s+/gu, " ")
+    )
+    .filter(Boolean);
+}
 
 /**
  * Picks the option word ids for a Check, the target included, in display
@@ -50,14 +68,15 @@ export function pickOptions(
   seed: string
 ): number[] {
   const random = seededRandom(seed);
-  const targetGloss = glossKey(target.gloss);
-  const glosses = new Set([targetGloss]);
+  const glosses = new Set(glossMeanings(target.gloss));
+  const overlaps = (gloss: string | null) =>
+    glossMeanings(gloss).some((meaning) => glosses.has(meaning));
   const nearest = pool
     .filter(
       (word) =>
         word.id !== target.id &&
         word.gloss !== null &&
-        !glosses.has(glossKey(word.gloss)) &&
+        !overlaps(word.gloss) &&
         !isLookalike(word.bare, target.bare)
     )
     .toSorted(
@@ -76,10 +95,12 @@ export function pickOptions(
     );
     if (
       candidate &&
-      !glosses.has(glossKey(candidate.gloss)) &&
+      !overlaps(candidate.gloss) &&
       !picked.some((p) => isLookalike(p.bare, candidate.bare))
     ) {
-      glosses.add(glossKey(candidate.gloss));
+      for (const meaning of glossMeanings(candidate.gloss)) {
+        glosses.add(meaning);
+      }
       picked.push(candidate);
     }
   }

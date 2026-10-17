@@ -1,4 +1,5 @@
 import { createApiClient } from "@rooted-ru/client/api";
+import { isPremiumRequired } from "@rooted-ru/client/billing/gate";
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -9,6 +10,10 @@ export function createQueryClient() {
     defaultOptions: { queries: { staleTime: 60 * 1000 } },
     queryCache: new QueryCache({
       onError: (error, query) => {
+        // A Premium refusal is shown in place, as the paywall's way in.
+        if (isPremiumRequired(error)) {
+          return;
+        }
         toast.error(`Error: ${error.message}`, {
           action: {
             label: "retry",

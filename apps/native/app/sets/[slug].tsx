@@ -1,7 +1,8 @@
+import { isPremiumRequired } from "@rooted-ru/client/billing/gate";
 import { levelsIn } from "@rooted-ru/client/words/enrichment";
 import type { CefrLevel } from "@rooted-ru/client/words/enrichment";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Skeleton, useToast } from "heroui-native";
 import { Plus } from "lucide-react-native";
 import { useState } from "react";
@@ -19,9 +20,11 @@ export default function SetScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const query = useQuery(
-    orpc.collections.get.queryOptions({ input: { slug } })
-  );
+  const query = useQuery({
+    ...orpc.collections.get.queryOptions({ input: { slug } }),
+    // A locked set stays locked; asking again won't help.
+    retry: (count, error) => !isPremiumRequired(error) && count < 3,
+  });
   const study = useMutation(
     orpc.collections.study.mutationOptions({
       onError: (error) =>
@@ -47,6 +50,27 @@ export default function SetScreen() {
     set?.words.filter((w) => level === "all" || w.cefr === level) ?? [];
   const fresh = words.filter((w) => w.stage === "new" && !w.queued);
 
+  if (isPremiumRequired(query.error)) {
+    return (
+      <Screen back title="Premium">
+        <View className="gap-5">
+          <Text className="text-foreground font-sans-semibold text-[20px]">
+            This set is part of Premium
+          </Text>
+          <Text className="text-muted-foreground font-sans text-[17px] leading-[24px]">
+            Free includes three starter sets. Premium opens every set, from Food
+            to Feelings.
+          </Text>
+          <BigButton
+            label="See Premium"
+            onPress={() =>
+              router.push({ params: { from: "sets" }, pathname: "/premium" })
+            }
+          />
+        </View>
+      </Screen>
+    );
+  }
   if (query.isError) {
     return (
       <Screen back title="Not found">

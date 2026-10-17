@@ -1,10 +1,11 @@
+import { isPremiumRequired } from "@rooted-ru/client/billing/gate";
 import { levelsIn } from "@rooted-ru/client/words/enrichment";
 import type { CefrLevel } from "@rooted-ru/client/words/enrichment";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { Lock, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -23,9 +24,12 @@ export const Route = createFileRoute("/_auth/sets/$slug")({
 function SetPage() {
   const { slug } = Route.useParams();
   const queryClient = useQueryClient();
-  const query = useQuery(
-    orpc.collections.get.queryOptions({ input: { slug } })
-  );
+  const query = useQuery({
+    ...orpc.collections.get.queryOptions({ input: { slug } }),
+    // A locked set stays locked; asking again won't help.
+    retry: (count, error) => !isPremiumRequired(error) && count < 3,
+  });
+  const locked = isPremiumRequired(query.error);
   const study = useMutation(
     orpc.collections.study.mutationOptions({
       onError: (error) => toast.error(error.message),
@@ -63,7 +67,30 @@ function SetPage() {
         {query.isPending ? (
           <Skeleton className="h-64 w-full rounded-2xl" />
         ) : null}
-        {query.isError ? (
+        {locked ? (
+          <div className="bg-card grid justify-items-start gap-4 rounded-2xl p-6">
+            <span className="bg-primary/12 text-primary grid size-12 place-items-center rounded-full">
+              <Lock aria-hidden className="size-5" />
+            </span>
+            <div className="grid gap-1">
+              <h2 className="text-xl font-semibold">
+                This set is part of Premium
+              </h2>
+              <p className="text-muted-foreground text-[17px]/6">
+                Free includes three starter sets. Premium opens every set, from
+                Food to Feelings.
+              </p>
+            </div>
+            <Button
+              className="h-12 rounded-2xl px-6 text-[16px] font-semibold"
+              nativeButton={false}
+              render={<Link search={{ from: "sets" }} to="/premium" />}
+            >
+              See Premium
+            </Button>
+          </div>
+        ) : null}
+        {query.isError && !locked ? (
           <p className="text-muted-foreground text-[17px]">
             We couldn’t find that set.
           </p>

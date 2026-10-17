@@ -54,7 +54,11 @@ const SECTIONS: LegalSection[] = [
   },
   {
     body: [
-      "Rooted Russian Premium isn’t on sale yet, and every feature is open to everyone for now. Before Premium goes on sale, these terms will set out its price, how it renews, how to cancel and how refunds work.",
+      "Reviews and new words are free, with no limit. Rooted Premium adds the practice games, every Explore set, and Type and Listen cards. It costs £4.99 a month or £39.99 a year, VAT included.",
+      "A new subscriber gets a 7-day free trial. If you cancel before it ends, you aren’t charged. Otherwise the subscription starts when the trial ends and renews each month or year until you cancel.",
+      "Cancel any time: in Settings, under Premium, on the web, or in your App Store or Google Play subscriptions on a phone. Premium stays on until the end of the period you’ve paid for, and you won’t be charged again.",
+      "On the web, Premium is sold through Stripe Managed Payments. Stripe’s reseller is the seller of record: it takes the payment, handles VAT and is named on your receipt. In the apps, Apple or Google sell it under their own terms.",
+      "If something goes wrong with a payment, or you didn’t mean to subscribe, write to us within 14 days of the charge and we’ll refund it. This doesn’t affect your rights under consumer law. Purchases in the apps are refunded by Apple or Google.",
     ],
     title: "Premium",
   },

@@ -1,3 +1,4 @@
+import { premiumLocked } from "@rooted-ru/client/billing/gate";
 import { cannotLoad } from "@rooted-ru/client/online";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -134,7 +135,7 @@ function Saved() {
 type SetSummary = Awaited<ReturnType<typeof client.collections.list>>[number];
 
 /** A set as a tile: one of its words, its name, and how far in you are. */
-function SetTile({ set }: { set: SetSummary }) {
+function SetTile({ locked, set }: { locked: boolean; set: SetSummary }) {
   const share = set.wordCount > 0 ? set.started / set.wordCount : 0;
   return (
     <Pressable
@@ -164,7 +165,7 @@ function SetTile({ set }: { set: SetSummary }) {
             {set.title}
           </Text>
           <Text className="text-muted-foreground font-sans text-[15px]">
-            {set.wordCount}
+            {locked ? "Premium" : set.wordCount}
           </Text>
         </View>
         <View className="bg-foreground/8 h-1 overflow-hidden rounded-full">
@@ -180,6 +181,8 @@ function SetTile({ set }: { set: SetSummary }) {
 
 function Explore() {
   const query = useQuery(orpc.collections.list.queryOptions());
+  const { data: billing } = useQuery(orpc.billing.status.queryOptions());
+  const locked = premiumLocked(billing);
   const { data } = query;
   if (cannotLoad(query)) {
     return <LoadNotice query={query} />;
@@ -210,7 +213,7 @@ function Explore() {
       <View className="flex-row flex-wrap justify-between gap-y-3">
         {data.map((set) => (
           <View className="w-[48.5%]" key={set.id}>
-            <SetTile set={set} />
+            <SetTile locked={locked && !set.starter} set={set} />
           </View>
         ))}
       </View>

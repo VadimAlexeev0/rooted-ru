@@ -571,11 +571,14 @@ export function StudySession({ sessionId }: { sessionId: string }) {
         {state.save === "retrying" ? "Couldn't save, retrying…" : null}
       </div>
       {state.status === "loading" ? (
-        <div className="grid flex-1 place-items-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3">
           <Loader2
-            aria-label="Loading"
+            aria-hidden
             className="text-muted-foreground size-6 animate-spin"
           />
+          <output className="text-muted-foreground text-sm">
+            Picking today’s words…
+          </output>
         </div>
       ) : null}
       {state.status === "expired" ? (

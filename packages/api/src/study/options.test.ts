@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pickOptions, seededRandom } from "./options";
+import { glossMeanings, pickOptions, seededRandom } from "./options";
 import type { OptionWord } from "./options";
 
 const target: OptionWord = {
@@ -35,6 +35,39 @@ describe("pickOptions", () => {
       expect(options).not.toContain(8);
       expect(options).not.toContain(6);
     }
+  });
+
+  it("skips options that share one meaning", () => {
+    const za: OptionWord = {
+      bare: "за",
+      frequencyRank: 20,
+      gloss: "for, after",
+      id: 20,
+    };
+    const prepositions: OptionWord[] = [
+      { bare: "для", frequencyRank: 21, gloss: "for", id: 21 },
+      { bare: "после", frequencyRank: 22, gloss: "after (time)", id: 22 },
+      { bare: "в", frequencyRank: 23, gloss: "in, into", id: 23 },
+      { bare: "на", frequencyRank: 24, gloss: "on, onto", id: 24 },
+      { bare: "у", frequencyRank: 25, gloss: "near, at", id: 25 },
+      { bare: "к", frequencyRank: 26, gloss: "towards, to", id: 26 },
+      { bare: "о", frequencyRank: 27, gloss: "about", id: 27 },
+    ];
+    for (let n = 0; n < 50; n += 1) {
+      const options = pickOptions(za, prepositions, `seed-${n}`);
+      expect(options).not.toContain(21);
+      expect(options).not.toContain(22);
+    }
+  });
+
+  it("splits a gloss into its meanings", () => {
+    expect(glossMeanings("for, after")).toEqual(["for", "after"]);
+    expect(glossMeanings("to read (a book); to study")).toEqual([
+      "read",
+      "study",
+    ]);
+    expect(glossMeanings("oh!")).toEqual(glossMeanings("ah, oh").slice(1));
+    expect(glossMeanings(null)).toEqual([]);
   });
 
   it("is deterministic for a seed", () => {

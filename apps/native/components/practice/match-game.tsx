@@ -322,6 +322,19 @@ export function MatchGame() {
             title="Study a few words first"
           />
         ) : null}
+        {load === "locked" ? (
+          <Notice
+            actionLabel="See Premium"
+            onAction={() =>
+              router.replace({
+                params: { from: "practice" },
+                pathname: "/premium",
+              })
+            }
+            body="Match and the other practice games come with Rooted Premium. Your reviews and new words stay free."
+            title="Practice is part of Premium"
+          />
+        ) : null}
         {load === "error" ? (
           <Notice
             actionLabel="Try again"

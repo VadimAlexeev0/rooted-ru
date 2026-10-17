@@ -168,7 +168,7 @@ The server side is built and waiting. The client purchase flow (RevenueCat SDK o
 
 4. Run `pnpm deploy:prod`. Checkout, the portal and the webhook stay off until a stage has both Stripe variables.
 
-When both stores sell, set `PREMIUM_ENFORCED=true` and deploy. Until then every feature is open.
+Once Stripe is live on a stage, set `PREMIUM_ENFORCED=true` there and deploy. Until then every feature is open. The app stores join the same entitlement when they sell.
 
 ## 8. Native release
 

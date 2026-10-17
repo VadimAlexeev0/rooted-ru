@@ -46,4 +46,4 @@ What's in the repo, and what needs an Expo or store account.
    - Add a webhook to `https://api.rootedrussian.com/api/billing/revenuecat`, with an Authorization header of `Bearer <secret>`.
 3. Add `REVENUECAT_WEBHOOK_SECRET` to the server Worker as a secret. The route returns 404 until it exists.
 4. Stripe on web works the same way, through Better Auth's Stripe plugin.
-5. When both stores are live, set `PREMIUM_ENFORCED=true` for the stage.
+5. `PREMIUM_ENFORCED=true` is already on for the web launch, so the stores take part in the same gating as soon as they sell.

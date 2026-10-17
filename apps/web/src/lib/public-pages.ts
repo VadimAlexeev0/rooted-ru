@@ -23,7 +23,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     path: "/",
     prerender: true,
     summary:
-      "What Rooted Russian is and how it teaches Russian vocabulary. Start learning without an account.",
+      "What Rooted Russian is and how it teaches Russian vocabulary, and how to start for free.",
     title: "Rooted Russian",
     updated: "2026-10-17",
   },

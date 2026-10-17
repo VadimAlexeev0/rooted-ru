@@ -12,6 +12,8 @@ import { buildSeedSql } from "@rooted-ru/seed/sql";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { signUp } from "./accounts";
+
 // The admin AI pipeline (M9) against a local D1, with a fake model: the
 // estimate, applying output to learner queries, flags, and undo.
 
@@ -36,7 +38,7 @@ function post(pathname: string, json: unknown, cookie: string) {
 }
 
 async function signIn(): Promise<string> {
-  const response = await post("/api/auth/sign-in/anonymous", {}, "");
+  const response = await signUp();
   expect(response.status).toBe(200);
   return response.headers
     .getSetCookie()

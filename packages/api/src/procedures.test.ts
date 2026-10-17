@@ -39,17 +39,6 @@ describe("procedures", () => {
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
-  it("reports anonymous learners", async () => {
-    const result = await call(appRouter.me, undefined, {
-      context: {
-        db,
-        premiumEnforced: false,
-        session: sessionFor({ isAnonymous: true }),
-      },
-    });
-    expect(result.isAnonymous).toBe(true);
-  });
-
   it("forbids admin procedures for non-admins", async () => {
     const result = call(adminOnly, undefined, {
       context: {

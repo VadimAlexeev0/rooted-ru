@@ -11,6 +11,8 @@ export interface AnalyticsEvents {
     pledged: boolean;
     reminder: boolean;
   };
+  /** A new account: from the native onboarding step, or the sign-up form. */
+  account_created: { from: "onboarding" | "sign_up" };
   /** Each onboarding step reached, to see where learners drop off. */
   onboarding_step: { step: string; index: number };
   paywall_viewed: { from: PaywallSource };
@@ -61,8 +63,8 @@ export interface Analytics {
       ? []
       : [AnalyticsEvents[E]]
   ) => void;
-  /** Ties events to the learner's user id (anonymous learners included). */
-  identify: (userId: string, traits?: { anonymous: boolean }) => void;
+  /** Ties events to the learner's user id. */
+  identify: (userId: string) => void;
   reset: () => void;
   /**
    * Reports an error a screen caught (an error boundary). Uncaught errors
@@ -88,8 +90,7 @@ export function createAnalytics(sink: AnalyticsSink | null): Analytics {
       safely((target) =>
         target.captureException(error, where ? { where } : undefined)
       ),
-    identify: (userId, traits) =>
-      safely((target) => target.identify(userId, traits)),
+    identify: (userId) => safely((target) => target.identify(userId)),
     reset: () => safely((target) => target.reset()),
     track: (event, ...properties) =>
       safely((target) => target.capture(event, properties[0] ?? {})),

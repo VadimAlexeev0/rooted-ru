@@ -20,11 +20,11 @@ describe("analytics", () => {
     const analytics = createAnalytics(sink);
     analytics.track("word_saved", { saved: true });
     analytics.track("onboarding_skipped");
-    analytics.identify("user-1", { anonymous: true });
+    analytics.identify("user-1");
     expect(calls).toEqual([
       ["capture", "word_saved", { saved: true }],
       ["capture", "onboarding_skipped", {}],
-      ["identify", "user-1", { anonymous: true }],
+      ["identify", "user-1"],
     ]);
   });
 

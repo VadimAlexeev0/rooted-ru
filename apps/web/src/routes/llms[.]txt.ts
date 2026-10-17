@@ -23,7 +23,7 @@ const LLMS_TXT = `# Rooted Russian
 - Every word shows its stress mark and is spelled with ё where Russian uses it, and has audio.
 - Reviews are scheduled with FSRS, a modern spaced repetition algorithm. Grading is two buttons: Forgot and Remembered.
 - No placement test: the app estimates your level from your answers, shown as roughly how many of the most common words you know.
-- No account needed to start. Your first round starts straight away.
+- Free to start: create an account, answer a few questions, and the first round starts straight away.
 - Content comes from Wiktionary and Tatoeba contributors, with licences listed on the sources page.
 
 ## Pricing

@@ -4,6 +4,8 @@ import { buildSeedSql } from "@rooted-ru/seed/sql";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { signUp } from "./accounts";
+
 // Onboarding, settings, progress and account deletion (M6) against a local
 // D1 with the real migrations.
 
@@ -58,7 +60,7 @@ function post(pathname: string, json: unknown, cookie: string) {
 }
 
 async function newLearner(): Promise<string> {
-  const response = await post("/api/auth/sign-in/anonymous", {}, "");
+  const response = await signUp();
   expect(response.status).toBe(200);
   return response.headers
     .getSetCookie()

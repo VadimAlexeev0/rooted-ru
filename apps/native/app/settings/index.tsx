@@ -87,7 +87,7 @@ function ConfirmEmail({ email }: { email: string }) {
   );
 }
 
-/** Who's signed in, or the guest's way to keep their words. */
+/** Who's signed in. */
 function Profile() {
   const { data: session } = authClient.useSession();
   if (!session) {
@@ -95,22 +95,6 @@ function Profile() {
   }
   const { user } = session;
   const name = displayName(user);
-  if (user.isAnonymous) {
-    return (
-      <ListGroup footer="A free account keeps your words on every device and on the web.">
-        <ListRow
-          chevron
-          detail="Studying as a guest"
-          label={name ?? "Save your progress"}
-          leading={<Avatar name={name} />}
-          onPress={() =>
-            router.push({ params: { mode: "signup" }, pathname: "/login" })
-          }
-          value={<Text className="text-primary font-sans-medium">Save</Text>}
-        />
-      </ListGroup>
-    );
-  }
   return (
     <ListGroup
       footer={
@@ -283,7 +267,7 @@ function Cards() {
 
 function More() {
   const { data: session } = authClient.useSession();
-  const signedIn = session && !session.user.isAnonymous;
+  const signedIn = Boolean(session);
   const sessions = useQuery({
     enabled: Boolean(signedIn),
     queryFn: async () => {
@@ -365,16 +349,14 @@ function AccountActions() {
   }
   return (
     <ListGroup>
-      {session.user.isAnonymous ? null : (
-        <ListRow
-          label="Sign out"
-          onPress={async () => {
-            await authClient.signOut();
-            queryClient.clear();
-          }}
-          tone="primary"
-        />
-      )}
+      <ListRow
+        label="Sign out"
+        onPress={async () => {
+          await authClient.signOut();
+          queryClient.clear();
+        }}
+        tone="primary"
+      />
       <ListRow
         label={exporting ? "Preparing your data…" : "Download my data"}
         onPress={

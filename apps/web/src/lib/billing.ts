@@ -7,7 +7,7 @@ const PREMIUM_PLAN = "premium";
 
 /**
  * Sends the learner to Stripe Checkout for a plan. The server refuses
- * guests and learners with Premium elsewhere, adds the trial only if they
+ * learners with Premium elsewhere, adds the trial only if they
  * never had one, and records Premium from Stripe's webhook. Resolves with
  * the server's reason when it refuses; on success the page navigates away.
  */

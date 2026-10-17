@@ -1,6 +1,8 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { signUp } from "./accounts";
+
 // Rooted Premium plumbing (M10): billing status, the RevenueCat webhook and
 // admin grants. Gating is off in tests (PREMIUM_ENFORCED=false).
 
@@ -25,7 +27,7 @@ function post(
 }
 
 async function signIn(): Promise<string> {
-  const response = await post("/api/auth/sign-in/anonymous", {});
+  const response = await signUp();
   expect(response.status).toBe(200);
   return response.headers
     .getSetCookie()

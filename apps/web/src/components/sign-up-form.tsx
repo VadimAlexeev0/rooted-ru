@@ -6,6 +6,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 
 export default function SignUpForm({
@@ -37,10 +38,9 @@ export default function SignUpForm({
             toast.error(error.error.message || error.error.statusText);
           },
           onSuccess: () => {
-            navigate({
-              to: "/today",
-            });
-            toast.success("Sign up successful");
+            analytics().track("account_created", { from: "sign_up" });
+            // Today sends a new learner on to the onboarding questions.
+            navigate({ to: "/today" });
           },
         }
       );

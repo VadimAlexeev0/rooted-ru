@@ -25,13 +25,13 @@ const CONTACT = "hello@rootedrussian.com";
 const SECTIONS: LegalSection[] = [
   {
     body: [
-      "Rooted Russian is an app for learning Russian vocabulary with spaced repetition, on the web and on phones. Using it, as a guest or with an account, means you agree to these terms and to the privacy policy.",
+      "Rooted Russian is an app for learning Russian vocabulary with spaced repetition, on the web and on phones. Using it means you agree to these terms and to the privacy policy.",
     ],
     title: "These terms",
   },
   {
     body: [
-      "You can study as a guest, without an account. A guest’s progress lives on one browser or phone until it is saved to an account.",
+      "You need an account to study, so your progress is kept on every device you sign in on.",
       "An account is for one person. Keep your password to yourself; you are responsible for what happens under your account. If you think someone else has used it, reset your password, which signs out every other device.",
       "You need to be 13 or older to use Rooted Russian.",
     ],
@@ -80,7 +80,7 @@ const SECTIONS: LegalSection[] = [
 function Terms() {
   return (
     <LegalPage
-      intro="The terms for using Rooted Russian. Last updated 16 October 2026."
+      intro="The terms for using Rooted Russian. Last updated 17 October 2026."
       sections={SECTIONS}
       title="Terms"
     />

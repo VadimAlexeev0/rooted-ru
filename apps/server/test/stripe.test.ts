@@ -177,18 +177,6 @@ describe("stripe", () => {
     });
   });
 
-  it("refuses checkout to a guest", async () => {
-    const guest = cookieOf(
-      await post("/api/auth/sign-in/anonymous", JSON.stringify({}))
-    );
-    const response = await post(
-      "/api/auth/subscription/upgrade",
-      JSON.stringify({ cancelUrl: "/", plan: "premium", successUrl: "/" }),
-      { Cookie: guest }
-    );
-    expect(response.status).toBe(403);
-  });
-
   it("refuses checkout with Premium from the app store", async () => {
     await env.DB.prepare(
       "insert into entitlement (user_id, source, status, expires_at) values (?, 'revenuecat', 'active', ?)"

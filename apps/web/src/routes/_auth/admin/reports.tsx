@@ -100,8 +100,7 @@ function Reports() {
                 {report.note ? ` · ${report.note}` : null}
               </span>
               <span className="text-muted-foreground text-xs">
-                {when(report.createdAt)} ·{" "}
-                {report.reporterAnonymous ? "a guest" : report.reporter}
+                {when(report.createdAt)} · {report.reporter}
                 {" · "}
                 <Link
                   className="hover:underline"

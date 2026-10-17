@@ -1,6 +1,6 @@
 import { Button } from "@rooted-ru/ui/components/button";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 import { RootFamily } from "@/components/welcome/root-family";
 import { SiteFooter } from "@/components/welcome/site-footer";
@@ -13,7 +13,7 @@ import { appJsonLd } from "@/lib/structured-data";
 
 const TITLE = "Rooted Russian: Russian words that stay";
 const DESCRIPTION =
-  "Learn Russian vocabulary a few minutes a day. Each word comes back just before you'd forget it, next to the words it grows from. No account needed to start.";
+  "Learn Russian vocabulary a few minutes a day. Each word comes back just before you'd forget it, next to the words it grows from. Free to start.";
 
 export const Route = createFileRoute("/")({
   component: Welcome,
@@ -30,29 +30,18 @@ export const Route = createFileRoute("/")({
   }),
 });
 
-/** Welcome (product spec §7.1): studying within a minute, no account needed. */
+/** Welcome (product spec §7.1): an account, a few questions, then the first round. */
 function Welcome() {
   const navigate = useNavigate();
   const { data: session } = authClient.useSession();
-  const [starting, setStarting] = useState(false);
 
   // Signed-in learners go straight to Today. Rendered on the server for
   // everyone else, so the page is real HTML before any script runs.
   useEffect(() => {
-    if (session && !starting) {
+    if (session) {
       void navigate({ replace: true, to: "/today" });
     }
-  }, [session, starting, navigate]);
-
-  const start = async () => {
-    setStarting(true);
-    const result = await authClient.signIn.anonymous();
-    if (result.error) {
-      setStarting(false);
-      return;
-    }
-    await navigate({ to: "/onboarding" });
-  };
+  }, [session, navigate]);
 
   return (
     <>
@@ -75,11 +64,15 @@ function Welcome() {
             every word you keep makes the next one easier.
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3 sm:col-span-12">
-            <Button disabled={starting} onClick={start} size="xl">
+            <Button
+              nativeButton={false}
+              render={<Link search={{ mode: "signup" }} to="/login" />}
+              size="xl"
+            >
               Start learning
             </Button>
             <span className="text-muted-foreground text-sm text-pretty">
-              No account needed. Your first round starts straight away.
+              Free to start. Your first round is a minute away.
             </span>
           </div>
         </section>

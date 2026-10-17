@@ -6,15 +6,12 @@ import { SignIn } from "@/components/sign-in";
 import { SignUp } from "@/components/sign-up";
 import { Stressed } from "@/components/stressed";
 import { Screen } from "@/components/ui/screen";
-import { authClient } from "@/lib/auth-client";
 
-/** Sign in, or save a guest's progress to a new account. */
+/** Sign in, or create an account. */
 export default function Login() {
   const { mode } = useLocalSearchParams<{ mode?: string }>();
-  const { data: session } = authClient.useSession();
   const signUp = mode === "signup";
   const forgot = mode === "forgot";
-  const guest = session?.user.isAnonymous === true;
 
   let lede = "Welcome back. Your words are where you left them.";
   let title = "Sign in";
@@ -24,11 +21,9 @@ export default function Login() {
     title = "Reset your password";
     switchLabel = "Back to sign in";
   } else if (signUp) {
-    title = "Save your progress";
+    title = "Create your account";
     switchLabel = "I already have an account";
-    lede = guest
-      ? "Keep everything you’ve studied so far, on every device."
-      : "One account for your words on every device.";
+    lede = "One account for your words on every device and on the web.";
   }
 
   return (

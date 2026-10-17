@@ -115,18 +115,14 @@ export async function syncStripeEntitlement(
 }
 
 /**
- * Why this learner can't start a Stripe checkout, or null if they can. A
- * guest needs an account first (so a purchase is never stranded on one
- * device), and Premium from another store isn't sold twice.
+ * Why this learner can't start a Stripe checkout, or null if they can:
+ * Premium from another store isn't sold twice.
  */
 export async function checkoutRefusal(
   db: Database,
-  user: { id: string; isAnonymous?: boolean | null },
+  user: { id: string },
   now: Date
 ): Promise<string | null> {
-  if (user.isAnonymous) {
-    return "Create an account before subscribing.";
-  }
   const status = await premiumStatus(db, user.id, now);
   if (status.premium && status.source !== "stripe") {
     return status.source === "revenuecat"

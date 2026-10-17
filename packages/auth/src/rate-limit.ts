@@ -15,7 +15,6 @@ export const AUTH_RATE_LIMITS: Record<string, RateLimitRule> = {
   "/request-password-reset": { max: 5, window: 3600 },
   "/reset-password": { max: 10, window: 900 },
   "/send-verification-email": { max: 5, window: 3600 },
-  "/sign-in/anonymous": { max: 30, window: 3600 },
   "/sign-in/email": { max: 10, window: 900 },
   "/sign-up/email": { max: 10, window: 3600 },
 };

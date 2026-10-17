@@ -102,7 +102,7 @@ function Avatar({ name }: { name?: string | null }) {
   );
 }
 
-/** Who's signed in, or the guest's way to keep their words. */
+/** Who's signed in. */
 function Profile() {
   const { data: session } = authClient.useSession();
   if (!session) {
@@ -110,21 +110,6 @@ function Profile() {
   }
   const { user } = session;
   const name = displayName(user);
-  if (user.isAnonymous) {
-    return (
-      <ListGroup footer="A free account keeps your words on every device and in the app.">
-        <ListRow
-          chevron
-          detail="Studying as a guest"
-          label={name ?? "Save your progress"}
-          leading={<Avatar name={name} />}
-          search={{ mode: "signup" }}
-          to="/login"
-          value={<span className="text-primary font-medium">Save</span>}
-        />
-      </ListGroup>
-    );
-  }
   return (
     <ListGroup
       footer={
@@ -431,18 +416,16 @@ function AccountActions() {
   return (
     <>
       <ListGroup>
-        {session.user.isAnonymous ? null : (
-          <ListRow
-            label="Sign out"
-            onClick={async () => {
-              await authClient.signOut();
-              analytics().reset();
-              queryClient.clear();
-              await navigate({ to: "/" });
-            }}
-            tone="primary"
-          />
-        )}
+        <ListRow
+          label="Sign out"
+          onClick={async () => {
+            await authClient.signOut();
+            analytics().reset();
+            queryClient.clear();
+            await navigate({ to: "/" });
+          }}
+          tone="primary"
+        />
         <ListRow
           label={exporting ? "Preparing your data…" : "Download my data"}
           onClick={exporting ? undefined : downloadData}
@@ -462,7 +445,7 @@ function AccountActions() {
 /** Settings (spec §7.8, deck redesign): grouped rows, choices in place. */
 function SettingsPage() {
   const { data: session } = authClient.useSession();
-  const signedIn = session && !session.user.isAnonymous;
+  const signedIn = Boolean(session);
   const { data: premium } = useQuery(orpc.billing.status.queryOptions());
   return (
     <AppShell>

@@ -7,6 +7,7 @@ import { Linking, Text, View } from "react-native";
 import { z } from "zod";
 
 import { BigButton } from "@/components/ui/big-button";
+import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { ENV } from "@/src/env";
 import { queryClient } from "@/utils/orpc";
@@ -85,6 +86,7 @@ export function SignUp() {
             });
           },
           onSuccess() {
+            analytics.track("account_created", { from: "sign_up" });
             formApi.reset();
             void queryClient.invalidateQueries();
             router.replace("/today");

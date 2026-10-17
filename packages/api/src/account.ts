@@ -66,7 +66,6 @@ export async function exportLearnerData(db: Database, userId: string) {
         email: user.email,
         emailVerified: user.emailVerified,
         id: user.id,
-        isAnonymous: user.isAnonymous,
         name: user.name,
       })
       .from(user)

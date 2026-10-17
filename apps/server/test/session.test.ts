@@ -1,23 +1,14 @@
 import { SESSION_DAYS } from "@rooted-ru/auth";
-import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
-// Spec §7.9: a guest has no password, so a lapsed session would strand
-// their progress. Sessions last a year and renew while in use.
+import { signUp } from "./accounts";
+
+// Sessions last a year and renew while in use, so a learner studying
+// every day is never asked to sign in again.
 
 describe("sessions", () => {
-  it("gives a guest a session that lasts a year", async () => {
-    const response = await exports.default.fetch(
-      "http://localhost:3000/api/auth/sign-in/anonymous",
-      {
-        body: "{}",
-        headers: {
-          "Content-Type": "application/json",
-          Origin: "http://localhost:3001",
-        },
-        method: "POST",
-      }
-    );
+  it("gives a new account a session that lasts a year", async () => {
+    const response = await signUp();
     expect(response.status).toBe(200);
     const token = response.headers
       .getSetCookie()

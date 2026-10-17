@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { isStrongRegister, registerLabel, splitMeanings } from "./enrichment";
+import {
+  isStrongRegister,
+  levelsIn,
+  registerLabel,
+  splitMeanings,
+} from "./enrichment";
 
 const sense = (gloss: string, rank: "core" | "useful" | "rare" | null) => ({
   gloss,
@@ -40,5 +45,13 @@ describe("splitMeanings", () => {
   it("never folds every meaning away", () => {
     const senses = [sense("a", "rare"), sense("b", "rare")];
     expect(splitMeanings(senses).shown).toHaveLength(2);
+  });
+});
+
+describe("levelsIn", () => {
+  it("lists the levels present, easiest first", () => {
+    expect(
+      levelsIn([{ cefr: "B1" }, { cefr: null }, { cefr: "A1" }, { cefr: "B1" }])
+    ).toEqual(["A1", "B1"]);
   });
 });

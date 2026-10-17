@@ -56,3 +56,9 @@ export const wordEmoji = (wordId: SQLiteColumn | SQL): SQL<string | null> =>
   sql<
     string | null
   >`(select ae.emoji from ${wordEnrichment} ae where ae.word_id = ${wordId} and ae.current = 1)`;
+
+/** The word's CEFR level from its live AI output (display only). */
+export const wordCefr = (wordId: SQLiteColumn | SQL): SQL<string | null> =>
+  sql<
+    string | null
+  >`(select ae.cefr from ${wordEnrichment} ae where ae.word_id = ${wordId} and ae.current = 1)`;

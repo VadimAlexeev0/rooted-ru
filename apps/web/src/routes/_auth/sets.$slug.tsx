@@ -1,11 +1,15 @@
+import { levelsIn } from "@rooted-ru/client/words/enrichment";
+import type { CefrLevel } from "@rooted-ru/client/words/enrichment";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
+import { OptionGroup } from "@/components/option-group";
 import { PageHeader } from "@/components/page-header";
 import { WordList } from "@/components/word-row";
 import { analytics } from "@/lib/analytics";
@@ -36,8 +40,13 @@ function SetPage() {
       },
     })
   );
+  const [level, setLevel] = useState<CefrLevel | "all">("all");
   const set = query.data;
-  const fresh = set?.words.filter((w) => w.stage === "new" && !w.queued) ?? [];
+  const levels = levelsIn(set?.words ?? []);
+  // A level filter (display only) narrows the list and what "Add" queues.
+  const words =
+    set?.words.filter((w) => level === "all" || w.cefr === level) ?? [];
+  const fresh = words.filter((w) => w.stage === "new" && !w.queued);
 
   return (
     <AppShell>
@@ -70,7 +79,11 @@ function SetPage() {
               <Button
                 className="h-14 rounded-2xl text-[17px] font-semibold"
                 disabled={fresh.length === 0 || study.isPending}
-                onClick={() => study.mutate({ slug })}
+                onClick={() =>
+                  study.mutate(
+                    level === "all" ? { slug } : { levels: [level], slug }
+                  )
+                }
               >
                 <Plus aria-hidden className="size-5" />
                 Add set to study
@@ -81,7 +94,20 @@ function SetPage() {
                   : `${fresh.length} new ${fresh.length === 1 ? "word comes" : "words come"} first in your next rounds, in this order.`}
               </p>
             </div>
-            <WordList words={set.words} />
+            {levels.length > 1 ? (
+              <OptionGroup
+                hideLegend
+                layout="segmented"
+                legend="Level"
+                onChange={setLevel}
+                options={[
+                  { label: "All", value: "all" as const },
+                  ...levels.map((value) => ({ label: value, value })),
+                ]}
+                value={level}
+              />
+            ) : null}
+            <WordList words={words} />
           </>
         ) : null}
       </div>

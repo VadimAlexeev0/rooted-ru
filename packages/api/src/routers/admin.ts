@@ -5,6 +5,7 @@ import { REVIEW_STATES } from "@rooted-ru/db/schema/content";
 import { REPORT_STATUSES } from "@rooted-ru/db/schema/study";
 import { z } from "zod";
 
+import { buildAiCollections } from "../admin/ai-collections";
 import {
   createCollection,
   getAdminCollection,
@@ -277,6 +278,13 @@ export const adminRouter = {
       ),
   },
   collections: {
+    /**
+     * Builds Explore sets from the AI's themes and situations. New sets wait
+     * for review; sets an editor changed since the last build are kept.
+     */
+    buildFromAi: adminProcedure.handler(({ context }) =>
+      buildAiCollections(context.db, new Date())
+    ),
     create: adminProcedure
       .input(
         z.object({

@@ -52,9 +52,8 @@ export const PREMIUM_FEATURES = [
     title: "All Explore sets",
   },
   {
-    detail: "Spell words from memory and train your ear.",
+    detail: "Type and Listen cards: spell words from memory, pick them by ear.",
     key: "typing",
-    soon: true,
     title: "Typing and listening",
   },
   {

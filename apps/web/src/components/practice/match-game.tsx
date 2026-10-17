@@ -228,6 +228,20 @@ export function MatchGame() {
           </Button>
         </Notice>
       ) : null}
+      {load === "locked" ? (
+        <Notice
+          body="Match and the other practice games come with Rooted Premium. Your reviews and new words stay free."
+          title="Practice is part of Premium"
+        >
+          <Button
+            nativeButton={false}
+            render={<Link search={{ from: "practice" }} to="/premium" />}
+            size="lg"
+          >
+            See Premium
+          </Button>
+        </Notice>
+      ) : null}
       {load === "error" ? (
         <Notice
           body="Check your connection and try again."

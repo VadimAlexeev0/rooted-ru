@@ -1,6 +1,10 @@
 import { displayName } from "@rooted-ru/client/account/name";
 import { STUDY_OPTIONS } from "@rooted-ru/client/account/study-options";
 import type { StudyOptionKey } from "@rooted-ru/client/account/study-options";
+import {
+  isPremiumRequired,
+  premiumLocked,
+} from "@rooted-ru/client/billing/gate";
 import { premiumRow } from "@rooted-ru/client/billing/plans";
 import { roughRank } from "@rooted-ru/client/progress/charts";
 import { Button } from "@rooted-ru/ui/components/button";
@@ -222,7 +226,14 @@ const STUDY_ROWS: readonly StudyOptionKey[] = [
 
 function Study() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { data: profile } = useQuery(orpc.profile.get.queryOptions());
+  const { data: billing } = useQuery(orpc.billing.status.queryOptions());
+  // Type and Listen cards are Premium extras: locked, a toggle opens the
+  // paywall, and the server leaves them out of rounds either way.
+  const locked = premiumLocked(billing);
+  const toPaywall = () =>
+    navigate({ search: { from: "cards" }, to: "/premium" });
   const onSuccess = (next: NonNullable<typeof profile>) => {
     queryClient.setQueryData(orpc.profile.get.queryKey(), next);
     void queryClient.invalidateQueries({ queryKey: orpc.study.key() });
@@ -230,7 +241,8 @@ function Study() {
   };
   const update = useMutation(
     orpc.profile.update.mutationOptions({
-      onError: (error) => toast.error(error.message),
+      onError: (error) =>
+        isPremiumRequired(error) ? toPaywall() : toast.error(error.message),
       onSuccess,
     })
   );
@@ -296,16 +308,28 @@ function Study() {
           onChange={(autoplay) => update.mutate({ autoplay })}
         />
         <ToggleRow
-          checked={shown.typeAnswers}
-          detail="See the meaning, type the Russian"
+          checked={shown.typeAnswers && !locked}
+          detail={
+            locked
+              ? "Premium · See the meaning, type the Russian"
+              : "See the meaning, type the Russian"
+          }
           label="Type answers"
-          onChange={(typeAnswers) => update.mutate({ typeAnswers })}
+          onChange={(typeAnswers) =>
+            locked ? toPaywall() : update.mutate({ typeAnswers })
+          }
         />
         <ToggleRow
-          checked={shown.listenCards}
-          detail="Hear the word, pick its meaning"
+          checked={shown.listenCards && !locked}
+          detail={
+            locked
+              ? "Premium · Hear the word, pick its meaning"
+              : "Hear the word, pick its meaning"
+          }
           label="Listen cards"
-          onChange={(listenCards) => update.mutate({ listenCards })}
+          onChange={(listenCards) =>
+            locked ? toPaywall() : update.mutate({ listenCards })
+          }
         />
       </ListGroup>
     </>

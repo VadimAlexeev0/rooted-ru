@@ -283,6 +283,32 @@ Built on 16 Oct 2026 (M9 audio plumbing, switched off):
 - Web and native play the recording when a word has one and fall back to the device voice. Card example sentences get a play button only when recorded.
 - Off by default: a stage records nothing until `TTS_PROVIDER` is `google` or `replicate` and that provider's key is set. `TTS_MODEL`, `TTS_VOICE` (default Kore) and `TTS_STYLE` pick the voice. Every run shows clips, minutes and dollars before it starts.
 
+Changed on 17 Oct 2026 (these replace the 16 Oct choices above):
+- Text model: Claude Haiku 5.5 with high thinking (`AI_MODEL=claude-haiku-5-5`, the default; `deepseek-flash` still works). Runs 5–10 enriched all 5,000 words for about $6.50 in total.
+- Voice: Gemini 3.8 Flash TTS called directly through Google's Gemini API (`TTS_PROVIDER=google`), voice Kore, with the Moscow-teacher style prompt. Vadim confirmed the voice.
+- Audio cost: $0.50 per 1M text tokens and $9 per 1M audio tokens until 31 Dec 2026, then double. The full run (headword plus card sentence for 5,000 words, about 5.4 hours of audio) comes to about $5. The free tier allows only 10 requests a day, which isn't enough.
+- Premium is enforced on the web once Stripe is live, without waiting for the app stores. The native app ships later (M12).
+
 Still open:
-- M9 audio: the provider (Gemini 3.8 Flash TTS from Google directly, or 3.1 on Replicate), voice and prompt, then the 100-word pilot. Google's own API is about half Replicate's price or less, and a 12-take comparison page is with the native speaker.
-- M9 audio: the full run, after release.
+- M9 audio: the full run. Deferred by Vadim on 17 Oct 2026.
+
+## 9. Release readiness (17 Oct 2026)
+
+What stands between dev and a web launch, from a full review of the product on dev. Native ships later (M12).
+
+Code, done in this branch:
+1. **Premium tells the truth.** The paywall stops calling Typing and listening "Soon" (both card types exist). The Stripe product description lists what Premium actually adds (practice games, every Explore set, Type and Listen cards), and the setup script updates the description on an existing product too.
+2. **Gating works end to end.** With `PREMIUM_ENFORCED=true` on dev, a free learner gets the paywall (not an error) for practice, locked sets and the Type/Listen toggles. A Premium learner gets everything. Reviews and new words stay free.
+3. **Terms cover Premium.** The Premium section states the price, the trial, renewal, cancelling, refunds, and that Stripe (Managed Payments) is the seller on the web. Vadim reviews it before launch.
+4. **Multi-day scheduling is checked on dev.** A QA script backdates a learner's schedule by a day and confirms the next round leads with due reviews, in order.
+5. **Distractor audit.** A QA script samples Check options across parts of speech and frequency bands. Bad patterns get fixed in the picker or flagged in the seed.
+6. **Plan drift fixed.** §8 records the models actually used (Claude Haiku for text, Gemini 3.8 Flash TTS from Google for audio) and the audio cost.
+
+Needs Vadim:
+- **CI:** GitHub refuses to start jobs because the Actions budget is used up. Raise the budget, or make the repo public, so CI runs again.
+- **Prod accounts:** live Stripe keys, Managed Payments switched on in live mode, the setup script run against live, a real checkout. Prod email sending and the hello@ and support mailboxes.
+- **Legal:** a final read of the terms and the privacy policy.
+- **Audio:** deferred. Paid Gemini TTS for 5,000 headwords plus card sentences is about $5 (17 Oct 2026 prices; they double on 1 Jan 2027). The free tier allows 10 requests a day.
+
+Then, with Vadim's go:
+- **First prod deploy:** `pnpm deploy:prod`, the prod seed, copying AI runs 7–10 and the Explore sets to prod, `PREMIUM_ENFORCED=true`, and a smoke test with the QA scripts against prod.

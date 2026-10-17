@@ -15,5 +15,8 @@ node scripts/qa/round.mjs ~/.bun/install/cache/playwright-core@1.59.1@@@1 ~/.cac
 | `shots.mjs <pw> <chrome> <cookie jar> <out> <path>...` | Phone and desktop screenshots of signed-in pages, with console errors. |
 | `checkout.mjs <pw> <chrome> <cookie jar> <out>` | Opens Stripe Checkout from the paywall and fills the test card. Stripe's bot check stops headless runs at _Start trial_. |
 | `portal.mjs <pw> <chrome> <cookie jar> <out>` | Opens the Stripe billing portal from `/premium`. |
+| `gating.mjs <pw> <chrome> <out>` | As a free learner with `PREMIUM_ENFORCED=true`: locked set tiles and page, Match, and the Type answers toggle lead to the paywall, with no error toasts. |
+| `days.mjs [days]` | Scheduling across days: a new learner plays a round, their study moves `days` (default 2) into the past, and the next round must lead with due words. No browser. |
+| `distractors.ts [sample]` | Check-option audit on dev content: the API's picker on a frequency-spread sample, with near-meaning and long-gloss patterns marked. Run with `pnpm dlx tsx@4.20.3`. |
 | `d1.sh "<sql>"` | One SQL statement on the dev D1. |
 | `tts-probe.py` | Gemini TTS free-tier probe: one word every 21 s until the daily limit, saving the clips. Run with the dev env loaded (`set -a && . packages/infra/.env.dev.local && set +a`). |

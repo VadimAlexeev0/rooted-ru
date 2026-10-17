@@ -38,7 +38,7 @@ export function seededRandom(seed: string): () => number {
 
 /**
  * The separate meanings in a gloss, normalised: "for, after" is "for" and
- * "after", and "to read" is "read". Two options that share one read as the
+ * "after", "to read" is "read" and "oh!" is "oh". Two options that share one read as the
  * same answer.
  */
 export function glossMeanings(gloss: string | null): string[] {
@@ -49,6 +49,7 @@ export function glossMeanings(gloss: string | null): string[] {
     .map((part) =>
       part
         .trim()
+        .replaceAll(/[!?.…]/gu, "")
         .replace(/^(?:to|a|an|the) /u, "")
         .replaceAll(/\s+/gu, " ")
     )

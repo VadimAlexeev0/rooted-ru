@@ -78,18 +78,28 @@ const stripe = new Stripe(key);
 const mode = key.startsWith("sk_live_") ? "live" : "test";
 console.error(`Stripe ${mode} mode, stage ${stage}`);
 
+// What Premium adds, matching the paywall (PREMIUM_FEATURES). Checkout and
+// receipts show it.
+const PRODUCT_DESCRIPTION =
+  "Practice games, every Explore set, and Type and Listen cards in Rooted Russian. Reviews and new words stay free.";
+
 async function premiumProduct(): Promise<Stripe.Product> {
   for await (const product of stripe.products.list({ active: true })) {
     if (product.metadata.rooted === PRODUCT_TAG) {
-      if (product.tax_code !== TAX_CODE) {
-        return stripe.products.update(product.id, { tax_code: TAX_CODE });
+      if (
+        product.tax_code !== TAX_CODE ||
+        product.description !== PRODUCT_DESCRIPTION
+      ) {
+        return stripe.products.update(product.id, {
+          description: PRODUCT_DESCRIPTION,
+          tax_code: TAX_CODE,
+        });
       }
       return product;
     }
   }
   return stripe.products.create({
-    description:
-      "Unlimited AI practice, custom decks and every Explore set in Rooted Russian.",
+    description: PRODUCT_DESCRIPTION,
     metadata: { rooted: PRODUCT_TAG },
     name: "Rooted Premium",
     tax_code: TAX_CODE,

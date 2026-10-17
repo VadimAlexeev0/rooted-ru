@@ -20,6 +20,9 @@ const SOURCES: readonly PaywallSource[] = [
   "onboarding",
   "first_round",
   "settings",
+  "practice",
+  "sets",
+  "cards",
 ];
 
 /** How often, and how long, to check for Premium after Stripe Checkout. */

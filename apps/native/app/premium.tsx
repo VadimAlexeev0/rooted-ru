@@ -7,6 +7,9 @@ const SOURCES: readonly PaywallSource[] = [
   "onboarding",
   "first_round",
   "settings",
+  "practice",
+  "sets",
+  "cards",
 ];
 
 /** Rooted Premium as a modal: after the first round, or from Settings. */

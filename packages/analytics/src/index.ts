@@ -43,7 +43,13 @@ export interface AnalyticsEvents {
 export type AnalyticsEvent = keyof AnalyticsEvents;
 
 /** Where the paywall was opened from. */
-export type PaywallSource = "onboarding" | "first_round" | "settings";
+export type PaywallSource =
+  | "onboarding"
+  | "first_round"
+  | "settings"
+  | "practice"
+  | "sets"
+  | "cards";
 
 /** What each platform's PostHog client is adapted to. */
 export interface AnalyticsSink {

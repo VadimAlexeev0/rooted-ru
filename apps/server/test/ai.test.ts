@@ -1,5 +1,10 @@
-import { createRun, enrichBatch } from "@rooted-ru/api/ai/enrich";
-import type { Chat } from "@rooted-ru/api/ai/model";
+import {
+  collectBatch,
+  createRun,
+  enrichBatch,
+  submitBatch,
+} from "@rooted-ru/api/ai/enrich";
+import type { BatchOutcome, Batches, Chat } from "@rooted-ru/api/ai/model";
 import { createDb } from "@rooted-ru/db";
 import { credits } from "@rooted-ru/seed";
 import { fixtureContent } from "@rooted-ru/seed/fixtures";
@@ -303,6 +308,148 @@ describe("AI pipeline", () => {
       await wordId("kniga"),
     ]);
     expect(result).toMatchObject({ applied: 0, failed: 1 });
+  });
+
+  it("stores every batch result before applying it, retries failures and replays", async () => {
+    const db = createDb(env);
+    await env.DB.prepare(
+      "update ai_run set status = 'cancelled' where status = 'running'"
+    ).run();
+    const kniga = await wordId("kniga");
+    const vykhod = await wordId("vykhod");
+    const zamok = await wordId("zamok");
+    const run = await createRun(db, {
+      model: "fake",
+      scope: SCOPE,
+      startedBy: adminId,
+    });
+    const usage = { inputTokens: 1000, outputTokens: 400 };
+    // One answer, one batch error, one refusal, and a cut-off answer for
+    // two words, which the direct path should split.
+    const outcomes: BatchOutcome[] = [
+      {
+        content: JSON.stringify({
+          words: [{ glosses: [{ gloss: "tome", n: 0 }], id: kniga }],
+        }),
+        costUsd: 0.0005,
+        stopReason: "end_turn",
+        usage,
+      },
+      { failed: "errored: overloaded_error Overloaded" },
+      {
+        content: "",
+        costUsd: 0.0001,
+        refused: "general_harms",
+        stopReason: "refusal",
+        usage,
+      },
+      {
+        content: '{"words": [',
+        costUsd: 0.002,
+        stopReason: "max_tokens",
+        truncated: true,
+        usage,
+      },
+    ];
+    const sent: { id: string; user: string }[] = [];
+    const batches: Batches = {
+      cancel: () => Promise.resolve(),
+      ended: () => Promise.resolve(true),
+      results: () =>
+        Promise.resolve(
+          new Map(outcomes.map((outcome, index) => [String(index), outcome]))
+        ),
+      submit: (requests) => {
+        sent.push(...requests);
+        return Promise.resolve("msgbatch_test");
+      },
+    };
+    const wordBatches = [[kniga], [vykhod], [zamok], [kniga, zamok]];
+
+    // Submitting twice (a retried step) sends one batch.
+    expect(await submitBatch(db, batches, run.id, wordBatches, 0)).toBe(
+      "msgbatch_test"
+    );
+    await submitBatch(db, batches, run.id, wordBatches, 0);
+    expect(sent.map((request) => request.id)).toEqual(["0", "1", "2", "3"]);
+    expect(sent[0]?.user).toContain("кни́га");
+
+    const retry = await collectBatch(
+      db,
+      batches,
+      run.id,
+      "msgbatch_test",
+      wordBatches,
+      0
+    );
+    expect(retry).toEqual([1, 3]);
+
+    // Every result is stored, failures included, once each.
+    await collectBatch(db, batches, run.id, "msgbatch_test", wordBatches, 0);
+    const stored = await env.DB.prepare(
+      "select custom_id, status, error, stop_reason, length(request) > 0 as asked from ai_response where run_id = ? order by custom_id"
+    )
+      .bind(run.id)
+      .all<Record<string, string | number>>();
+    expect(stored.results).toEqual([
+      {
+        asked: 1,
+        custom_id: "0",
+        error: null,
+        status: "succeeded",
+        stop_reason: "end_turn",
+      },
+      {
+        asked: 1,
+        custom_id: "1",
+        error: "errored: overloaded_error Overloaded",
+        status: "failed",
+        stop_reason: null,
+      },
+      {
+        asked: 1,
+        custom_id: "2",
+        error: "general_harms",
+        status: "refused",
+        stop_reason: "refusal",
+      },
+      {
+        asked: 1,
+        custom_id: "3",
+        error: null,
+        status: "truncated",
+        stop_reason: "max_tokens",
+      },
+    ]);
+    const gloss = () =>
+      env.DB.prepare(
+        "select json_extract(glosses, '$.\"0\"') as gloss from word_enrichment where run_id = ? and word_id = ?"
+      )
+        .bind(run.id, kniga)
+        .first<{ gloss: string }>();
+    expect(await gloss()).toEqual({ gloss: "tome" });
+    const flag = await env.DB.prepare(
+      "select kind from word_flag where run_id = ? and word_id = ?"
+    )
+      .bind(run.id, zamok)
+      .first<{ kind: string }>();
+    expect(flag).toEqual({ kind: "refused" });
+
+    // Lost applied output comes back from the stored responses, free.
+    await env.DB.prepare("delete from word_enrichment where run_id = ?")
+      .bind(run.id)
+      .run();
+    expect(await gloss()).toBeNull();
+    await env.DB.prepare("update ai_run set status = 'complete' where id = ?")
+      .bind(run.id)
+      .run();
+    const replayed = await call<{ applied: number; responses: number }>(
+      admin,
+      "admin/ai/runs/replay",
+      { id: run.id }
+    );
+    expect(replayed).toEqual({ applied: 1, responses: 3 });
+    expect(await gloss()).toEqual({ gloss: "tome" });
   });
 
   it("splits a refused batch and flags the word Claude declines", async () => {

@@ -1,7 +1,12 @@
 import { ORPCError } from "@orpc/server";
 import { stripStress } from "@rooted-ru/content";
 import type { Database } from "@rooted-ru/db";
-import { aiRun, wordEnrichment, wordFlag } from "@rooted-ru/db/schema/ai";
+import {
+  aiResponse,
+  aiRun,
+  wordEnrichment,
+  wordFlag,
+} from "@rooted-ru/db/schema/ai";
 import type {
   AiRunKind,
   AiRunScope,
@@ -34,7 +39,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 
 import { chunks } from "../study/plan";
 import { costOf, isAnthropic } from "./model";
-import type { Batches, Chat, ChatResult, Usage } from "./model";
+import type { BatchOutcome, Batches, Chat, ChatResult, Usage } from "./model";
 import { SYSTEM_PROMPT, enrichMessage, parseEnrichment } from "./prompt";
 import type { EnrichInput, EnrichOutput } from "./prompt";
 import { addKnown, checkStress, russianWords } from "./stress-check";
@@ -70,10 +75,11 @@ const DEFAULT_PER_WORD: Usage = { inputTokens: 7700, outputTokens: 4200 };
  */
 export const BATCH_API_MIN_WORDS = 100;
 /**
- * Requests per message batch, about $0.25 at batch prices: the run checks
- * its spend limit between batches.
+ * Requests per message batch. Each request carries the whole prompt (about
+ * 30 KB), so 250 keeps a submit near 8 MB, well inside a Worker's memory,
+ * and a 5,000-word run near 200 Workflow steps.
  */
-export const BATCH_API_REQUESTS = 200;
+export const BATCH_API_REQUESTS = 250;
 
 export const usesBatchApi = (model: string, words: number) =>
   isAnthropic(model) && words > BATCH_API_MIN_WORDS;
@@ -653,57 +659,104 @@ interface Refusal {
   category: string;
 }
 
+/** One model call: what it was asked about and what came back. */
+interface Call {
+  result: ChatResult;
+  wordIds: number[];
+  request: string;
+  /** Already in ai_response (a message batch result stored on arrival). */
+  stored?: boolean;
+}
+
 interface Answers {
   outputs: EnrichOutput[];
-  calls: ChatResult[];
+  calls: Call[];
   refusals: Refusal[];
+}
+
+/** What a stored response says about itself. */
+const responseStatus = (result: ChatResult) => {
+  if (result.refused) {
+    return "refused" as const;
+  }
+  return result.truncated ? ("truncated" as const) : ("succeeded" as const);
+};
+
+const callRow = (runId: number, call: Call) => ({
+  content: call.result.content,
+  costUsd: call.result.costUsd,
+  error: call.result.refused ?? null,
+  inputTokens: call.result.usage.inputTokens,
+  outputTokens: call.result.usage.outputTokens,
+  request: call.request,
+  runId,
+  status: responseStatus(call.result),
+  stopReason: call.result.stopReason ?? null,
+  wordIds: call.wordIds,
+});
+
+type ResponseRow = typeof aiResponse.$inferInsert;
+
+/**
+ * Stores raw responses before anything else happens to them. A batch
+ * result is stored once, however often its step is retried.
+ */
+async function storeResponses(db: Database, rows: ResponseRow[]) {
+  const statements: BatchItem<"sqlite">[] = rows.map((row) =>
+    db.insert(aiResponse).values(row).onConflictDoNothing()
+  );
+  for (const part of chunks(statements, 50)) {
+    // oxlint-disable-next-line no-await-in-loop -- D1 batches are capped, so store in order
+    await db.batch(part as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  }
+}
+
+/** The answer to one call that needs no further model call. */
+function settle(result: ChatResult, inputs: EnrichInput[]) {
+  if (result.refused) {
+    return {
+      outputs: [],
+      refusals: inputs.map((input) => ({
+        category: result.refused ?? "unspecified",
+        wordId: input.id,
+      })),
+    };
+  }
+  // A cut-off answer won't parse; its words count as failed.
+  return {
+    outputs: result.truncated ? [] : parseEnrichment(result.content, inputs),
+    refusals: [],
+  };
 }
 
 /**
  * Asks the model about these words. A refused or cut-off request is split
- * in halves and asked again, so one word the safeguards decline can't sink the words
- * around it. A word refused on its own is recorded, flagged for an editor and
- * left without AI output. `first` is an answer already in hand (from a
- * message batch).
+ * in halves and asked again, so one word the safeguards decline can't sink
+ * the words around it. A word refused on its own is recorded, flagged for an
+ * editor and left without AI output.
  */
 export async function answerWords(
   chat: Chat,
-  inputs: EnrichInput[],
-  first?: ChatResult
+  inputs: EnrichInput[]
 ): Promise<Answers> {
-  const result = first ?? (await chat(SYSTEM_PROMPT, enrichMessage(inputs)));
-  if (!result.refused && !result.truncated) {
-    return {
-      calls: [result],
-      outputs: parseEnrichment(result.content, inputs),
-      refusals: [],
-    };
-  }
-  // A cut-off answer is split too: the same words would hit the same cap.
-  if (inputs.length > 1) {
+  const request = enrichMessage(inputs);
+  const result = await chat(SYSTEM_PROMPT, request);
+  const call: Call = { request, result, wordIds: inputs.map((i) => i.id) };
+  // A refused or cut-off request is split, so one word can't sink the
+  // others; the same words together would hit the same refusal or cap.
+  if ((result.refused || result.truncated) && inputs.length > 1) {
     const half = Math.ceil(inputs.length / 2);
     const parts = await Promise.all([
       answerWords(chat, inputs.slice(0, half)),
       answerWords(chat, inputs.slice(half)),
     ]);
     return {
-      calls: [result, ...parts.flatMap((part) => part.calls)],
+      calls: [call, ...parts.flatMap((part) => part.calls)],
       outputs: parts.flatMap((part) => part.outputs),
       refusals: parts.flatMap((part) => part.refusals),
     };
   }
-  if (!result.refused) {
-    // One word that still doesn't fit: counted as failed.
-    return { calls: [result], outputs: [], refusals: [] };
-  }
-  return {
-    calls: [result],
-    outputs: [],
-    refusals: inputs.map((input) => ({
-      category: result.refused ?? "unspecified",
-      wordId: input.id,
-    })),
-  };
+  return { calls: [call], ...settle(result, inputs) };
 }
 
 const refusalFlag = (refusal: Refusal) => ({
@@ -723,16 +776,24 @@ async function applyAnswers(
   db: Database,
   runId: number,
   inputs: EnrichInput[],
-  answers: Answers
+  answers: Answers,
+  { replay = false } = {}
 ): Promise<BatchResult> {
+  // The raw responses go in first, on their own, so nothing paid for is lost
+  // if anything below fails.
+  await storeResponses(
+    db,
+    answers.calls
+      .filter((call) => !call.stored)
+      .map((call) => callRow(runId, call))
+  );
   const outputs = await checkOutputs(db, answers.outputs);
-  const failed = inputs.length - outputs.length;
+  // A replay only re-applies answers; the words were counted the first time.
+  const failed = replay ? 0 : inputs.length - outputs.length;
   const usage = { inputTokens: 0, outputTokens: 0 };
-  let costUsd = 0;
   for (const call of answers.calls) {
-    usage.inputTokens += call.usage.inputTokens;
-    usage.outputTokens += call.usage.outputTokens;
-    costUsd += call.costUsd;
+    usage.inputTokens += call.result.usage.inputTokens;
+    usage.outputTokens += call.result.usage.outputTokens;
   }
   const statements = outputs.flatMap((output) =>
     applyStatements(db, runId, output)
@@ -762,10 +823,12 @@ async function applyAnswers(
       .set({
         // Counted from the rows, so a retried batch isn't counted twice.
         applied: sql`(select count(*) from ${wordEnrichment} where ${wordEnrichment.runId} = ${runId})`,
-        costUsd: sql`${aiRun.costUsd} + ${costUsd}`,
+        // Summed from the stored responses, so a retried step can't count
+        // a response twice.
+        costUsd: sql`(select coalesce(sum(${aiResponse.costUsd}), 0) from ${aiResponse} where ${aiResponse.runId} = ${runId})`,
         failed: sql`${aiRun.failed} + ${failed}`,
-        inputTokens: sql`${aiRun.inputTokens} + ${usage.inputTokens}`,
-        outputTokens: sql`${aiRun.outputTokens} + ${usage.outputTokens}`,
+        inputTokens: sql`(select coalesce(sum(${aiResponse.inputTokens}), 0) from ${aiResponse} where ${aiResponse.runId} = ${runId})`,
+        outputTokens: sql`(select coalesce(sum(${aiResponse.outputTokens}), 0) from ${aiResponse} where ${aiResponse.runId} = ${runId})`,
       })
       .where(eq(aiRun.id, runId))
   );
@@ -847,6 +910,18 @@ export async function submitBatch(
 }
 
 /**
+ * Whether a batch result needs its words asked again, directly: errors and
+ * expiries (not billed), and refused or cut-off requests of several words,
+ * which the direct path splits.
+ */
+function needsRetry(outcome: BatchOutcome, words: number) {
+  if ("failed" in outcome) {
+    return true;
+  }
+  return Boolean(outcome.refused || outcome.truncated) && words > 1;
+}
+
+/**
  * Applies a finished message batch. Refused answers are split and asked
  * again straight away; word batches that errored or expired are returned
  * by index, for the Workflow to retry one step at a time.
@@ -854,7 +929,6 @@ export async function submitBatch(
 export async function collectBatch(
   db: Database,
   batches: Batches,
-  chat: Chat,
   runId: number,
   batchId: string,
   wordBatches: number[][],
@@ -862,35 +936,112 @@ export async function collectBatch(
 ): Promise<number[]> {
   const results = await batches.results(batchId);
   const byId = await inputsById(db, wordBatches);
+  const slice = wordBatches.map((wordIds, offset) => {
+    const customId = String(firstIndex + offset);
+    const inputs = pick(byId, wordIds);
+    return {
+      customId,
+      index: firstIndex + offset,
+      inputs,
+      outcome: results.get(customId) ?? { failed: "missing from the results" },
+      request: enrichMessage(inputs),
+      wordIds,
+    };
+  });
+  // Every result is stored as it arrived, before it is parsed or applied.
+  await storeResponses(
+    db,
+    slice.map(({ customId, outcome, request, wordIds }) =>
+      "failed" in outcome
+        ? {
+            batchId,
+            customId,
+            error: outcome.failed,
+            request,
+            runId,
+            status: "failed" as const,
+            wordIds,
+          }
+        : {
+            ...callRow(runId, { request, result: outcome, wordIds }),
+            batchId,
+            customId,
+          }
+    )
+  );
   const retry: number[] = [];
-  // Every answer in the slice is applied together, so a 200-request slice
-  // costs a handful of database round trips rather than hundreds.
+  // The whole slice is applied together, so a 250-request slice costs a
+  // handful of database round trips rather than hundreds. Nothing here asks
+  // the model: words that need another call are retried by their own steps.
   const applied: EnrichInput[] = [];
   const all: Answers = { calls: [], outputs: [], refusals: [] };
-  for (const [offset, wordIds] of wordBatches.entries()) {
-    const index = firstIndex + offset;
-    const result = results.get(String(index));
-    if (!result) {
-      retry.push(index);
-      continue;
+  for (const { index, inputs, outcome, request, wordIds } of slice) {
+    if (!needsRetry(outcome, inputs.length)) {
+      const result = outcome as ChatResult;
+      const answer = settle(result, inputs);
+      all.calls.push({ request, result, stored: true, wordIds });
+      // A garbled answer is retried; its cost still counts.
+      if (
+        answer.outputs.length > 0 ||
+        answer.refusals.length > 0 ||
+        result.truncated
+      ) {
+        applied.push(...inputs);
+        all.outputs.push(...answer.outputs);
+        all.refusals.push(...answer.refusals);
+        continue;
+      }
+    } else if (!("failed" in outcome)) {
+      all.calls.push({ request, result: outcome, stored: true, wordIds });
     }
-    const inputs = pick(byId, wordIds);
-    // oxlint-disable-next-line no-await-in-loop -- asks the model again only for a refused or cut-off answer
-    const answers = await answerWords(chat, inputs, result);
-    all.calls.push(...answers.calls);
-    // A batch answer that parsed to nothing is retried like an error; its
-    // cost still counts.
-    if (answers.outputs.length === 0 && answers.refusals.length === 0) {
-      retry.push(index);
-      continue;
-    }
-    applied.push(...inputs);
-    all.outputs.push(...answers.outputs);
-    all.refusals.push(...answers.refusals);
+    retry.push(index);
   }
   await applyAnswers(db, runId, applied, all);
   await db.update(aiRun).set({ batchId: null }).where(eq(aiRun.id, runId));
   return retry;
+}
+
+/**
+ * Applies a run's stored responses again, without asking the model: for when
+ * the parser or the apply step had a bug. Later responses for a word win, as
+ * they did when the run was live. Costs nothing.
+ */
+export async function replayRun(db: Database, runId: number) {
+  const rows = await db
+    .select({
+      content: aiResponse.content,
+      error: aiResponse.error,
+      status: aiResponse.status,
+      wordIds: aiResponse.wordIds,
+    })
+    .from(aiResponse)
+    .where(and(eq(aiResponse.runId, runId), ne(aiResponse.status, "failed")))
+    .orderBy(asc(aiResponse.id));
+  const byId = await inputsById(
+    db,
+    rows.map((row) => row.wordIds)
+  );
+  const applied: EnrichInput[] = [];
+  const all: Answers = { calls: [], outputs: [], refusals: [] };
+  for (const row of rows) {
+    const inputs = pick(byId, row.wordIds);
+    const answer = settle(
+      {
+        content: row.content,
+        costUsd: 0,
+        refused:
+          row.status === "refused" ? (row.error ?? "unspecified") : undefined,
+        truncated: row.status === "truncated",
+        usage: { inputTokens: 0, outputTokens: 0 },
+      },
+      inputs
+    );
+    applied.push(...inputs);
+    all.outputs.push(...answer.outputs);
+    all.refusals.push(...answer.refusals);
+  }
+  const result = await applyAnswers(db, runId, applied, all, { replay: true });
+  return { applied: result.applied, responses: rows.length };
 }
 
 /** The run's message batch in flight, if any, so a cancel can stop it. */

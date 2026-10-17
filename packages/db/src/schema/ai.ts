@@ -168,6 +168,51 @@ export const wordEnrichment = sqliteTable(
   ]
 );
 
+export const AI_RESPONSE_STATUSES = [
+  "succeeded",
+  "refused",
+  "truncated",
+  "failed",
+] as const;
+
+/**
+ * Every raw model response a run paid for, stored before it is parsed or
+ * applied: if the parser or the apply step has a bug, the run can be
+ * rebuilt from these rows without asking the model again.
+ */
+export const aiResponse = sqliteTable(
+  "ai_response",
+  {
+    /** Message batch and request id, for answers that came from a batch. */
+    batchId: text("batch_id"),
+    /** The model's answer text (json), empty when there is none. */
+    content: text("content").notNull().default(""),
+    costUsd: real("cost_usd").notNull().default(0),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .default(now)
+      .notNull(),
+    customId: text("custom_id"),
+    /** Why there is no usable answer: refusal category, batch error, expiry. */
+    error: text("error"),
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    /** The user message the model was sent. */
+    request: text("request").notNull().default(""),
+    runId: integer("run_id")
+      .notNull()
+      .references(() => aiRun.id, { onDelete: "cascade" }),
+    status: text("status", { enum: AI_RESPONSE_STATUSES }).notNull(),
+    stopReason: text("stop_reason"),
+    wordIds: text("word_ids", { mode: "json" }).$type<number[]>().notNull(),
+  },
+  (table) => [
+    index("ai_response_run_idx").on(table.runId, table.id),
+    // A batch result is stored once, however often its step is retried.
+    uniqueIndex("ai_response_batch_idx").on(table.batchId, table.customId),
+  ]
+);
+
 /** What the model may flag. */
 export const MODEL_FLAG_KINDS = [
   "stress",

@@ -48,6 +48,8 @@ export interface ChatResult {
   refused?: string;
   /** The answer hit the output cap, so it is cut off and won't parse. */
   truncated?: boolean;
+  /** The provider's stop reason, kept with the stored response. */
+  stopReason?: string;
 }
 
 /** Sends one request that must answer in json, and returns its text. */
@@ -163,7 +165,8 @@ const MAX_OUTPUT_TOKENS = 128_000;
 function anthropicParams(
   config: AnthropicConfig,
   system: string,
-  user: string
+  user: string,
+  cacheTtl: "5m" | "1h" = "5m"
 ): Anthropic.MessageCreateParamsNonStreaming {
   return {
     max_tokens: MAX_OUTPUT_TOKENS,
@@ -174,9 +177,14 @@ function anthropicParams(
       ...(config.reasoning ? { effort: config.reasoning } : {}),
     },
     // The prompt is the same for every request, so it is cached: later
-    // requests read it at a tenth of the price.
+    // requests read it at a tenth of the price. Message batches take longer
+    // than five minutes, so they keep it for an hour.
     system: [
-      { cache_control: { type: "ephemeral" }, text: system, type: "text" },
+      {
+        cache_control: { ttl: cacheTtl, type: "ephemeral" },
+        text: system,
+        type: "text",
+      },
     ],
     thinking: config.reasoning ? { type: "adaptive" } : { type: "disabled" },
   };
@@ -196,11 +204,15 @@ function anthropicResult(
       (usage.cache_read_input_tokens ?? 0),
     outputTokens: usage.output_tokens,
   };
-  // Cache writes cost 1.25 times the input price and cache reads 0.1 times.
+  // Cache writes cost 1.25 times the input price (2 times for the one-hour
+  // cache) and cache reads 0.1 times; `counted` priced them all at 1.
+  const written = usage.cache_creation_input_tokens ?? 0;
+  const writtenHour = usage.cache_creation?.ephemeral_1h_input_tokens ?? 0;
   const cacheAdjustment = costOf(
     {
       inputTokens:
-        (usage.cache_creation_input_tokens ?? 0) * 0.25 -
+        (written - writtenHour) * 0.25 +
+        writtenHour * 1 -
         (usage.cache_read_input_tokens ?? 0) * 0.9,
       outputTokens: 0,
     },
@@ -208,11 +220,13 @@ function anthropicResult(
     batched
   );
   const costUsd = costOf(counted, model, batched) + cacheAdjustment;
+  const stopReason = message.stop_reason ?? "unknown";
   if (message.stop_reason === "refusal") {
     return {
       content: "",
       costUsd,
       refused: message.stop_details?.category ?? "unspecified",
+      stopReason,
       usage: counted,
     };
   }
@@ -221,6 +235,7 @@ function anthropicResult(
       .flatMap((block) => (block.type === "text" ? [block.text] : []))
       .join(""),
     costUsd,
+    stopReason,
     ...(message.stop_reason === "max_tokens" ? { truncated: true } : {}),
     usage: counted,
   };
@@ -261,9 +276,16 @@ export interface BatchRequest {
 export interface Batches {
   submit: (requests: BatchRequest[]) => Promise<string>;
   ended: (batchId: string) => Promise<boolean>;
-  results: (batchId: string) => Promise<Map<string, ChatResult | null>>;
+  results: (batchId: string) => Promise<Map<string, BatchOutcome>>;
   cancel: (batchId: string) => Promise<void>;
 }
+
+/**
+ * One request's result: the answer, or why there is none ("expired",
+ * "canceled", or "errored: invalid_request_error …"). Failed requests are
+ * not billed.
+ */
+export type BatchOutcome = ChatResult | { failed: string };
 
 export function anthropicBatches(
   config: AnthropicConfig,
@@ -279,16 +301,24 @@ export function anthropicBatches(
       return batch.processing_status === "ended";
     },
     async results(batchId) {
-      const out = new Map<string, ChatResult | null>();
+      const out = new Map<string, BatchOutcome>();
       for await (const entry of await client.messages.batches.results(
         batchId
       )) {
-        out.set(
-          entry.custom_id,
-          entry.result.type === "succeeded"
-            ? anthropicResult(entry.result.message, config.model, true)
-            : null
-        );
+        const { result } = entry;
+        if (result.type === "succeeded") {
+          out.set(
+            entry.custom_id,
+            anthropicResult(result.message, config.model, true)
+          );
+        } else if (result.type === "errored") {
+          const { error } = result.error;
+          out.set(entry.custom_id, {
+            failed: `errored: ${error.type} ${error.message}`.slice(0, 500),
+          });
+        } else {
+          out.set(entry.custom_id, { failed: result.type });
+        }
       }
       return out;
     },
@@ -296,7 +326,7 @@ export function anthropicBatches(
       const batch = await client.messages.batches.create({
         requests: requests.map((request) => ({
           custom_id: request.id,
-          params: anthropicParams(config, request.system, request.user),
+          params: anthropicParams(config, request.system, request.user, "1h"),
         })),
       });
       return batch.id;

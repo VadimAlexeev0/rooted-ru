@@ -96,7 +96,7 @@ async function viaBatchApi(
   context: RunContext,
   batches: Batches
 ): Promise<Status | null> {
-  const { chat, db, runId, step, wordBatches } = context;
+  const { db, runId, step, wordBatches } = context;
   for (let first = 0; first < wordBatches.length; first += BATCH_API_REQUESTS) {
     const slice = wordBatches.slice(first, first + BATCH_API_REQUESTS);
     // oxlint-disable-next-line no-await-in-loop -- slices run one after another, so a cancelled run stops between them
@@ -132,7 +132,7 @@ async function viaBatchApi(
     }
     // oxlint-disable-next-line no-await-in-loop -- see above
     const retry = await step.do(`collect-${first}`, () =>
-      collectBatch(db, batches, chat, runId, batchId, slice, first)
+      collectBatch(db, batches, runId, batchId, slice, first)
     );
     for (const index of retry) {
       const wordIds = wordBatches[index];

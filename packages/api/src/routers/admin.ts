@@ -37,6 +37,7 @@ import {
   insertRun,
   getRun,
   listRuns,
+  replayRun,
   runInstanceId,
   setRunInstance,
   undoRun,
@@ -196,6 +197,21 @@ export const adminRouter = {
       list: adminProcedure
         .input(z.object(page))
         .handler(({ context, input }) => listRuns(context.db, input)),
+      /**
+       * Applies a finished run's stored model responses again, without
+       * asking the model: the way back if parsing or applying had a bug.
+       */
+      replay: adminProcedure
+        .input(z.object({ id }))
+        .handler(async ({ context, input }) => {
+          const run = await getRun(context.db, input.id);
+          if (run.kind !== "enrich" || run.status === "running") {
+            throw new ORPCError("PRECONDITION_FAILED", {
+              message: "Only a finished enrichment run can be replayed.",
+            });
+          }
+          return replayRun(context.db, input.id);
+        }),
       /** Starts an enrichment run as a Workflow. */
       start: adminProcedure.input(scope).handler(async ({ context, input }) => {
         const { ai } = context;

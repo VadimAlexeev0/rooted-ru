@@ -8,6 +8,8 @@ export default defineConfig({
   ignorePatterns: [
     ...(core.ignorePatterns ?? []),
     "packages/db/src/migrations/**",
+    // Hand-run QA scripts against a stage (scripts/qa/README.md).
+    "scripts/qa/**",
   ],
   overrides: [
     {

@@ -1,4 +1,5 @@
 import { Button } from "@rooted-ru/ui/components/button";
+import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useSyncExternalStore } from "react";
 
 import {
@@ -8,6 +9,12 @@ import {
   setAnalyticsConsent,
   subscribeConsent,
 } from "@/lib/analytics";
+
+/**
+ * Focused flows with their main button at the bottom of the screen: the
+ * prompt waits for the next page rather than cover it.
+ */
+const QUIET_PATHS = new Set(["/onboarding", "/study"]);
 
 const choose = (granted: boolean) => {
   void setAnalyticsConsent(granted ? "granted" : "denied");
@@ -29,7 +36,8 @@ export function AnalyticsConsentPrompt() {
     consentSnapshot,
     serverConsentSnapshot
   );
-  if (consent !== "unasked") {
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  if (consent !== "unasked" || QUIET_PATHS.has(path)) {
     return null;
   }
   return (

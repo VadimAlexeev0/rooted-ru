@@ -554,9 +554,11 @@ export function StudySession({ sessionId }: { sessionId: string }) {
         <SessionProgress done={done} total={total} />
         <UndoPill
           fallback={
-            <span className="text-muted-foreground text-[15px] tabular-nums">
-              {Math.min(done + 1, Math.max(total, 1))} of {total}
-            </span>
+            total > 0 ? (
+              <span className="text-muted-foreground text-[15px] tabular-nums">
+                {Math.min(done + 1, total)} of {total}
+              </span>
+            ) : null
           }
           state={state}
           undo={undo}

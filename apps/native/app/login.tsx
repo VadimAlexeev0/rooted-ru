@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams } from "expo-router";
+import { Link, Redirect, useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 
 import { ForgotPassword } from "@/components/forgot-password";
@@ -6,10 +6,17 @@ import { SignIn } from "@/components/sign-in";
 import { SignUp } from "@/components/sign-up";
 import { Stressed } from "@/components/stressed";
 import { Screen } from "@/components/ui/screen";
+import { authClient } from "@/lib/auth-client";
 
 /** Sign in, or create an account. */
 export default function Login() {
   const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const { data: session, isPending } = authClient.useSession();
+  // Signing in (or up) lands on Today once the session has caught up; going
+  // there sooner hits Today's guard while it still reads signed out.
+  if (session && !isPending) {
+    return <Redirect href="/today" />;
+  }
   const signUp = mode === "signup";
   const forgot = mode === "forgot";
 

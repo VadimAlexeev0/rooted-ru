@@ -21,5 +21,6 @@ node scripts/qa/round.mjs ~/.bun/install/cache/playwright-core@1.59.1@@@1 ~/.cac
 | `days.mjs [days]` | Scheduling across days: a new learner plays a round, their study moves `days` (default 2) into the past, and the next round must lead with due words. No browser. |
 | `distractors.ts [sample]` | Check-option audit on dev content: the API's picker on a frequency-spread sample, with near-meaning and long-gloss patterns marked. Run with `pnpm dlx tsx@4.20.3`. |
 | `adb.sh text \| tap <text> \| shot <file> \| open` | Drives the Android emulator in Expo Go for native checks: screen texts, tap by text or accessibility label, screenshot, open Metro (`PORT`, default 8081) through `adb reverse`. |
+| `native-signin.sh <email> <password>` | From native Today: signs out and back in, then prints the screen, to check that signing in lands on Today. Start Metro without `CI=1`, which turns off its file watching and leaves Expo Go on a stale bundle. |
 | `d1.sh "<sql>"` | One SQL statement on the dev D1. |
 | `tts-probe.py` | Gemini TTS free-tier probe: one word every 21 s until the daily limit, saving the clips. Run with the dev env loaded (`set -a && . packages/infra/.env.dev.local && set +a`). |

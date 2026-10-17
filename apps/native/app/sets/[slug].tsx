@@ -58,8 +58,7 @@ export default function SetScreen() {
             This set is part of Premium
           </Text>
           <Text className="text-muted-foreground font-sans text-[17px] leading-[24px]">
-            Free includes three starter sets. Premium opens every set, from Food
-            to Feelings.
+            Free includes six starter sets. Premium opens all the rest.
           </Text>
           <BigButton
             label="See Premium"

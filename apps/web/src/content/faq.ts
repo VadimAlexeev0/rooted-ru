@@ -49,7 +49,7 @@ export const FAQ: readonly FaqItem[] = [
   },
   {
     answer: [
-      "Every Explore set (the free plan has three starter sets), practice games such as Match, and typing and listening practice. Reviews and new words are the same on both plans.",
+      "Every Explore set (the free plan has six starter sets), practice games such as Match, and typing and listening practice. Reviews and new words are the same on both plans.",
     ],
     question: "What does Premium add?",
   },

@@ -47,7 +47,7 @@ export const PREMIUM_FEATURES = [
     title: "Practice games",
   },
   {
-    detail: "Every set, from Food to Feelings. Free has three.",
+    detail: "Every set, from Food and drink to Politics. Free has six.",
     key: "sets",
     title: "All Explore sets",
   },

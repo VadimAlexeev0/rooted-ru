@@ -485,7 +485,7 @@ export const GUIDES: readonly Guide[] = [
       "Words that are mostly names or places are held back.",
       "Verbs come with their aspect partners, and words spelled the same but stressed differently are kept apart.",
       "Your level comes from your answers, so new words start where you are.",
-      "Explore sets group words by topic when you want them; three starter sets are free.",
+      "Explore sets group words by topic when you want them; six starter sets are free.",
     ],
     title: "Which Russian words to learn first",
   },

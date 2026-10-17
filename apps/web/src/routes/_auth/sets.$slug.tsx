@@ -77,8 +77,7 @@ function SetPage() {
                 This set is part of Premium
               </h2>
               <p className="text-muted-foreground text-[17px]/6">
-                Free includes three starter sets. Premium opens every set, from
-                Food to Feelings.
+                Free includes six starter sets. Premium opens all the rest.
               </p>
             </div>
             <Button

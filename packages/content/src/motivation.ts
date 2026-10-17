@@ -51,8 +51,8 @@ export const MOTIVATION: Record<Motivation, MotivationInfo> = {
   travel: {
     goal: "Get around in Russian",
     label: "Travel",
-    starterSet: "getting-around",
-    starterSetTitle: "Getting around",
+    starterSet: "travel",
+    starterSetTitle: "Travel",
   },
   work: {
     goal: "Use Russian at work",

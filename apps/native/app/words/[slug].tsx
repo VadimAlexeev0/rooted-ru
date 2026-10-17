@@ -1,5 +1,10 @@
 import type { WordDetail } from "@rooted-ru/client/api";
 import { cannotLoad } from "@rooted-ru/client/online";
+import {
+  isStrongRegister,
+  registerLabel,
+  splitMeanings,
+} from "@rooted-ru/client/words/enrichment";
 import { formsTables } from "@rooted-ru/client/words/forms";
 import type { FormsTable } from "@rooted-ru/client/words/forms";
 import { isGrammarHeading } from "@rooted-ru/content";
@@ -219,8 +224,48 @@ function Progress({ wordId }: { wordId: number }) {
   );
 }
 
+function Meaning({
+  number,
+  sense,
+}: {
+  number: number | null;
+  sense: Word["senses"][number];
+}) {
+  return (
+    <View className="flex-row gap-3">
+      {number === null ? null : (
+        <Text className="text-muted-foreground/70 w-3 font-sans text-[17px] leading-[24px]">
+          {number}
+        </Text>
+      )}
+      <View className="flex-1 gap-0.5">
+        <Text className="text-foreground font-sans text-[17px] leading-[24px]">
+          {sense.short ?? sense.gloss}
+          {sense.labels.length > 0 ? (
+            <Text className="text-muted-foreground">
+              {" "}
+              ({sense.labels.join(", ")})
+            </Text>
+          ) : null}
+        </Text>
+        {sense.short ? (
+          <Text className="text-muted-foreground font-sans text-[15px] leading-[22px]">
+            {sense.gloss}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** Most useful meanings first; rare ones wait behind "More meanings". */
 function Meanings({ senses }: { senses: Word["senses"] }) {
-  const meanings = senses.filter((sense) => !isGrammarHeading(sense.gloss));
+  const [open, setOpen] = useState(false);
+  const { rare, shown } = splitMeanings(senses);
+  const listed = open ? [...shown, ...rare] : shown;
+  const meanings = [...shown, ...rare].filter(
+    (sense) => !isGrammarHeading(sense.gloss)
+  );
   const numbered = meanings.length > 1;
   const numbers = new Map(
     meanings.map((sense, index) => [sense.id, index + 1])
@@ -229,44 +274,159 @@ function Meanings({ senses }: { senses: Word["senses"] }) {
     <View className="gap-2.5">
       <Label>{meanings.length === 1 ? "Meaning" : "Meanings"}</Label>
       <View className="gap-2">
-        {senses.map((sense) => {
-          if (isGrammarHeading(sense.gloss)) {
+        {listed.map((sense) =>
+          isGrammarHeading(sense.gloss) ? (
             // "[with prepositional]": the case the next meanings take.
-            return (
-              <Text
-                className="text-muted-foreground pt-1 font-sans text-[14px] leading-[20px]"
-                key={sense.id}
-              >
-                {sense.gloss.slice(1, -1)}
-              </Text>
-            );
-          }
-          return (
-            <View className="flex-row gap-3" key={sense.id}>
-              {numbered ? (
-                <Text className="text-muted-foreground/70 w-3 font-sans text-[17px] leading-[24px]">
-                  {numbers.get(sense.id)}
-                </Text>
-              ) : null}
-              <View className="flex-1 gap-0.5">
-                <Text className="text-foreground font-sans text-[17px] leading-[24px]">
-                  {sense.short ?? sense.gloss}
-                  {sense.labels.length > 0 ? (
-                    <Text className="text-muted-foreground">
-                      {" "}
-                      ({sense.labels.join(", ")})
-                    </Text>
-                  ) : null}
-                </Text>
-                {sense.short ? (
-                  <Text className="text-muted-foreground font-sans text-[15px] leading-[22px]">
-                    {sense.gloss}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-          );
-        })}
+            <Text
+              className="text-muted-foreground pt-1 font-sans text-[14px] leading-[20px]"
+              key={sense.id}
+            >
+              {sense.gloss.slice(1, -1)}
+            </Text>
+          ) : (
+            <Meaning
+              key={sense.id}
+              number={numbered ? (numbers.get(sense.id) ?? null) : null}
+              sense={sense}
+            />
+          )
+        )}
+      </View>
+      {rare.length > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          className="self-start active:opacity-60"
+          hitSlop={10}
+          onPress={() => setOpen((value) => !value)}
+        >
+          <Text className="text-primary font-sans-medium text-[15px]">
+            {open
+              ? "Fewer meanings"
+              : `${rare.length} rarer ${rare.length === 1 ? "meaning" : "meanings"}`}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+type Enrichment = NonNullable<Word["enrichment"]>;
+
+function Badge({
+  children,
+  tone = "muted",
+}: {
+  children: string;
+  tone?: "primary" | "muted" | "danger";
+}) {
+  return (
+    <View
+      className={cn(
+        "rounded-full px-2.5 py-0.5",
+        tone === "primary" && "bg-primary/12",
+        tone === "muted" && "bg-foreground/7",
+        tone === "danger" && "bg-danger/12"
+      )}
+    >
+      <Text
+        className={cn(
+          "font-sans-semibold text-[13px] leading-[20px]",
+          tone === "primary" && "text-primary",
+          tone === "muted" && "text-muted-foreground",
+          tone === "danger" && "text-danger"
+        )}
+      >
+        {children}
+      </Text>
+    </View>
+  );
+}
+
+/** Level, register and "like English" beside the headword's grammar. */
+function Badges({ enrichment }: { enrichment: Word["enrichment"] }) {
+  if (!enrichment) {
+    return null;
+  }
+  const register = registerLabel(enrichment.register);
+  return (
+    <View className="flex-row flex-wrap gap-1.5 pt-1.5">
+      {enrichment.cefr ? <Badge tone="primary">{enrichment.cefr}</Badge> : null}
+      {register ? (
+        <Badge
+          tone={isStrongRegister(enrichment.register) ? "danger" : "muted"}
+        >
+          {register}
+        </Badge>
+      ) : null}
+      {enrichment.cognate ? <Badge>like English</Badge> : null}
+    </View>
+  );
+}
+
+/** "Not 'magazine'": an English look-alike that means something else. */
+function FalseFriend({ note }: { note: string | null }) {
+  if (!note) {
+    return null;
+  }
+  return (
+    <View className="border-stress/50 gap-1 border-l-[3px] py-0.5 pl-4">
+      <Label>False friend</Label>
+      <Text className="text-foreground font-sans text-[17px] leading-[24px]">
+        {note}
+      </Text>
+    </View>
+  );
+}
+
+/** The cases and prepositions the word takes. */
+function Government({ patterns }: { patterns: Enrichment["government"] }) {
+  if (patterns.length === 0) {
+    return null;
+  }
+  return (
+    <View className="gap-2.5">
+      <Label>How it combines</Label>
+      <View className="gap-1.5">
+        {patterns.map((pattern) => (
+          <Stressed
+            className="font-headword text-[18px] leading-[27px]"
+            key={pattern}
+            text={pattern}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Set phrases built on the word, Russian first. */
+function Collocations({ phrases }: { phrases: Enrichment["collocations"] }) {
+  if (phrases.length === 0) {
+    return null;
+  }
+  return (
+    <View className="gap-2.5">
+      <Label>Common phrases</Label>
+      <View>
+        {phrases.map((phrase, index) => (
+          <View
+            className={cn(
+              "gap-0.5 py-2",
+              index > 0 && "border-foreground/8 border-t",
+              index === 0 && "pt-0"
+            )}
+            key={phrase.ru}
+          >
+            <Stressed
+              className="font-headword text-[18px] leading-[27px]"
+              text={phrase.ru}
+            />
+            <Text className="text-muted-foreground font-sans text-[15px] leading-[22px]">
+              {phrase.en}
+            </Text>
+          </View>
+        ))}
       </View>
     </View>
   );
@@ -308,6 +468,28 @@ function WordChip({ word }: { word: WordLink }) {
         </Text>
       ) : null}
     </Pressable>
+  );
+}
+
+/** Words learners mix this one up with, each with how they differ. */
+function Confusables({ items }: { items: Enrichment["confusables"] }) {
+  if (items.length === 0) {
+    return null;
+  }
+  return (
+    <View className="gap-2.5">
+      <Label>Don’t mix up</Label>
+      <View className="gap-3">
+        {items.map((item) => (
+          <View className="items-start gap-1.5" key={item.word.id}>
+            <WordChip word={item.word} />
+            <Text className="text-muted-foreground font-sans text-[15px] leading-[22px]">
+              {item.note}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -533,14 +715,26 @@ export default function WordScreen() {
   return (
     <Screen actions={<SaveButton wordId={word.id} />} back className="gap-6">
       <View className="gap-1">
-        <Stressed
-          accessibilityRole="header"
-          className="font-headword text-[60px] leading-[84px] tracking-[-0.9px]"
-          text={word.lemma}
-        />
+        <View className="flex-row items-center gap-4">
+          <Stressed
+            accessibilityRole="header"
+            className="font-headword text-[60px] leading-[84px] tracking-[-0.9px]"
+            text={word.lemma}
+          />
+          {word.enrichment?.emoji ? (
+            <Text
+              accessibilityElementsHidden
+              className="text-[44px] leading-[52px]"
+              importantForAccessibility="no"
+            >
+              {word.enrichment.emoji}
+            </Text>
+          ) : null}
+        </View>
         <Text className="text-muted-foreground font-sans text-[16px] leading-[22px]">
           {meta}
         </Text>
+        <Badges enrichment={word.enrichment} />
         <View className="pt-3">
           <Listen audio={word.audio} lemma={word.lemma} />
         </View>
@@ -548,9 +742,13 @@ export default function WordScreen() {
 
       <Progress wordId={word.id} />
       <Meanings senses={word.senses} />
+      <FalseFriend note={word.enrichment?.falseFriend ?? null} />
       <Usage note={word.usageNote} />
+      <Government patterns={word.enrichment?.government ?? []} />
       <Chips title="Aspect partner" words={word.aspectPartners} />
+      <Collocations phrases={word.enrichment?.collocations ?? []} />
       <Examples examples={word.examples} />
+      <Confusables items={word.enrichment?.confusables ?? []} />
       <Forms word={word} />
       <Roots roots={word.roots} />
       <Chips title="Related" words={word.related} />

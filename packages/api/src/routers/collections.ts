@@ -5,6 +5,8 @@ import { userWordState } from "@rooted-ru/db/schema/study";
 import { and, asc, count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { wordCefr } from "../ai/applied";
+import { CEFR_LEVELS } from "../ai/prompt";
 import { requirePremium } from "../billing/entitlement";
 import { glossOf } from "../gloss";
 import { protectedProcedure } from "../index";
@@ -68,6 +70,7 @@ export async function getCollection(db: Database, slug: string) {
   }
   const words = await db
     .select({
+      cefr: wordCefr(sql`${word}.id`),
       gloss: glossOf(word),
       id: word.id,
       lemma: word.lemma,
@@ -107,7 +110,13 @@ export const collectionsRouter = {
   ),
   /** "Add set to study": queue its unseen words, in order. */
   study: protectedProcedure
-    .input(z.object({ slug: z.string().min(1).max(100) }))
+    .input(
+      z.object({
+        /** Only words at these levels (the set page's level filter). */
+        levels: z.array(z.enum(CEFR_LEVELS)).min(1).max(6).optional(),
+        slug: z.string().min(1).max(100),
+      })
+    )
     .handler(async ({ context, input }) => {
       const userId = context.session.user.id;
       const [found] = await context.db
@@ -118,6 +127,6 @@ export const collectionsRouter = {
       if (found && !found.starter) {
         await requirePremium(context, userId, new Date());
       }
-      return queueCollection(context.db, userId, input.slug);
+      return queueCollection(context.db, userId, input.slug, input.levels);
     }),
 };

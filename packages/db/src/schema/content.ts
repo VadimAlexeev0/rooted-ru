@@ -299,6 +299,12 @@ export const collection = sqliteTable(
   "collection",
   {
     ...timestamps,
+    /**
+     * When the set's words were last built from the AI's themes and
+     * situations (plan M9). An editor's later change (edited_at after it)
+     * keeps the next build away from the set.
+     */
+    aiBuiltAt: integer("ai_built_at", { mode: "timestamp_ms" }),
     description: text("description"),
     editedAt: integer("edited_at", { mode: "timestamp_ms" }),
     id: integer("id").primaryKey({ autoIncrement: true }),

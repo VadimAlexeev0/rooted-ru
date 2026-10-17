@@ -1,3 +1,4 @@
+import { MOTIVATION } from "@rooted-ru/content";
 import type { Database } from "@rooted-ru/db";
 import { wordEnrichment } from "@rooted-ru/db/schema/ai";
 import { collection, collectionWord, word } from "@rooted-ru/db/schema/content";
@@ -20,6 +21,13 @@ export const MAX_SET_WORDS = 100;
 /** Themes kept out of Explore: the words stay, a study set of them doesn't. */
 const NOT_A_SET = new Set(["sex-and-intimacy"]);
 const EDITOR_SOURCE = "rooted";
+/**
+ * The onboarding sets are the free ones (spec §8): each motivation's first
+ * words come from one, so a free learner can always open it.
+ */
+export const STARTER_SLUGS: ReadonlySet<string> = new Set(
+  Object.values(MOTIVATION).map((info) => info.starterSet)
+);
 /** collection_word rows per insert: 3 columns each. */
 const WORDS_PER_INSERT = 30;
 
@@ -154,6 +162,7 @@ export async function buildAiCollections(
           position,
           slug: spec.slug,
           sourceId: EDITOR_SOURCE,
+          starter: STARTER_SLUGS.has(spec.slug),
           title: spec.title,
         })
         .returning({ id: collection.id });
@@ -169,6 +178,7 @@ export async function buildAiCollections(
           aiBuiltAt: now,
           description: sql`coalesce(${collection.description}, ${spec.description})`,
           editedAt: now,
+          ...(STARTER_SLUGS.has(spec.slug) ? { starter: true } : {}),
           updatedAt: now,
         })
         .where(eq(collection.id, id));

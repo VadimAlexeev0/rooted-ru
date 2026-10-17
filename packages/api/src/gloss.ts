@@ -4,11 +4,12 @@ import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
-import { learnerGloss } from "./ai/applied";
+import { learnerGloss, senseRankOrder } from "./ai/applied";
 
 /**
- * The first sense's gloss of `table` (word or an alias of it), for lists,
- * cards and choices: the AI's learner gloss when there is one (plan M9),
+ * The main sense's gloss of `table` (word or an alias of it), for lists,
+ * cards and choices: the AI's core sense once it ranked them, else the
+ * first. It reads the AI's learner gloss when there is one (plan M9),
  * else shortened to card size (`shortGloss`), since a seed first sense can
  * be a whole definition. Word detail reads senses in full.
  *
@@ -21,6 +22,6 @@ import { learnerGloss } from "./ai/applied";
 export const glossOf = (table: SQLiteTable): SQL<string | null> =>
   sql<
     string | null
-  >`(select ${learnerGloss(sql`g.word_id`, sql`g.position`, sql`g.gloss`)} from ${sense} g where g.word_id = ${table}.id and not (g.gloss like '[%' and g.gloss like '%]') order by g.position limit 1)`.mapWith(
+  >`(select ${learnerGloss(sql`g.word_id`, sql`g.position`, sql`g.gloss`)} from ${sense} g where g.word_id = ${table}.id and not (g.gloss like '[%' and g.gloss like '%]') order by ${senseRankOrder(sql`g.word_id`, sql`g.position`)}, g.position limit 1)`.mapWith(
     (value: string | null) => (value ? shortGloss(value) : null)
   );

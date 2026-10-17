@@ -40,6 +40,8 @@ export function WordMeaning({ word }: { word: CardWord }) {
   return (
     <Animated.View className="gap-3.5" entering={FadeInDown.duration(220)}>
       <View className="gap-1">
+        {/* The emoji sits with the meaning, never the headword: on a review
+            it would give the answer away before the card is turned. */}
         {first ? (
           <Text
             className={
@@ -48,6 +50,7 @@ export function WordMeaning({ word }: { word: CardWord }) {
                 : "text-foreground font-sans-medium text-[19px] leading-[26px]"
             }
           >
+            {word.emoji ? `${word.emoji}  ` : null}
             {first}
           </Text>
         ) : null}

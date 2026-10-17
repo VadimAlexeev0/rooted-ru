@@ -25,6 +25,7 @@ import {
   updateSentence,
   updateWord,
 } from "../admin/content";
+import { acceptDraft, dismissDraft, listDrafts } from "../admin/drafts";
 import { getLearner, listLearners } from "../admin/learners";
 import { adminOverview } from "../admin/overview";
 import { listReports, resolveReport } from "../admin/reports";
@@ -322,6 +323,26 @@ export const adminRouter = {
       .handler(({ context, input }) =>
         updateCollection(context.db, input.id, input.patch)
       ),
+  },
+  /** AI-drafted example sentences waiting for an editor (plan M9). */
+  drafts: {
+    accept: adminProcedure
+      .input(
+        z.object({
+          en: z.string().trim().min(1).max(1000),
+          ru: z.string().trim().min(1).max(1000),
+          wordId: id,
+        })
+      )
+      .handler(({ context, input }) =>
+        acceptDraft(context.db, input.wordId, { en: input.en, ru: input.ru })
+      ),
+    dismiss: adminProcedure
+      .input(z.object({ wordId: id }))
+      .handler(({ context, input }) => dismissDraft(context.db, input.wordId)),
+    list: adminProcedure
+      .input(z.object(page))
+      .handler(({ context, input }) => listDrafts(context.db, input)),
   },
   learners: {
     get: adminProcedure

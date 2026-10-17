@@ -1,4 +1,5 @@
 import { Button } from "@rooted-ru/ui/components/button";
+import { cn } from "@rooted-ru/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { BookOpen, ChartNoAxesColumn, Settings, Sun } from "lucide-react";
 import type { ReactNode } from "react";
@@ -13,13 +14,21 @@ const NAV = [
 ] as const;
 
 /**
- * Learner pages: a quiet top bar and a centred column (max 720 px). On
- * phones the sections move to a bottom tab bar, like the native app.
+ * Learner pages: a quiet top bar and a centred column. Pages laid out in
+ * columns on desktops ask for the wide one (max 1152 px); lists and forms
+ * keep a reading width (720 px). On phones the sections move to a bottom
+ * tab bar, like the native app.
  */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  wide = false,
+}: {
+  children: ReactNode;
+  wide?: boolean;
+}) {
   return (
     <div className="min-h-svh">
-      <header className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+      <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-5">
           <Link aria-label="Today" to="/today">
             <Wordmark short />
@@ -57,7 +66,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-4 pb-28 sm:px-6 sm:pb-16" id="main">
+      <main
+        className={cn(
+          "mx-auto px-4 pb-28 sm:px-6 sm:pb-16",
+          wide ? "max-w-6xl" : "max-w-3xl"
+        )}
+        id="main"
+      >
         {children}
       </main>
       <nav

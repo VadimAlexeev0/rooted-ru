@@ -123,7 +123,7 @@ function Profile() {
       }
     >
       <ListRow
-        detail={user.email}
+        detail={<span className="block truncate">{user.email}</span>}
         label={
           <span className="truncate text-[17px] font-semibold">
             {name ?? "Your account"}
@@ -472,33 +472,40 @@ function SettingsPage() {
   const signedIn = Boolean(session);
   const { data: premium } = useQuery(orpc.billing.status.queryOptions());
   return (
-    <AppShell>
-      <div className="mx-auto grid max-w-xl gap-[26px] pt-2 pb-10">
-        <PageHeader title="Settings" />
-        <Profile />
-        <ListGroup>
-          <ListRow
-            chevron
-            detail={premiumRow(premium).detail}
-            label="Rooted Premium"
-            leading={
-              <span className="bg-primary text-primary-foreground grid size-[30px] shrink-0 place-items-center rounded-[8px]">
-                <Sparkles aria-hidden className="size-[17px]" />
-              </span>
-            }
-            search={{ from: "settings" }}
-            to="/premium"
-            value={premiumRow(premium).value}
-          />
-        </ListGroup>
-        <Appearance />
-        <Study />
-        <ListGroup>
-          <ListRow chevron label="The alphabet" to="/alphabet" />
-        </ListGroup>
-        <Recordings />
-        {signedIn ? <Devices /> : null}
-        <AccountActions />
+    <AppShell wide>
+      <div className="mx-auto grid max-w-xl gap-[26px] pt-2 pb-10 lg:mx-0 lg:max-w-5xl lg:grid-cols-2 lg:items-start lg:gap-x-12">
+        <div className="lg:col-span-2">
+          <PageHeader title="Settings" />
+        </div>
+        {/* Desktops: account and study on the left, the rest on the right. */}
+        <div className="contents lg:grid lg:gap-[26px]">
+          <Profile />
+          <ListGroup>
+            <ListRow
+              chevron
+              detail={premiumRow(premium).detail}
+              label="Rooted Premium"
+              leading={
+                <span className="bg-primary text-primary-foreground grid size-[30px] shrink-0 place-items-center rounded-[8px]">
+                  <Sparkles aria-hidden className="size-[17px]" />
+                </span>
+              }
+              search={{ from: "settings" }}
+              to="/premium"
+              value={premiumRow(premium).value}
+            />
+          </ListGroup>
+          <Appearance />
+          <Study />
+        </div>
+        <div className="contents lg:grid lg:gap-[26px]">
+          <ListGroup>
+            <ListRow chevron label="The alphabet" to="/alphabet" />
+          </ListGroup>
+          <Recordings />
+          {signedIn ? <Devices /> : null}
+          <AccountActions />
+        </div>
       </div>
     </AppShell>
   );

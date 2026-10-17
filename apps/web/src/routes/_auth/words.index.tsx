@@ -117,7 +117,7 @@ function SavedPanel() {
     );
   }
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4 lg:max-w-3xl">
       <OptionGroup
         hideLegend
         layout="segmented"
@@ -150,7 +150,7 @@ function ExplorePanel() {
           Add a set’s words to your rounds
         </p>
       </div>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {data.map((set) => {
           const share = set.wordCount > 0 ? set.started / set.wordCount : 0;
           return (
@@ -168,9 +168,11 @@ function ExplorePanel() {
                 ) : (
                   <span />
                 )}
-                <span className="grid gap-2">
+                <span className="grid grid-cols-1 gap-2">
                   <span className="flex items-baseline justify-between gap-2 text-[15px]">
-                    <span className="truncate font-semibold">{set.title}</span>
+                    <span className="min-w-0 truncate font-semibold">
+                      {set.title}
+                    </span>
                     {locked && !set.starter ? (
                       <Lock
                         aria-label="Premium"
@@ -221,27 +223,34 @@ function Words() {
       ? `Saved · ${saved.data.length}`
       : "Saved";
   return (
-    <AppShell>
+    <AppShell wide>
       <div className="grid gap-4">
-        <PageHeader title="Words" />
-        <SearchBox onChange={setQuery} value={query} />
+        {/* Desktops: the title, search and tabs share the top row. */}
+        <div className="grid gap-4 lg:grid-cols-[1fr_minmax(0,24rem)] lg:items-end">
+          <PageHeader title="Words" />
+          <SearchBox onChange={setQuery} value={query} />
+        </div>
         {term ? (
-          <Results term={term} />
+          <div className="lg:max-w-3xl">
+            <Results term={term} />
+          </div>
         ) : (
           <>
-            <OptionGroup
-              hideLegend
-              layout="segmented"
-              legend="Words"
-              onChange={(next) =>
-                navigate({ search: (prev) => ({ ...prev, tab: next }) })
-              }
-              options={[
-                { label: savedLabel, value: "saved" },
-                { label: "Explore", value: "explore" },
-              ]}
-              value={tab}
-            />
+            <div className="lg:w-80">
+              <OptionGroup
+                hideLegend
+                layout="segmented"
+                legend="Words"
+                onChange={(next) =>
+                  navigate({ search: (prev) => ({ ...prev, tab: next }) })
+                }
+                options={[
+                  { label: savedLabel, value: "saved" },
+                  { label: "Explore", value: "explore" },
+                ]}
+                value={tab}
+              />
+            </div>
             <div className="pt-2">
               {tab === "saved" ? <SavedPanel /> : <ExplorePanel />}
             </div>

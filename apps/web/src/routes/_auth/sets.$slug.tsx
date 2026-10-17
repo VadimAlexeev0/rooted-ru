@@ -3,6 +3,7 @@ import { levelsIn } from "@rooted-ru/client/words/enrichment";
 import type { CefrLevel } from "@rooted-ru/client/words/enrichment";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
+import { cn } from "@rooted-ru/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Lock, Plus } from "lucide-react";
@@ -53,88 +54,100 @@ function SetPage() {
   const fresh = words.filter((w) => w.stage === "new" && !w.queued);
 
   return (
-    <AppShell>
-      <div className="grid gap-6">
-        {set ? (
-          <PageHeader
-            back
-            eyebrow={`${set.kind === "situation" ? "Situation" : "Theme"} · ${set.words.length} words`}
-            title={set.title}
-          />
-        ) : (
-          <PageHeader back />
+    <AppShell wide>
+      <div
+        className={cn(
+          "grid gap-6 lg:items-start lg:gap-x-14",
+          set ? "lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]" : "lg:max-w-xl"
         )}
-        {query.isPending ? (
-          <Skeleton className="h-64 w-full rounded-2xl" />
-        ) : null}
-        {locked ? (
-          <div className="bg-card grid justify-items-start gap-4 rounded-2xl p-6">
-            <span className="bg-primary/12 text-primary grid size-12 place-items-center rounded-full">
-              <Lock aria-hidden className="size-5" />
-            </span>
-            <div className="grid gap-1">
-              <h2 className="text-xl font-semibold">
-                This set is part of Premium
-              </h2>
-              <p className="text-muted-foreground text-[17px]/6">
-                Free includes six starter sets. Premium opens all the rest.
-              </p>
-            </div>
-            <Button
-              className="h-12 rounded-2xl px-6 text-[16px] font-semibold"
-              nativeButton={false}
-              render={<Link search={{ from: "sets" }} to="/premium" />}
-            >
-              See Premium
-            </Button>
-          </div>
-        ) : null}
-        {query.isError && !locked ? (
-          <p className="text-muted-foreground text-[17px]">
-            We couldn’t find that set.
-          </p>
-        ) : null}
-        {set ? (
-          <>
-            {set.description ? (
-              <p className="text-muted-foreground -mt-2 text-[17px]/6">
-                {set.description}
-              </p>
-            ) : null}
-            <div className="grid gap-2">
+      >
+        {/* Desktops: the set and its actions stay beside the word list. */}
+        <div className="contents lg:sticky lg:top-24 lg:grid lg:gap-6">
+          {set ? (
+            <PageHeader
+              back
+              eyebrow={`${set.kind === "situation" ? "Situation" : "Theme"} · ${set.words.length} words`}
+              title={set.title}
+            />
+          ) : (
+            <PageHeader back />
+          )}
+          {query.isPending ? (
+            <Skeleton className="h-64 w-full rounded-2xl" />
+          ) : null}
+          {locked ? (
+            <div className="bg-card grid justify-items-start gap-4 rounded-2xl p-6">
+              <span className="bg-primary/12 text-primary grid size-12 place-items-center rounded-full">
+                <Lock aria-hidden className="size-5" />
+              </span>
+              <div className="grid gap-1">
+                <h2 className="text-xl font-semibold">
+                  This set is part of Premium
+                </h2>
+                <p className="text-muted-foreground text-[17px]/6">
+                  Free includes six starter sets. Premium opens all the rest.
+                </p>
+              </div>
               <Button
-                className="h-14 rounded-2xl text-[17px] font-semibold"
-                disabled={fresh.length === 0 || study.isPending}
-                onClick={() =>
-                  study.mutate(
-                    level === "all" ? { slug } : { levels: [level], slug }
-                  )
-                }
+                className="h-12 rounded-2xl px-6 text-[16px] font-semibold"
+                nativeButton={false}
+                render={<Link search={{ from: "sets" }} to="/premium" />}
               >
-                <Plus aria-hidden className="size-5" />
-                Add set to study
+                See Premium
               </Button>
-              <p className="text-muted-foreground px-1 text-[13px]/[18px]">
-                {fresh.length === 0
-                  ? "Every word here is studied or in your next rounds."
-                  : `${fresh.length} new ${fresh.length === 1 ? "word comes" : "words come"} first in your next rounds, in this order.`}
-              </p>
             </div>
-            {levels.length > 1 ? (
-              <OptionGroup
-                hideLegend
-                layout="segmented"
-                legend="Level"
-                onChange={setLevel}
-                options={[
-                  { label: "All", value: "all" as const },
-                  ...levels.map((value) => ({ label: value, value })),
-                ]}
-                value={level}
-              />
-            ) : null}
+          ) : null}
+          {query.isError && !locked ? (
+            <p className="text-muted-foreground text-[17px]">
+              We couldn’t find that set.
+            </p>
+          ) : null}
+          {set ? (
+            <>
+              {set.description ? (
+                <p className="text-muted-foreground -mt-2 text-[17px]/6">
+                  {set.description}
+                </p>
+              ) : null}
+              <div className="grid gap-2">
+                <Button
+                  className="h-14 rounded-2xl text-[17px] font-semibold"
+                  disabled={fresh.length === 0 || study.isPending}
+                  onClick={() =>
+                    study.mutate(
+                      level === "all" ? { slug } : { levels: [level], slug }
+                    )
+                  }
+                >
+                  <Plus aria-hidden className="size-5" />
+                  Add set to study
+                </Button>
+                <p className="text-muted-foreground px-1 text-[13px]/[18px]">
+                  {fresh.length === 0
+                    ? "Every word here is studied or in your next rounds."
+                    : `${fresh.length} new ${fresh.length === 1 ? "word comes" : "words come"} first in your next rounds, in this order.`}
+                </p>
+              </div>
+              {levels.length > 1 ? (
+                <OptionGroup
+                  hideLegend
+                  layout="segmented"
+                  legend="Level"
+                  onChange={setLevel}
+                  options={[
+                    { label: "All", value: "all" as const },
+                    ...levels.map((value) => ({ label: value, value })),
+                  ]}
+                  value={level}
+                />
+              ) : null}
+            </>
+          ) : null}
+        </div>
+        {set ? (
+          <div className="lg:col-start-2 lg:row-span-6 lg:row-start-1">
             <WordList words={words} />
-          </>
+          </div>
         ) : null}
       </div>
     </AppShell>

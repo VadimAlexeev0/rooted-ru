@@ -13,6 +13,8 @@ node scripts/qa/round.mjs ~/.bun/install/cache/playwright-core@1.59.1@@@1 ~/.cac
 | `round.mjs <pw> <chrome> <out>` | Signs a new learner up on dev, skips onboarding and plays rounds, logging every card's text and buttons and any failed API call. |
 | `signup.mjs <pw> <chrome> <out>` | Welcome → sign-up → onboarding on web. |
 | `shots.mjs <pw> <chrome> <cookie jar> <out> <path>...` | Phone and desktop screenshots of signed-in pages, with console errors. |
+| `tour.mjs <pw> <chrome> <out> [desk\|phone]` | A design tour: signs a learner up, walks onboarding, the paywall and a first round, then every learner page, at 1440×900 and 390×844. |
+| `contact-sheet.py <dir> [per row] [width]` | Tiles a folder of screenshots into sheets for review. Run with `uv run --no-project --with pillow python`. |
 | `checkout.mjs <pw> <chrome> <cookie jar> <out>` | Opens Stripe Checkout from the paywall and fills the test card. Stripe's bot check stops headless runs at _Start trial_. |
 | `portal.mjs <pw> <chrome> <cookie jar> <out>` | Opens the Stripe billing portal from `/premium`. |
 | `gating.mjs <pw> <chrome> <out>` | As a free learner with `PREMIUM_ENFORCED=true`: locked set tiles and page, Match, and the Type answers toggle lead to the paywall, with no error toasts. |

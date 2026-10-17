@@ -108,9 +108,11 @@ function Progress() {
   }
 
   return (
-    <AppShell>
-      <div className="grid gap-8">
-        <PageHeader title="Progress" />
+    <AppShell wide>
+      <div className="grid gap-8 lg:grid-cols-2 lg:items-start lg:gap-x-14 lg:gap-y-10">
+        <div className="lg:col-span-2">
+          <PageHeader title="Progress" />
+        </div>
 
         <Section title="Recall today">
           <p className="-mt-3 flex items-center gap-3">
@@ -130,11 +132,32 @@ function Progress() {
           )}
         </Section>
 
-        <Section title="Stages">
-          <StageBar stages={data.stages} />
-        </Section>
+        <div className="grid content-start gap-8">
+          <Section title="Stages">
+            <StageBar stages={data.stages} />
+          </Section>
 
-        <div className="grid gap-8 sm:grid-cols-2">
+          <Section title="Level">
+            {data.level ? (
+              <div className="grid gap-1">
+                <p className="font-headword text-[22px]/[31px]">
+                  You know roughly the top {roughRank(data.level.frontier)}{" "}
+                  words.
+                </p>
+                <p className="text-muted-foreground text-[15px]">
+                  Measured from how you answer new words, weighted by how common
+                  they are. New words come from just beyond this point.
+                </p>
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-[15px]">
+                Your level shows up after a round or two of new words.
+              </p>
+            )}
+          </Section>
+        </div>
+
+        <div className="grid gap-8 sm:grid-cols-2 lg:col-span-2">
           <Section
             aside={data.streak > 0 ? `${data.streak}-day streak` : undefined}
             title="Last 16 weeks"
@@ -145,24 +168,6 @@ function Progress() {
             <ForecastBars forecast={data.forecast} />
           </Section>
         </div>
-
-        <Section title="Level">
-          {data.level ? (
-            <div className="grid gap-1">
-              <p className="font-headword text-[22px]/[31px]">
-                You know roughly the top {roughRank(data.level.frontier)} words.
-              </p>
-              <p className="text-muted-foreground text-[15px]">
-                Measured from how you answer new words, weighted by how common
-                they are. New words come from just beyond this point.
-              </p>
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-[15px]">
-              Your level shows up after a round or two of new words.
-            </p>
-          )}
-        </Section>
       </div>
     </AppShell>
   );

@@ -40,7 +40,8 @@ export default function SignUpForm({
           onSuccess: () => {
             analytics().track("account_created", { from: "sign_up" });
             // Today sends a new learner on to the onboarding questions.
-            navigate({ to: "/today" });
+            // A new account always starts with onboarding.
+            navigate({ to: "/onboarding" });
           },
         }
       );

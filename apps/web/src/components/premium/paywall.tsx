@@ -162,11 +162,13 @@ export function Paywall({
     }
   };
 
+  // Phones read one column top to bottom. Desktops get the pitch on the
+  // left and the choice on the right, so everything fits without scrolling.
   return (
-    <div className="mx-auto grid min-h-svh max-w-md content-start gap-7 px-5 pt-4 pb-8">
+    <div className="mx-auto grid min-h-svh max-w-md content-start gap-7 px-5 pt-4 pb-8 lg:max-w-5xl lg:grid-cols-[1fr_minmax(0,25rem)] lg:content-center lg:items-center lg:gap-x-16 lg:px-10 lg:py-12">
       <button
         aria-label="Not now"
-        className="bg-foreground/[0.07] hover:bg-foreground/10 focus-visible:ring-ring/50 grid size-9 place-items-center rounded-full outline-none focus-visible:ring-2"
+        className="bg-foreground/[0.07] hover:bg-foreground/10 focus-visible:ring-ring/50 grid size-9 place-items-center rounded-full outline-none focus-visible:ring-2 lg:fixed lg:top-6 lg:left-6"
         onClick={() => {
           analytics().track("paywall_dismissed", { from });
           onClose();
@@ -175,55 +177,62 @@ export function Paywall({
       >
         <X aria-hidden className="size-[18px]" strokeWidth={2.25} />
       </button>
-      <Fan />
-      <header className="grid gap-2 px-1">
-        <p className="text-primary text-[13px] font-semibold tracking-[0.03em] uppercase">
-          Rooted Premium
-        </p>
-        <h1 className="font-headword text-[32px]/[45px] font-semibold tracking-[-0.01em]">
-          Go further with every word
-        </h1>
-      </header>
-      <ul className="grid gap-4 px-1">
-        {PREMIUM_FEATURES.map((feature) => {
-          const Glyph = FEATURE_ICONS[feature.key];
-          return (
-            <li className="flex gap-3.5" key={feature.key}>
-              <span className="bg-primary/12 text-primary grid size-10 shrink-0 place-items-center rounded-full">
-                <Glyph aria-hidden className="size-5" strokeWidth={1.75} />
-              </span>
-              <span className="grid gap-0.5">
-                <span className="font-semibold">{feature.title}</span>
-                <span className="text-muted-foreground text-sm/5">
-                  {feature.detail}
+      <div className="grid gap-7 lg:gap-8">
+        <Fan />
+        <header className="grid gap-2 px-1">
+          <p className="text-primary text-[13px] font-semibold tracking-[0.03em] uppercase">
+            Rooted Premium
+          </p>
+          <h1 className="font-headword text-[32px]/[45px] font-semibold tracking-[-0.01em] lg:text-[44px]/[54px]">
+            Go further with every word
+          </h1>
+        </header>
+        <ul className="grid gap-4 px-1 lg:grid-cols-2 lg:gap-x-8 lg:gap-y-6">
+          {PREMIUM_FEATURES.map((feature) => {
+            const Glyph = FEATURE_ICONS[feature.key];
+            return (
+              <li className="flex gap-3.5" key={feature.key}>
+                <span className="bg-primary/12 text-primary grid size-10 shrink-0 place-items-center rounded-full">
+                  <Glyph aria-hidden className="size-5" strokeWidth={1.75} />
                 </span>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      <fieldset className="grid gap-2.5">
-        <legend className="sr-only">Plan</legend>
-        {(["yearly", "monthly"] as const).map((id) => (
-          <PlanOption
-            checked={plan === id}
-            id={id}
-            key={id}
-            onSelect={() => setPlan(id)}
-          />
-        ))}
-      </fieldset>
-      <div className="grid gap-3">
-        <Button
-          className="h-14 rounded-2xl text-[17px] font-semibold"
-          disabled={busy}
-          onClick={start}
-        >
-          {trial ? `Start ${TRIAL_DAYS}-day free trial` : "Subscribe"}
-        </Button>
-        <p className="text-muted-foreground text-center text-xs/[17px]">
-          {trial ? trialTerms(plan) : subscribeTerms(plan)}
+                <span className="grid gap-0.5">
+                  <span className="font-semibold">{feature.title}</span>
+                  <span className="text-muted-foreground text-sm/5">
+                    {feature.detail}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div className="lg:bg-foreground/[0.04] grid gap-7 lg:gap-6 lg:rounded-3xl lg:p-8">
+        <p className="hidden text-lg font-semibold lg:block">
+          {trial ? `Try it free for ${TRIAL_DAYS} days` : "Choose a plan"}
         </p>
+        <fieldset className="grid gap-2.5">
+          <legend className="sr-only">Plan</legend>
+          {(["yearly", "monthly"] as const).map((id) => (
+            <PlanOption
+              checked={plan === id}
+              id={id}
+              key={id}
+              onSelect={() => setPlan(id)}
+            />
+          ))}
+        </fieldset>
+        <div className="grid gap-3">
+          <Button
+            className="h-14 rounded-2xl text-[17px] font-semibold"
+            disabled={busy}
+            onClick={start}
+          >
+            {trial ? `Start ${TRIAL_DAYS}-day free trial` : "Subscribe"}
+          </Button>
+          <p className="text-muted-foreground text-center text-xs/[17px]">
+            {trial ? trialTerms(plan) : subscribeTerms(plan)}
+          </p>
+        </div>
       </div>
     </div>
   );

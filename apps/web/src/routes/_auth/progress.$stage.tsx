@@ -48,8 +48,8 @@ function StageWords() {
     orpc.progress.stage.queryOptions({ input: { stage } })
   );
   return (
-    <AppShell>
-      <div className="grid gap-6">
+    <AppShell wide>
+      <div className="grid max-w-3xl gap-6">
         <PageHeader
           back
           eyebrow={data ? `${data.total} words` : "\u00A0"}

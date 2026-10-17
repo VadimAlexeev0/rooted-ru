@@ -173,7 +173,7 @@ function HearFace({
           </button>
         ) : null}
       </div>
-      <div className="mt-auto grid gap-3">
+      <div className="mt-auto grid gap-3 lg:mt-12">
         <p className="text-muted-foreground text-center text-[15px]">
           {voice === false
             ? "Which of these letters is in this word?"
@@ -205,7 +205,7 @@ function ReadFace({
           text={question.word.ru}
         />
       </div>
-      <div className="mt-auto grid gap-3">
+      <div className="mt-auto grid gap-3 lg:mt-12">
         <p className="text-muted-foreground text-center text-[15px]">
           What does it mean?
         </p>

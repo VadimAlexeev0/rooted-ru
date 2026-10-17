@@ -21,10 +21,10 @@ export const Route = createFileRoute("/_auth/alphabet/")({
 function Alphabet() {
   const { first } = Route.useSearch();
   return (
-    <AppShell>
-      <article className="mx-auto grid max-w-xl gap-9 pt-2 pb-10">
+    <AppShell wide>
+      <article className="mx-auto grid max-w-xl gap-9 pt-2 pb-10 lg:mx-0 lg:max-w-5xl">
         <PageHeader back title="The alphabet" />
-        <p className="text-muted-foreground -mt-4 text-[17px]/6">
+        <p className="text-muted-foreground -mt-4 text-[17px]/6 lg:max-w-xl">
           Thirty-three letters, in the order that makes them easiest: the ones
           you know, the ones that trick you, then the new ones.
         </p>
@@ -45,7 +45,7 @@ function Alphabet() {
                 {lesson.note}
               </p>
             </div>
-            <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
               {lesson.letters.map((letter) => (
                 <li
                   className="bg-card grid gap-1 rounded-2xl p-4 pb-3"
@@ -109,7 +109,7 @@ function Alphabet() {
         ))}
         {first ? (
           <Button
-            className="h-14 rounded-2xl text-[17px] font-semibold"
+            className="h-14 rounded-2xl text-[17px] font-semibold lg:w-80 lg:justify-self-start"
             nativeButton={false}
             render={<Link search={{ id: newRound() }} to="/study" />}
           >

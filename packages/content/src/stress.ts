@@ -76,6 +76,62 @@ export function syllableCount(word: string): number {
   return count;
 }
 
+// One-syllable words that take the stress of the word after them (бок о́ бок,
+// за́ город), as in the seed build.
+const PROCLITICS = new Set([
+  "без",
+  "в",
+  "во",
+  "до",
+  "за",
+  "из",
+  "к",
+  "ко",
+  "на",
+  "над",
+  "не",
+  "о",
+  "об",
+  "от",
+  "по",
+  "под",
+  "при",
+  "про",
+  "с",
+  "со",
+  "у",
+  "через",
+]);
+const MARKED_WORD = /\p{Script=Cyrillic}[\p{Script=Cyrillic}\u0300\u0301]*/gu;
+
+/**
+ * Removes stress marks from one-syllable words (зде́сь → здесь), which carry
+ * none in the app, except a preposition or не that takes the stress of an
+ * unmarked word after it (на́ пол).
+ */
+export function unstressMonosyllables(text: string): string {
+  const words = [...text.matchAll(MARKED_WORD)];
+  let out = "";
+  let last = 0;
+  for (const [index, match] of words.entries()) {
+    const [word] = match;
+    const start = match.index ?? 0;
+    out += text.slice(last, start);
+    last = start + word.length;
+    if (syllableCount(word) !== 1 || stripStress(word) === word) {
+      out += word;
+      continue;
+    }
+    const next = words[index + 1]?.[0] ?? "";
+    const shifted =
+      PROCLITICS.has(stripStress(word).toLowerCase()) &&
+      next !== "" &&
+      stripStress(next) === next;
+    out += shifted ? word : stripStress(word);
+  }
+  return out + text.slice(last);
+}
+
 /**
  * Applies stress from a stressed reference form to plain text that matches
  * it once marks are removed, e.g. ("книгу", "кни́гу") → "кни́гу". Returns the

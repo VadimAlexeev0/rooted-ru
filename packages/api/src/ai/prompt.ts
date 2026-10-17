@@ -3,6 +3,7 @@ import {
   isGrammarHeading,
   stripStress,
   syllableCount,
+  unstressMonosyllables,
 } from "@rooted-ru/content";
 import { MODEL_FLAG_KINDS } from "@rooted-ru/db/schema/ai";
 import type { WordFlagKind } from "@rooted-ru/db/schema/ai";
@@ -326,7 +327,7 @@ hide_sentences: ids of sentences that are broken data, because the English trans
 
 draft_sentence: null when card_sentence has an id. When it is null, write one {"ru", "en"}: a simple, natural sentence of 3 to 8 words using the word in its core sense, with vocabulary no harder than the word itself and an exact English translation. An editor checks it before learners see it.
 
-usage_note: null, or one to three short, complete sentences with the most useful thing a learner should know that no other field says: how it differs from a near synonym, a grammar quirk, an irregular pronunciation (что is said што), or how strong its register is. When the word is vulgar, мат, slang, informal, offensive or old-fashioned, start with that and say how strong it is, describing it factually (who says it, to whom, how it lands) the way a good dictionary does, without advising the learner whether to use it. The app already shows aspect partners, so mention one only when the pairing is unusual. Write each example as the Russian without quotes, then its English in brackets and single quotes: в теа́тре ('in the theatre'). Use null rather than a generic note.
+usage_note: null, or one to three short, complete sentences with the most useful thing a learner should know that no other field says: how it differs from a near synonym, a grammar quirk, an irregular pronunciation (что is said што), or how strong its register is. When the word is vulgar, мат, slang, informal, offensive or old-fashioned, start with that and say how strong it is, describing it factually (who says it, to whom, how it lands) the way a good dictionary does, without advising the learner whether to use it. The app already shows aspect partners, so mention one only when the pairing is unusual. Write each example as the Russian without quotes, then its English in brackets and single quotes: в теа́тре ('in the theatre'). Write for the learner, not about the data: never mention entries, senses, glosses, sources or other parts of speech being listed elsewhere. Use null rather than a generic note.
 
 government: the case and preposition patterns the word takes, at most three, each as the word followed by a question word in the case it needs, then the case in brackets: помога́ть кому́ (+ dative), игра́ть во что (+ accusative: games and sports), сиде́ть где (в, на + prepositional). Write the question word in the right case with the right form of the preposition (во что, not в что; о чём, not о что). For a preposition, give the case it takes: о ком (+ prepositional). Include verbs, prepositions, and nouns or adjectives with a fixed pattern. Leave out a plain accusative object where English also has a direct object (чита́ть кни́гу). Empty for words with no pattern.
 
@@ -334,9 +335,9 @@ collocations: up to four word combinations that contain this word and that a lea
 
 confusables: up to three other Russian words learners really mix up with this one, because they look or sound alike (весь and вес) or overlap in meaning but are used differently (знать and уме́ть), each {"lemma", "note"} with the lemma in dictionary form and a one-sentence note on the difference. Not the aspect partners, and not other forms of this word. Empty when there are none worth a warning.
 
-false_friend: null, or one sentence when an English word looks or sounds like this one but means something else: Not 'magazine': магази́н is a shop, and a magazine is журна́л.
+false_friend: null, or one sentence when an English word with a similar spelling and a related look leads learners to a wrong meaning: Not 'magazine': магази́н is a shop, and a magazine is журна́л. A chance resemblance to a short English word (он and 'on') is not a false friend.
 
-cognate: true when the word looks and sounds like an English word with the same meaning (телефо́н, пробле́ма), otherwise false.
+cognate: true when the word looks and sounds like an English word with the same meaning (телефо́н, пробле́ма), otherwise false. Titles and names from other languages that English doesn't use as ordinary words (дон) are not cognates.
 
 themes: up to three topics for themed word sets, from the list below. Choose a theme only when a learner studying that topic would expect to find this word in the set; most words get one or none. Function words and general words (и, име́ть, вещь, хоро́ший) get none.
 ${THEMES.map((t) => `- "${t.slug}": ${t.description}`).join("\n")}
@@ -631,7 +632,7 @@ export const fixLookalikes = (text: string) =>
   );
 
 const clean = (text: string) =>
-  fixLookalikes(text.replaceAll(/\s+/gu, " ").trim());
+  unstressMonosyllables(fixLookalikes(text.replaceAll(/\s+/gu, " ").trim()));
 
 const bareWord = (text: string) => foldYo(stripStress(text)).toLowerCase();
 

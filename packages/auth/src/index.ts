@@ -14,6 +14,8 @@ import {
   DEFAULT_RATE_LIMIT,
   d1RateLimitStorage,
 } from "./rate-limit";
+import { stripePlugins } from "./stripe";
+import type { StripeConfig } from "./stripe";
 
 export type { OutgoingEmail, SendEmail } from "./emails";
 
@@ -26,7 +28,7 @@ const DAY_SECONDS = 86_400;
 /** How long a session lasts without use. */
 export const SESSION_DAYS = 365;
 
-export interface AuthConfig {
+export interface AuthConfig extends StripeConfig {
   BETTER_AUTH_URL: string;
   BETTER_AUTH_SECRET: string;
   /** Comma-separated allow-list of trusted browser origins. */
@@ -112,6 +114,8 @@ export function createAuth(
         },
       }),
       admin(),
+      // Stripe checkout, portal and webhook on stages with Stripe keys.
+      ...stripePlugins(env, database),
     ],
     // Exact per-IP limits on sign-in, sign-up and reset, counted in D1.
     // The Worker's Cloudflare limiter in front is only a coarse flood guard:

@@ -1,8 +1,14 @@
 import type {
   AiPipeline,
   AudioPipeline,
+  Billing,
   Context as ApiContext,
 } from "@rooted-ru/api/context";
+import {
+  cancelStripeSubscriptions,
+  stripeClient,
+} from "@rooted-ru/auth/stripe";
+import type { Database } from "@rooted-ru/db";
 import type { Context as HonoContext } from "hono";
 
 import { ENV } from "./env.server";
@@ -74,6 +80,18 @@ function audioPipeline(): AudioPipeline {
   };
 }
 
+/** Stripe actions for the API, or null on stages without a Stripe key. */
+function billing(db: Database): Billing | null {
+  const key = (ENV as { STRIPE_SECRET_KEY?: string }).STRIPE_SECRET_KEY;
+  if (!key) {
+    return null;
+  }
+  return {
+    cancelStripe: (userId: string) =>
+      cancelStripeSubscriptions(stripeClient(key), db, userId),
+  };
+}
+
 export async function createContext({
   context,
 }: CreateContextOptions): Promise<ApiContext> {
@@ -85,6 +103,7 @@ export async function createContext({
   return {
     ai: aiPipeline(),
     audio: audioPipeline(),
+    billing: billing(db),
     db,
     premiumEnforced: ENV.PREMIUM_ENFORCED === "true",
     session,

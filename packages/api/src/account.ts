@@ -15,15 +15,21 @@ import {
 } from "@rooted-ru/db/schema/study";
 import { eq, inArray } from "drizzle-orm";
 
+import type { Billing } from "./context";
+
 /**
  * Deletes the learner and, through the foreign keys, everything they own:
  * sessions, accounts, profile, word states, review and practice logs
  * (product spec §7.8, required by Apple). Works for anonymous learners too.
+ * A Stripe subscription is cancelled first; if Stripe can't be reached the
+ * account stays, so nobody is billed for an account that's gone.
  */
 export async function deleteAccount(
   db: Database,
-  userId: string
+  userId: string,
+  billing?: Billing | null
 ): Promise<{ deleted: true }> {
+  await billing?.cancelStripe(userId);
   await db.delete(user).where(eq(user.id, userId));
   return { deleted: true };
 }

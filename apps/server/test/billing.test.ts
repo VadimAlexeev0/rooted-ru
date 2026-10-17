@@ -46,6 +46,8 @@ interface Status {
   trial: boolean;
   enforced: boolean;
   expiresAt: string | null;
+  checkout: boolean;
+  trialAvailable: boolean;
 }
 
 function webhook(event: unknown, secret = SECRET) {
@@ -70,9 +72,11 @@ beforeAll(async () => {
 describe("billing", () => {
   it("starts without Premium, not enforced", async () => {
     expect(await call<Status>(learner, "billing/status")).toMatchObject({
+      checkout: true,
       enforced: false,
       premium: false,
       source: null,
+      trialAvailable: true,
     });
   });
 
@@ -106,8 +110,10 @@ describe("billing", () => {
       product_id: "premium_annual",
       type: "EXPIRATION",
     });
+    // Premium once means no second free trial, from any store.
     expect(await call<Status>(learner, "billing/status")).toMatchObject({
       premium: false,
+      trialAvailable: false,
     });
   });
 

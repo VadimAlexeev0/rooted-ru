@@ -1,6 +1,6 @@
 // Rooted Premium (product spec §8). Prices were set by Vadim on 15 Oct 2026.
-// Nothing here talks to a payment system yet: Stripe (web) and RevenueCat
-// (native) arrive with M10 and replace `requestTrial` on each platform.
+// Web sells through Stripe Checkout; native through RevenueCat once the
+// stores exist. One entitlement on the server decides, whichever sold it.
 
 export type PlanId = "yearly" | "monthly";
 
@@ -26,6 +26,12 @@ export const PLANS: Record<PlanId, Plan> = {
     price: "£39.99",
   },
 };
+
+/** The line under the button when the learner already had a trial. */
+export function subscribeTerms(plan: PlanId): string {
+  const { period, price } = PLANS[plan];
+  return `${price} a ${period}, starting today. Cancel any time; Premium stays on until the period ends.`;
+}
 
 /** The line under the trial button: what happens after the trial. */
 export function trialTerms(plan: PlanId): string {
@@ -67,6 +73,31 @@ export interface PremiumState {
   trial: boolean;
   expiresAt: Date | string | null;
   source: string | null;
+}
+
+/**
+ * Where the learner's Premium is billed, in words, or null without it. One
+ * Premium can come from only one place, so this tells them where to manage
+ * it.
+ */
+export function billedThrough(state?: PremiumState): string | null {
+  if (!state?.premium) {
+    return null;
+  }
+  switch (state.source) {
+    case "stripe": {
+      return "Billed through rootedrussian.com";
+    }
+    case "revenuecat": {
+      return "Billed through the App Store or Google Play";
+    }
+    case "admin": {
+      return "A gift from Rooted Russian";
+    }
+    default: {
+      return null;
+    }
+  }
 }
 
 /** The value beside "Rooted Premium" in Settings. */

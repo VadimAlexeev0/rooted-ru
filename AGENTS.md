@@ -34,7 +34,7 @@ pnpm workspace orchestrated by Turborepo.
 - `pnpm deploy:dev`, `pnpm deploy:prod`: deploy the Alchemy `dev` or `prod` stage from this machine, with keys from `packages/infra/.env.<stage>.local` (see `docs/setup.md`).
 - `seed/scripts/load-stage.sh <stage>`: load the cached content seed into a stage's D1 without pulling the source snapshots.
 
-`pnpm check`, `pnpm check-types` and `pnpm test` must pass before handing work off; CI runs the same three.
+`pnpm check`, `pnpm check-types` and `pnpm test` must pass before handing work off. Lefthook runs the same three before every push; GitHub CI runs them too while the free Actions minutes last. The deploy and seed workflows are manual only: deploy and seed from this machine.
 
 ## Rules
 

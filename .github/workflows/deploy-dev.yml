@@ -1,9 +1,8 @@
 name: Deploy dev
 
+# Manual only: dev deploys from this machine (`pnpm deploy:dev`), and
+# Actions minutes go to CI.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 # One deploy at a time; a newer push waits rather than cancelling a deploy

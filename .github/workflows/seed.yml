@@ -7,13 +7,9 @@ name: Seed
 # seed/scripts/content.sh); otherwise this takes a minute or two. Loading the
 # SQL into the dev database happens after merge, in deploy-dev.yml.
 
+# Manual only, so Actions minutes go to CI; seed/scripts/load-stage.sh does
+# the same from this machine.
 on:
-  pull_request:
-    paths:
-      - "seed/**"
-      - "packages/content/src/**"
-      - "packages/db/src/**"
-      - ".github/workflows/seed.yml"
   workflow_dispatch:
 
 concurrency:

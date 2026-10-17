@@ -25,7 +25,7 @@ Status: planned 2026-10-17. Every mode below ships behind one registry so Vadim 
 
 Procedures in `routers/practice.ts`:
 
-- `practice.modes`: for the hub, each mode with `available` (enough material for a round) and the learner's last score.
+- `practice.modes`: for the hub, each mode with `available` (enough material for a round).
 - `practice.round({ mode })`: one round of questions. It replaces `practice.match`; web and native ship together, and no store build exists yet.
 - `practice.log({ mode, results })`: unchanged, with the mode enum now coming from the registry.
 
@@ -50,7 +50,7 @@ type Prompt = { ru: string; gap?: [start, end]; en?: string; hint?: string };
 ### UI (web and native)
 
 - **Hub** at `/practice`: one row per mode with its title, a line on what it trains, and a disabled state with the reason ("Study a few more nouns first"). Today's practice button opens the hub. Desktop shows a two-column grid of modes.
-- **Mode screen** at `/practice/$mode`: one shell (close, progress, the question, the answer feedback with its note, Continue). The finish screen has the score, a recap of missed words linked to their word pages, then Play again and Other modes.
+- **Mode screen** at `/practice/$mode`: one shell (close, progress, the question, the answer feedback with its note, Continue). The finish screen has the score, a recap of missed words linked to their word pages, then Play again and Other games.
 - Question views: `ChoiceQuestion` (reuses `ChoiceList`), `StressQuestion` (tap a vowel) and `MatchBoard`.
 - **Keyboard on web:** 1–4 pick an option, Enter continues. Match uses 1–5 for words and A–E for meanings.
 - **Flag this question:** a small link in the feedback that opens the existing word report, so bad AI data surfaces in the admin flags queue.

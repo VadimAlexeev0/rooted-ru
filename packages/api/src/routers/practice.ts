@@ -1,13 +1,11 @@
 import { z } from "zod";
 
 import { entitledProcedure, protectedProcedure } from "../index";
-import {
-  logAlphabet,
-  logPractice,
-  MATCH_SIZE,
-  matchRound,
-  PRACTICE_MODES,
-} from "../study/practice";
+import { PRACTICE_MODES, practiceModes, practiceRound } from "../practice";
+import { logAlphabet, logPractice } from "../study/practice";
+
+/** Results per logged round: the longest is three Match boards of five. */
+const MAX_RESULTS = 60;
 
 // Practice (M11). Logged to practice_log only; never moves the schedule.
 
@@ -44,7 +42,7 @@ export const practiceRouter = {
             })
           )
           .min(1)
-          .max(MATCH_SIZE * 4),
+          .max(MAX_RESULTS),
       })
     )
     .handler(({ context, input }) =>
@@ -55,8 +53,14 @@ export const practiceRouter = {
         input.results
       )
     ),
-  /** Words for one Match round; empty until enough words are studied. */
-  match: entitledProcedure.handler(({ context }) =>
-    matchRound(context.db, context.session.user.id)
+  /** Each mode, and whether the learner has studied enough for it. */
+  modes: protectedProcedure.handler(({ context }) =>
+    practiceModes(context.db, context.session.user.id)
   ),
+  /** One round of a mode; empty when there isn't enough material. */
+  round: entitledProcedure
+    .input(z.object({ mode: z.enum(PRACTICE_MODES) }))
+    .handler(({ context, input }) =>
+      practiceRound(context.db, context.session.user.id, input.mode)
+    ),
 };

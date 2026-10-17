@@ -71,9 +71,17 @@ describe("premium gating", () => {
       select: () => ({ from: () => ({ where: () => Promise.resolve([]) }) }),
     } as unknown as typeof db;
     await expect(
-      call(appRouter.practice.match, undefined, {
-        context: { db: empty, premiumEnforced: true, session: sessionFor({}) },
-      })
+      call(
+        appRouter.practice.round,
+        { mode: "match" },
+        {
+          context: {
+            db: empty,
+            premiumEnforced: true,
+            session: sessionFor({}),
+          },
+        }
+      )
     ).rejects.toMatchObject({ code: "PREMIUM_REQUIRED", status: 402 });
   });
 });

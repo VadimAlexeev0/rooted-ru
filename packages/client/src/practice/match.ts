@@ -2,6 +2,8 @@
 // on one side, meanings on the other, tap one of each to pair them. A pure
 // reducer, like the study session, so both clients behave the same.
 
+import type { MatchBoard, MatchPair } from "@rooted-ru/api/practice/types";
+
 export interface MatchWord {
   id: number;
   lemma: string;
@@ -125,12 +127,85 @@ export function clock(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-/** A finished round's analytics properties (packages/analytics). */
-export function practiceProps(state: MatchState) {
+export interface BoardsState {
+  boards: MatchBoard[];
+  /** The board being played. */
+  board: number;
+  game: MatchState;
+  /** Results of the finished boards, for practice_log. */
+  results: { wordId: number; correct: boolean; durationMs: number }[];
+  startedAt: number;
+  finishedAt: number | null;
+}
+
+export type BoardsAction = MatchAction | { type: "next-board"; at: number };
+
+const wordsOf = (board: MatchBoard | undefined): MatchWord[] =>
+  (board?.pairs ?? []).map((pair) => ({
+    gloss: pair.gloss,
+    id: pair.wordId,
+    lemma: pair.lemma,
+  }));
+
+/** A Match round of several boards, played one after another. */
+export function newBoards(
+  boards: readonly MatchBoard[],
+  at: number,
+  random: () => number = Math.random
+): BoardsState {
   return {
-    duration_ms: (state.finishedAt ?? state.startedAt) - state.startedAt,
-    first_try: firstTry(state),
-    mode: "match" as const,
-    pairs: state.words.length,
+    board: 0,
+    boards: [...boards],
+    finishedAt: boards.length === 0 ? at : null,
+    game: newMatch(wordsOf(boards[0]), at, random),
+    results: [],
+    startedAt: at,
   };
+}
+
+/**
+ * Plays the current board. A finished board waits for "next-board" (the UI
+ * sends it after a beat), and the round ends with the last board.
+ */
+export function boardsReducer(
+  state: BoardsState,
+  action: BoardsAction,
+  random: () => number = Math.random
+): BoardsState {
+  if (state.finishedAt !== null) {
+    return state;
+  }
+  if (action.type === "next-board") {
+    if (state.game.finishedAt === null) {
+      return state;
+    }
+    const board = state.board + 1;
+    return {
+      ...state,
+      board,
+      game: newMatch(wordsOf(state.boards[board]), action.at, random),
+    };
+  }
+  const game = matchReducer(state.game, action);
+  if (game.finishedAt === null || state.game.finishedAt !== null) {
+    return { ...state, game };
+  }
+  const results = [...state.results, ...matchResults(game)];
+  const last = state.board >= state.boards.length - 1;
+  return { ...state, finishedAt: last ? action.at : null, game, results };
+}
+
+/** Pairs across the round. */
+export function boardsTotal(state: BoardsState): number {
+  return state.boards.reduce((sum, board) => sum + board.pairs.length, 0);
+}
+
+/** The pairs that took a wrong try, for the recap. */
+export function boardsMisses(state: BoardsState): MatchPair[] {
+  const missed = new Set(
+    state.results.filter((result) => !result.correct).map((r) => r.wordId)
+  );
+  return state.boards.flatMap((board) =>
+    board.pairs.filter((pair) => missed.has(pair.wordId))
+  );
 }

@@ -30,7 +30,7 @@ const DATE = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",
 });
 
-/** Match needs a few studied words to deal a round. */
+/** The first practice games need a few studied words to deal a round. */
 const PRACTICE_MIN_WORDS = 3;
 
 /** Practice shows once the goal is met or nothing is due (spec §7.10). */
@@ -237,8 +237,8 @@ function Today() {
             <ListGroup>
               <ListRow
                 chevron
-                detail="Pair words with their meanings. Your schedule stays as it is."
-                label="Practice: Match"
+                detail="Games for stress, cases, aspect and more. Your schedule stays as it is."
+                label="Practice"
                 leading={
                   <span className="bg-primary/12 text-primary grid size-9 place-items-center rounded-full">
                     <Shuffle aria-hidden className="size-[18px]" />

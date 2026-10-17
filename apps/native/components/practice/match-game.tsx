@@ -1,16 +1,23 @@
 import {
+  boardsMisses,
+  boardsReducer,
+  boardsTotal,
   clock,
-  firstTry,
-  matchReducer,
-  practiceProps,
+  newBoards,
 } from "@rooted-ru/client/practice/match";
-import type { MatchSide, MatchState } from "@rooted-ru/client/practice/match";
-import { useMatchRound } from "@rooted-ru/client/practice/use-match-round";
+import type {
+  BoardsState,
+  MatchSide,
+  MatchState,
+} from "@rooted-ru/client/practice/match";
+import type {
+  MatchBoard,
+  PracticeMode,
+} from "@rooted-ru/client/practice/modes";
+import type { RoundResult } from "@rooted-ru/client/practice/use-practice-round";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
-import { cn, PressableFeedback, Spinner } from "heroui-native";
-import { Check, Shuffle, X } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { cn, PressableFeedback } from "heroui-native";
+import { useEffect, useReducer, useState, useEffectEvent } from "react";
 import { Text, View } from "react-native";
 import Animated, {
   FadeIn,
@@ -18,16 +25,17 @@ import Animated, {
   useSharedValue,
   withSequence,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Stressed } from "@/components/stressed";
-import { BigButton } from "@/components/ui/big-button";
-import { Icon } from "@/components/ui/icon";
-import { IconButton } from "@/components/ui/icon-button";
-import { analytics } from "@/lib/analytics";
-import { client } from "@/utils/orpc";
+
+import { Finished, ModeHeading, PracticeFrame } from "./practice-shell";
+
+// Match and Root families (docs/practice-modes.md): boards of words and
+// meanings, tap one of each to pair them, several boards a round.
+
+/** How long a finished board stays up before the next one. */
+const BOARD_BEAT_MS = 650;
 
 type Tone = "idle" | "selected" | "wrong" | "matched";
 
@@ -106,9 +114,9 @@ function toneOf(state: MatchState, side: MatchSide, id: number): Tone {
 }
 
 /** Counts up from the deal; the round never times out. */
-function Timer({ state }: { state: MatchState }) {
+function Timer({ state }: { state: BoardsState }) {
   const [now, setNow] = useState(() => Date.now());
-  const running = state.finishedAt === null && state.words.length > 0;
+  const running = state.finishedAt === null;
   useEffect(() => {
     if (!running) {
       return;
@@ -116,13 +124,12 @@ function Timer({ state }: { state: MatchState }) {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [running]);
-  const end = state.finishedAt ?? now;
   return (
     <Text
       accessibilityLabel="Time"
       className="text-muted-foreground font-sans-medium text-[15px] tabular-nums"
     >
-      {clock(end - state.startedAt)}
+      {clock((state.finishedAt ?? now) - state.startedAt)}
     </Text>
   );
 }
@@ -185,184 +192,111 @@ function Board({
   );
 }
 
-function Finished({ again, state }: { state: MatchState; again: () => void }) {
-  const right = firstTry(state);
-  const total = state.words.length;
-  const time = clock((state.finishedAt ?? state.startedAt) - state.startedAt);
-  return (
-    <View className="flex-1 justify-between gap-8">
-      <Animated.View
-        className="flex-1 items-center justify-center gap-4"
-        entering={ZoomIn.duration(320)}
-      >
-        <View className="bg-primary/12 size-16 items-center justify-center rounded-full">
-          <Icon
-            colorClassName="accent-primary"
-            icon={Check}
-            size={30}
-            strokeWidth={2}
-          />
-        </View>
-        <Text className="font-headword-semibold text-foreground text-center text-[40px] leading-[56px]">
-          All matched.
-        </Text>
-        <Text className="text-muted-foreground text-center font-sans text-[17px] leading-[24px]">
-          {right} of {total} right first time, in {time}.
-        </Text>
-        <Text className="text-muted-foreground max-w-[300px] text-center font-sans text-[13px] leading-[18px]">
-          Practice is just for fun. It doesn’t change when words come back.
-        </Text>
-      </Animated.View>
-      <View className="gap-3">
-        <BigButton icon={Shuffle} label="Play again" onPress={again} />
-        <BigButton
-          label="Done"
-          onPress={() => router.back()}
-          variant="secondary"
-        />
-      </View>
-    </View>
-  );
-}
-
-function Notice({
-  actionLabel,
-  body,
-  onAction,
-  title,
+export function MatchGame({
+  again,
+  boards,
+  finish,
+  mode,
 }: {
-  title: string;
-  body: string;
-  actionLabel: string;
-  onAction: () => void;
+  mode: PracticeMode;
+  boards: MatchBoard[];
+  again: () => void;
+  finish: (results: RoundResult[], durationMs: number) => void;
 }) {
-  return (
-    <View className="flex-1 justify-between">
-      <View className="flex-1 items-center justify-center gap-2 px-4">
-        <Text className="font-headword text-foreground text-center text-[28px] leading-[42px]">
-          {title}
-        </Text>
-        <Text className="text-muted-foreground text-center font-sans text-base">
-          {body}
-        </Text>
-      </View>
-      <BigButton label={actionLabel} onPress={onAction} />
-    </View>
+  const [state, dispatch] = useReducer(
+    (current: BoardsState, action: Parameters<typeof boardsReducer>[1]) =>
+      boardsReducer(current, action),
+    boards,
+    (initial) => newBoards(initial, Date.now())
   );
-}
 
-/** Match (product spec §7.10): pair words with meanings, logged as practice. */
-export function MatchGame() {
-  const insets = useSafeAreaInsets();
-  const { again, game, load, pick } = useMatchRound({
-    client,
-    onFinished: (finished) => {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      analytics.track("practice_round_finished", practiceProps(finished));
-    },
-  });
-
-  const onPick = (side: MatchSide, id: number) => {
-    const next = matchReducer(game, { at: Date.now(), id, side, type: "pick" });
-    pick(side, id);
-    if (next.wrong) {
+  const pick = (side: MatchSide, id: number) => {
+    const action = { at: Date.now(), id, side, type: "pick" } as const;
+    const next = boardsReducer(state, action);
+    dispatch(action);
+    if (next.game.wrong && next.game.wrong !== state.game.wrong) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    } else if (next.matched.length > game.matched.length) {
+    } else if (next.game.matched.length > state.game.matched.length) {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     } else {
       void Haptics.selectionAsync();
     }
   };
 
-  const total = game.words.length;
-  const done = game.matched.length;
+  // A finished board stays up for a beat, then the next one deals.
+  const boardDone = state.game.finishedAt !== null && state.finishedAt === null;
+  useEffect(() => {
+    if (!boardDone) {
+      return;
+    }
+    const id = setTimeout(
+      () => dispatch({ at: Date.now(), type: "next-board" }),
+      BOARD_BEAT_MS
+    );
+    return () => clearTimeout(id);
+  }, [boardDone]);
 
-  return (
-    <View
-      className="bg-background flex-1"
-      style={{ paddingBottom: insets.bottom + 12, paddingTop: insets.top + 4 }}
-    >
-      <View className="h-12 flex-row items-center gap-3 px-3">
-        <IconButton
-          icon={X}
-          label="Close"
-          onPress={() => router.back()}
-          size={16}
+  const finished = state.finishedAt !== null;
+  // Once per round: the results are final when it finishes.
+  const onFinished = useEffectEvent(() =>
+    finish(state.results, (state.finishedAt ?? 0) - state.startedAt)
+  );
+  useEffect(() => {
+    if (finished) {
+      onFinished();
+    }
+  }, [finished]);
+
+  const total = boardsTotal(state);
+  const done =
+    state.results.length +
+    (state.game.finishedAt === null ? state.game.matched.length : 0);
+  const heading = state.boards[state.board]?.heading;
+
+  if (finished) {
+    const right = state.results.filter((result) => result.correct).length;
+    return (
+      <PracticeFrame
+        corner={<Timer state={state} />}
+        done={total}
+        total={total}
+      >
+        <Finished
+          again={again}
+          line={`${right} of ${total} right first time, in ${clock((state.finishedAt ?? 0) - state.startedAt)}.`}
+          recap={boardsMisses(state).map((pair) => ({
+            en: pair.gloss,
+            key: String(pair.wordId),
+            ru: pair.lemma,
+            slug: pair.slug,
+          }))}
+          title="All matched."
         />
-        <View
-          accessibilityLabel={`${done} of ${total} matched`}
-          className="flex-1 flex-row gap-1.5"
-        >
-          {game.words.map((w, index) => (
-            <View
-              className={cn(
-                "h-1.5 flex-1 rounded-full",
-                index < done ? "bg-primary" : "bg-foreground/8"
-              )}
-              key={w.id}
-            />
-          ))}
-        </View>
-        <View className="min-w-[52px] items-end pr-2">
-          {load === "ready" ? <Timer state={game} /> : null}
-        </View>
-      </View>
-
-      <View className="flex-1 gap-5 px-5 pt-4">
-        {load === "loading" ? (
-          <View className="flex-1 items-center justify-center">
-            <Spinner />
-          </View>
-        ) : null}
-        {load === "empty" ? (
-          <Notice
-            actionLabel="Back to Today"
-            onAction={() => router.back()}
-            body="Match uses words you’ve studied. A round or two of study and it’s ready."
-            title="Study a few words first"
-          />
-        ) : null}
-        {load === "locked" ? (
-          <Notice
-            actionLabel="See Premium"
-            onAction={() =>
-              router.replace({
-                params: { from: "practice" },
-                pathname: "/premium",
-              })
-            }
-            body="Match and the other practice games come with Rooted Premium. Your reviews and new words stay free."
-            title="Practice is part of Premium"
-          />
-        ) : null}
-        {load === "error" ? (
-          <Notice
-            actionLabel="Try again"
-            onAction={again}
-            body="Check your connection and try again."
-            title="Couldn’t deal a round"
-          />
-        ) : null}
-        {load === "ready" && game.finishedAt === null ? (
+      </PracticeFrame>
+    );
+  }
+  return (
+    <PracticeFrame corner={<Timer state={state} />} done={done} total={total}>
+      <ModeHeading mode={mode} />
+      <View className="-mt-2 flex-row items-baseline gap-2">
+        {heading ? (
           <>
-            <View className="gap-1">
-              <Text
-                accessibilityRole="header"
-                className="font-headword text-foreground text-[32px] leading-[48px]"
-              >
-                Match
-              </Text>
-              <Text className="text-muted-foreground font-sans text-base">
-                Tap a word, then its meaning.
-              </Text>
-            </View>
-            <Board pick={onPick} state={game} />
+            <Text className="text-muted-foreground font-sans text-[15px]">
+              Root
+            </Text>
+            <Text className="font-headword text-stress text-[22px] leading-[30px]">
+              {heading}
+            </Text>
+            <Text className="text-muted-foreground font-sans text-[15px]">
+              ·
+            </Text>
           </>
         ) : null}
-        {load === "ready" && game.finishedAt !== null ? (
-          <Finished again={again} state={game} />
-        ) : null}
+        <Text className="text-muted-foreground font-sans text-sm">
+          Board {state.board + 1} of {state.boards.length}
+        </Text>
       </View>
-    </View>
+      <Board key={state.board} pick={pick} state={state.game} />
+    </PracticeFrame>
   );
 }

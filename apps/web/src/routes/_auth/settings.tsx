@@ -1,7 +1,7 @@
 import { displayName } from "@rooted-ru/client/account/name";
 import { STUDY_OPTIONS } from "@rooted-ru/client/account/study-options";
 import type { StudyOptionKey } from "@rooted-ru/client/account/study-options";
-import { billedThrough, premiumLabel } from "@rooted-ru/client/billing/plans";
+import { premiumRow } from "@rooted-ru/client/billing/plans";
 import { roughRank } from "@rooted-ru/client/progress/charts";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Input } from "@rooted-ru/ui/components/input";
@@ -455,7 +455,7 @@ function SettingsPage() {
         <ListGroup>
           <ListRow
             chevron
-            detail={billedThrough(premium) ?? undefined}
+            detail={premiumRow(premium).detail}
             label="Rooted Premium"
             leading={
               <span className="bg-primary text-primary-foreground grid size-[30px] shrink-0 place-items-center rounded-[8px]">
@@ -464,7 +464,7 @@ function SettingsPage() {
             }
             search={{ from: "settings" }}
             to="/premium"
-            value={premiumLabel(premium)}
+            value={premiumRow(premium).value}
           />
         </ListGroup>
         <Appearance />

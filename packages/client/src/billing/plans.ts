@@ -114,3 +114,21 @@ export function premiumLabel(state?: PremiumState): string {
   });
   return state.trial ? `Trial until ${until}` : `Active until ${until}`;
 }
+
+/**
+ * The "Rooted Premium" row in Settings. Free shows the trial offer beside
+ * the label; with Premium, the status and where it's billed sit under it,
+ * where a phone has room for them.
+ */
+export function premiumRow(state?: PremiumState): {
+  detail?: string;
+  value?: string;
+} {
+  if (!state?.premium) {
+    return { value: premiumLabel(state) };
+  }
+  const billed = billedThrough(state);
+  return {
+    detail: billed ? `${premiumLabel(state)} · ${billed}` : premiumLabel(state),
+  };
+}

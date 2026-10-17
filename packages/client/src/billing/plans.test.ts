@@ -4,6 +4,7 @@ import {
   billedThrough,
   PLANS,
   premiumLabel,
+  premiumRow,
   subscribeTerms,
   trialTerms,
 } from "./plans";
@@ -79,5 +80,24 @@ describe("billedThrough", () => {
 
   it("states the terms without a trial", () => {
     expect(subscribeTerms("yearly")).toContain("£39.99 a year, starting today");
+  });
+});
+
+describe("premiumRow", () => {
+  it("offers the trial beside the label when free", () => {
+    expect(premiumRow()).toEqual({ value: "7 days free" });
+  });
+
+  it("puts status and billing under the label with Premium", () => {
+    expect(
+      premiumRow({
+        expiresAt: "2026-10-24T12:00:00Z",
+        premium: true,
+        source: "stripe",
+        trial: true,
+      })
+    ).toEqual({
+      detail: "Trial until 24 Oct · Billed through rootedrussian.com",
+    });
   });
 });

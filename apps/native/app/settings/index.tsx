@@ -1,6 +1,6 @@
 import { describeDevice } from "@rooted-ru/client/account/devices";
 import { displayName } from "@rooted-ru/client/account/name";
-import { billedThrough, premiumLabel } from "@rooted-ru/client/billing/plans";
+import { premiumRow } from "@rooted-ru/client/billing/plans";
 import { roughRank } from "@rooted-ru/client/progress/charts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { File, Paths } from "expo-file-system";
@@ -398,7 +398,7 @@ export default function Settings() {
             managed in the phone's settings. */}
         <ListRow
           chevron={!premium?.premium}
-          detail={billedThrough(premium) ?? undefined}
+          detail={premiumRow(premium).detail}
           label="Rooted Premium"
           leading={
             <View className="bg-primary size-[30px] items-center justify-center rounded-[8px]">
@@ -418,7 +418,7 @@ export default function Settings() {
                     pathname: "/premium",
                   })
           }
-          value={premiumLabel(premium)}
+          value={premiumRow(premium).value}
         />
       </ListGroup>
       <Appearance />

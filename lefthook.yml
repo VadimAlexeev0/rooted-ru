@@ -6,3 +6,16 @@ pre-commit:
       glob:
         - "**/*.{js,jsx,ts,tsx,json,jsonc,css}"
       stage_fixed: true
+
+# The CI checks, before every push: GitHub Actions minutes are not spent on
+# this repo, so a push is checked here. Turbo's cache skips unchanged
+# packages. Skip once with `git push --no-verify` or LEFTHOOK=0.
+pre-push:
+  piped: true
+  jobs:
+    - name: check
+      run: pnpm check
+    - name: check-types
+      run: pnpm check-types --concurrency=2
+    - name: test
+      run: pnpm test --concurrency=2

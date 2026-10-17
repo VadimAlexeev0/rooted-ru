@@ -28,11 +28,22 @@ import { orpc } from "@/utils/orpc";
 
 const PAGE_SIZE = 50;
 const FLAG_STATUSES = ["open", "fixed", "dismissed"] as const;
+/** The server's triage order (packages/api/src/ai/flags.ts). */
+const FLAG_KINDS = [
+  "stress",
+  "gender",
+  "aspect",
+  "homograph",
+  "refused",
+  "sense",
+  "other",
+] as const;
 
 export const Route = createFileRoute("/_auth/admin/ai")({
   component: AiPipeline,
   validateSearch: z.object({
     flags: z.enum(FLAG_STATUSES).optional(),
+    kind: z.enum(FLAG_KINDS).optional(),
     page: z.number().int().min(0).optional(),
   }),
 });
@@ -454,9 +465,10 @@ function Flags() {
   const queryClient = useQueryClient();
   const page = search.page ?? 0;
   const status = search.flags ?? "open";
+  const { kind } = search;
   const { data } = useQuery({
     ...orpc.admin.ai.flags.list.queryOptions({
-      input: { page, pageSize: PAGE_SIZE, status },
+      input: { kind, page, pageSize: PAGE_SIZE, status },
     }),
     placeholderData: keepPreviousData,
   });
@@ -468,28 +480,59 @@ function Flags() {
     })
   );
   const rows = data?.rows ?? [];
+  const counts = new Map(data?.kinds.map((row) => [row.kind, row.total]));
+  const all = data?.kinds.reduce((sum, row) => sum + row.total, 0);
   return (
     <section className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-medium">
           Flags{data ? ` (${data.total})` : ""}
         </h2>
-        <Select
-          aria-label="Flag status"
-          className="w-40"
-          onChange={(event) =>
-            navigate({
-              search: {
-                flags: event.target.value as (typeof FLAG_STATUSES)[number],
-              },
-            })
-          }
-          value={status}
-        >
-          <option value="open">Open</option>
-          <option value="fixed">Fixed</option>
-          <option value="dismissed">Dismissed</option>
-        </Select>
+        <div className="flex gap-2">
+          <Select
+            aria-label="Flag kind"
+            className="w-48"
+            onChange={(event) =>
+              navigate({
+                search: (prev) => ({
+                  ...prev,
+                  kind: (event.target.value || undefined) as
+                    | (typeof FLAG_KINDS)[number]
+                    | undefined,
+                  page: undefined,
+                }),
+              })
+            }
+            value={kind ?? ""}
+          >
+            <option value="">
+              All kinds{all === undefined ? "" : ` (${all})`}
+            </option>
+            {FLAG_KINDS.map((option) => (
+              <option key={option} value={option}>
+                {FLAG_LABELS[option]} ({counts.get(option) ?? 0})
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="Flag status"
+            className="w-40"
+            onChange={(event) =>
+              navigate({
+                search: (prev) => ({
+                  ...prev,
+                  flags: event.target.value as (typeof FLAG_STATUSES)[number],
+                  page: undefined,
+                }),
+              })
+            }
+            value={status}
+          >
+            <option value="open">Open</option>
+            <option value="fixed">Fixed</option>
+            <option value="dismissed">Dismissed</option>
+          </Select>
+        </div>
       </div>
       {rows.length === 0 && data ? (
         <p className="text-muted-foreground text-sm">

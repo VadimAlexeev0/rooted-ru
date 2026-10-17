@@ -34,6 +34,7 @@ SEED = Path(__file__).resolve().parent.parent
 CACHE = SEED / ".cache"
 OUT = SEED / "build" / "content.json"
 LEMMAS = SEED / "data" / "lemma-frequency.tsv"
+CORRECTIONS = SEED / "data" / "corrections.tsv"
 
 STRESS = "́"
 GRAVE = "̀"
@@ -785,6 +786,45 @@ def resolve_relations(words: list[dict]) -> None:
 					other["relations"].sort(key=lambda l: (l["kind"], l["word"]))
 
 
+def apply_corrections(words: list[dict]) -> Counter:
+	"""Hand-checked fixes from data/corrections.tsv, applied last so they win."""
+	by_lemma = {(w["lemma"], w["pos"]): w for w in words}
+	by_spelling = defaultdict(list)
+	for word in words:
+		if word["pos"] == "verb":
+			by_spelling[word["lemma"]].append(word)
+	applied: Counter = Counter()
+
+	def link(word: dict, other: dict, on: bool) -> None:
+		for a, b in ((word, other), (other, word)):
+			edge = {"kind": "aspect_partner", "word": b["key"]}
+			if on and edge not in a["relations"]:
+				a["relations"].append(edge)
+				a["relations"].sort(key=lambda l: (l["kind"], l["word"]))
+			elif not on and edge in a["relations"]:
+				a["relations"].remove(edge)
+
+	for line in CORRECTIONS.read_text(encoding="utf-8").splitlines():
+		if not line.strip() or line.startswith("#"):
+			continue
+		lemma, pos, fix, value, _why = line.split("\t")
+		word = by_lemma.get((nfc(lemma.replace("'", STRESS)), pos))
+		if word is None:
+			applied["not imported"] += 1
+			continue
+		if fix in ("gender", "aspect"):
+			word[fix] = value
+		else:
+			others = by_spelling.get(nfc(value.replace("'", STRESS)), [])
+			if not others:
+				applied["partner not imported"] += 1
+				continue
+			for other in others:
+				link(word, other, on=fix == "pair")
+		applied[fix] += 1
+	return applied
+
+
 # ---------------------------------------------------------------------------
 # Russian Wiktionary roots
 
@@ -1191,6 +1231,8 @@ def main() -> None:
 		del word["headGenders"], word["headPlural"]
 	log("  " + ", ".join(f"{n} {what}" for what, n in sorted(filled.items())))
 	resolve_relations(words)
+	corrected = apply_corrections(words)
+	log("  corrections: " + ", ".join(f"{n} {what}" for what, n in sorted(corrected.items())))
 	roots = read_roots(words)
 	sentences = read_sentences(words, lemmas, stressed_forms)
 	for word in words:

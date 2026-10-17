@@ -1,8 +1,8 @@
 import type { Database } from "@rooted-ru/db";
 import { wordFlag } from "@rooted-ru/db/schema/ai";
-import type { WORD_FLAG_STATUSES } from "@rooted-ru/db/schema/ai";
+import type { WORD_FLAG_STATUSES, WordFlagKind } from "@rooted-ru/db/schema/ai";
 import { word } from "@rooted-ru/db/schema/content";
-import { count, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 
 import { glossOf } from "../gloss";
 
@@ -11,11 +11,43 @@ import { glossOf } from "../gloss";
 
 export type FlagStatus = (typeof WORD_FLAG_STATUSES)[number];
 
+/**
+ * Triage order: what a learner would study wrong (stress, gender, aspect)
+ * before what they'd only miss (senses, everything else).
+ */
+export const FLAG_PRIORITY: readonly WordFlagKind[] = [
+  "stress",
+  "gender",
+  "aspect",
+  "homograph",
+  "refused",
+  "sense",
+  "other",
+];
+
+const priority = sql`case ${wordFlag.kind} ${sql.join(
+  FLAG_PRIORITY.map((kind, at) => sql`when ${kind} then ${at}`),
+  sql` `
+)} else ${FLAG_PRIORITY.length} end`;
+
+/**
+ * Flags with one status, optionally of one kind: the most harmful kinds
+ * first, then the most common words, which learners meet soonest.
+ */
 export async function listFlags(
   db: Database,
-  input: { status: FlagStatus; page: number; pageSize: number }
+  input: {
+    status: FlagStatus;
+    kind?: WordFlagKind;
+    page: number;
+    pageSize: number;
+  }
 ) {
-  const [rows, [total]] = await db.batch([
+  const where = and(
+    eq(wordFlag.status, input.status),
+    input.kind ? eq(wordFlag.kind, input.kind) : undefined
+  );
+  const [rows, [total], kinds] = await db.batch([
     db
       .select({
         createdAt: wordFlag.createdAt,
@@ -32,16 +64,23 @@ export async function listFlags(
       })
       .from(wordFlag)
       .innerJoin(word, eq(word.id, wordFlag.wordId))
-      .where(eq(wordFlag.status, input.status))
-      .orderBy(desc(wordFlag.createdAt), desc(wordFlag.id))
+      .where(where)
+      .orderBy(
+        priority,
+        sql`${word.frequencyRank} is null`,
+        asc(word.frequencyRank),
+        desc(wordFlag.id)
+      )
       .limit(input.pageSize)
       .offset(input.page * input.pageSize),
+    db.select({ total: count() }).from(wordFlag).where(where),
     db
-      .select({ total: count() })
+      .select({ kind: wordFlag.kind, total: count() })
       .from(wordFlag)
-      .where(eq(wordFlag.status, input.status)),
+      .where(eq(wordFlag.status, input.status))
+      .groupBy(wordFlag.kind),
   ]);
-  return { rows, total: total?.total ?? 0 };
+  return { kinds, rows, total: total?.total ?? 0 };
 }
 
 /** Marks a flag fixed or dismissed, or reopens it. */

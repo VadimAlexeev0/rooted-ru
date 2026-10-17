@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import { ASPECTS, GENDERS, PARTS_OF_SPEECH } from "@rooted-ru/content";
-import { WORD_FLAG_STATUSES } from "@rooted-ru/db/schema/ai";
+import { WORD_FLAG_KINDS, WORD_FLAG_STATUSES } from "@rooted-ru/db/schema/ai";
 import { REVIEW_STATES } from "@rooted-ru/db/schema/content";
 import { REPORT_STATUSES } from "@rooted-ru/db/schema/study";
 import { z } from "zod";
@@ -166,6 +166,7 @@ export const adminRouter = {
         .input(
           z.object({
             ...page,
+            kind: z.enum(WORD_FLAG_KINDS).optional(),
             status: z.enum(WORD_FLAG_STATUSES).default("open"),
           })
         )

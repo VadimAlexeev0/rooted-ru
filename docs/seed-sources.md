@@ -26,7 +26,7 @@ From the plan (§4 Word detail, Search, Study):
 | Source | What it is | Licence | Commercial | Verdict |
 |---|---|---|---|---|
 | [wordfreq](https://github.com/rspeer/wordfreq) `ru` large list | Word-form frequencies blended from Wikipedia, OpenSubtitles 2018, news, Google Books, Twitter. Frozen at ~2021 (project sunset), which is fine for core vocabulary. On GitHub, so it can be pinned to a commit. | Data CC BY-SA 4.0, code Apache 2.0 | Yes, with attribution + share-alike | **Recommended** |
-| [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) `ru` 2018 | Word-form counts from OpenSubtitles 2018 only. Good spoken-register signal. | CC BY-SA 4.0 | Yes | Optional cross-check for spoken words |
+| [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) `ru` 2018 | Word-form counts from OpenSubtitles 2018 only. Good spoken-register signal. | CC BY-SA 4.0 | Yes | Spoken half of the ranking (since 17 Oct 2026) |
 | Leipzig Corpora Collection (Russian news/web/wiki) | Corpora with word lists and sentences. | Downloads stated as CC BY | Yes | Fallback; site blocks automated fetching, so harder to script |
 | OpenRussian's own rank | Rank field in the OpenRussian dump. Provenance of the rank isn't documented. | CC BY-SA (version not stated) | Yes | Not as a primary rank |
 | Lyashevskaya & Sharoff 2009 / Sharoff Routledge frequency dictionary / Russian National Corpus lists | The best lemma-level lists academically. | No open licence (book copyright, RNC terms) | **No** | Avoid |
@@ -80,7 +80,7 @@ The cost is that the wiktextract JSON is large (about 1 GB for Russian) and need
 
 Using CC BY-SA data in a paid app is allowed. In practice:
 
-- An in-app **Sources & licences** screen credits Wiktionary contributors, Tatoeba, wordfreq and OpenCorpora, with licence links.
+- An in-app **Sources & licences** screen credits Wiktionary contributors, Tatoeba, wordfreq, OpenSubtitles (FrequencyWords), OpenRussian and OpenCorpora, with licence links.
 - The **dictionary content we derive** from SA sources (forms, glosses we keep from Wiktionary) is itself CC BY-SA, so anyone could reuse that part of our database. Our code, design, scheduling and learner data are unaffected.
 - Content **we write ourselves** (editor-written glosses, M9 sentences, curated sets, notes) stays ours. The schema should record a `source` and `licence` on each sense, form set and sentence so this line stays clear and attribution can be generated.
 - Tatoeba is CC BY without share-alike: attribution per sentence (author + id) is enough.
@@ -89,11 +89,36 @@ Using CC BY-SA data in a paid app is allowed. In practice:
 
 1. **Accept CC BY-SA data** with the attribution screen and the per-row `source`/`licence` field. *Recommended: yes.* The only no-SA route is writing every gloss and form table ourselves.
 2. **Dictionary core:** English Wiktionary via wiktextract (*recommended*) or OpenRussian exports.
-3. **Frequency:** wordfreq `ru`, lemmatised with pymorphy3 (*recommended*), with OpenSubtitles counts as an optional spoken-register check.
+3. **Frequency:** wordfreq `ru`, lemmatised with pymorphy3 (*recommended*), with OpenSubtitles counts as an optional spoken-register check. Since 17 Oct 2026 the two are blended evenly (see the seed quality pass).
 4. **Sentences:** Wiktionary examples + filtered Tatoeba pairs now, M9-written sentences later (*recommended*).
 5. **How inputs are pinned.** Kaikki and Tatoeba replace their files weekly, so a URL plus checksum breaks within days. *Recommended:* the fetch script downloads once, we keep that snapshot in an R2 bucket we own, and the repo commits the manifest (URL, date, SHA-256) plus small derived files (the top-N lemma list). Large raw dumps are never committed to git.
 6. **Seed size for MVP:** top 5,000 lemmas, with all forms for those only (*recommended*); larger later.
 7. **Roots:** Russian Wiktionary morpheme breakdowns and root-family tables, with English Wiktionary etymology as fallback (added 10 Oct after the P0 design made root linking a headline feature).
+
+### Seed quality pass (17 Oct 2026)
+
+The first seed was never checked for quality. Decided with Vadim:
+- seed quality first, then the one full AI enrichment run;
+- keep about 5,000 words;
+- ship only commercially usable licences, with non-commercial data used only to check;
+- rank on a blend of spoken and written frequency, splitting homographs;
+- import mat and vulgar words, tagged by register;
+- import places, but not people's names or brands.
+
+What changed:
+- **Spoken half.** The OpenSubtitles list became the spoken half of the ranking.
+- **Context-weighted lemmas.** The pymorphy3 split of each word form is now weighted by spaCy tags on Tatoeba (`ru_core_news_sm`, MIT; used at build time only).
+- **OpenRussian** (CC BY-SA 4.0) was added. It decides between homographs, and it supplies gender, animacy and aspect where Wiktionary's head line doesn't give them.
+- **Tatoeba sentences** are limited to self-declared native speakers.
+- **Gold set.** A hand-checked set of about 200 words is scored on every build (`seed/scripts/report.py`).
+- **RNC as a check only.** The Lyashevskaya & Sharoff RNC list remains "avoid" for shipping; it is used only as an optional local coverage check in that report.
+- **Lemma fixes found by that check.**
+  - Superlatives count as their own headwords (лу́чший, ху́дший, ближа́йший), not under хоро́ший.
+  - Plural-only nouns keep their frequency (часы́, вы́боры), even though the tagger lemmatises them to the singular.
+  - Old OpenCorpora spellings map to the dictionary headword (счастие → сча́стье, основный → основно́й).
+  - An adverb and a predicative spelled and stressed alike form one card (гро́мко).
+  - A "dated" label is ignored on words that are common in film and TV dialogue (ина́че).
+- **Aspect partners** come in with their verb only from rank 8,000 or higher, so that they don't push common words out of the budget.
 
 ## 6. Keeping Wiktionary's long tail out
 

@@ -2,8 +2,8 @@
 # Puts seed/build/content.json in place, building it only when its inputs
 # changed. The build reads the pinned snapshots with build_content.py, which
 # takes a few minutes; its output is cached in R2 under a key derived from
-# every input (the manifest with the snapshot checksums, the build script, the
-# lemma list and the Python requirements), so a later run with the same inputs
+# every input (the manifest with the snapshot checksums, the build scripts, the
+# lemma list, the form tags and the Python requirements), so a later run with the same inputs
 # downloads the result instead.
 #
 #   SEED_BUCKET=rooted-ru-seed seed/scripts/content.sh [--publish]
@@ -20,7 +20,7 @@ set -euo pipefail
 seed="$(cd "$(dirname "$0")/.." && pwd)"
 : "${SEED_BUCKET:?set SEED_BUCKET to the R2 bucket that holds seed snapshots}"
 
-key=$(cd "$seed" && cat sources.json scripts/build_content.py requirements.txt data/lemma-frequency.tsv | sha256sum | cut -c1-32)
+key=$(cd "$seed" && cat sources.json scripts/build_content.py scripts/build_lemma_frequency.py requirements.txt data/lemma-frequency.tsv data/form-tags.tsv | sha256sum | cut -c1-32)
 snapshots=pull
 cached_only=
 case "${1:-}" in

@@ -23,6 +23,7 @@ Standard library only, so it runs with any Python 3.11+:
 
 import argparse
 import bz2
+import csv
 import datetime
 import gzip
 import hashlib
@@ -34,6 +35,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -152,7 +154,33 @@ def filter_ru_pages(src: Path, dest: Path) -> None:
 	print(f"  kept {kept} pages", file=sys.stderr)
 
 
-TRANSFORMS = {"filter-lang-ru": filter_lang_ru, "filter-ru-pages": filter_ru_pages}
+OPENRUSSIAN_FILES = ("nouns", "verbs", "adjectives", "others")
+
+
+def openrussian_jsonl(src: Path, dest: Path) -> None:
+	"""The four OpenRussian CSVs from a GitHub tarball, as JSON lines.
+
+	Each line is one CSV row as an object, plus `kind` (the file) and `rank`
+	(its row number: the files are in OpenRussian's frequency order, with
+	unranked words at the end). Codeload tarballs aren't byte-stable, so the
+	pinned snapshot is this re-encoding of their contents.
+	"""
+	kept = 0
+	raw, out = gzip_writer(dest)
+	with tarfile.open(src, "r:gz") as tar, raw, out:
+		members = {Path(m.name).stem: m for m in tar.getmembers() if m.name.endswith(".csv")}
+		for kind in OPENRUSSIAN_FILES:
+			with tar.extractfile(members[kind]) as f:
+				rows = csv.DictReader(io.TextIOWrapper(f, encoding="utf-8", newline=""), delimiter="\t")
+				for rank, row in enumerate(rows, start=1):
+					# A few rows have stray extra columns, which DictReader keys as None.
+					fields = {k: v for k, v in row.items() if k is not None}
+					out.write(json.dumps({"kind": kind, "rank": rank, **fields}, ensure_ascii=False, sort_keys=True) + "\n")
+					kept += 1
+	print(f"  kept {kept} rows", file=sys.stderr)
+
+
+TRANSFORMS = {"filter-lang-ru": filter_lang_ru, "filter-ru-pages": filter_ru_pages, "openrussian-jsonl": openrussian_jsonl}
 
 
 def snapshot_key(source: dict) -> str:

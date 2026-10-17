@@ -38,6 +38,9 @@ OUT = SEED / "build" / "report.md"
 STRESS = "́"
 VOWELS = "аеёиоуыэюя"
 GOLD_MIN = 0.95
+# One-syllable words that take the stress of the word after them (бок о́ бок),
+# as in build_content.py.
+PROCLITICS = {"без", "в", "во", "до", "за", "из", "к", "ко", "на", "над", "не", "о", "об", "от", "по", "под", "при", "про", "с", "со", "у", "через"}
 EXAMPLES = 15
 
 FORM_SLOTS = {
@@ -187,9 +190,13 @@ def defects(doc: dict, morph) -> dict[str, list[str]]:
 				issues["sense: romanisation in gloss"].append(f"{tag}: {s['gloss']}")
 		if not sentences_of.get(w["key"]) and not w["examples"]:
 			issues["sentences: none"].append(tag)
-		for s in sentences_of.get(w["key"], []):
+		for s in sentences_of.get(w["key"], []) + w["examples"]:
 			for t in re.findall(r"[а-яёА-ЯЁ́]+(?:-[а-яёА-ЯЁ́]+)*", s["ru"]):
-				if syllables(t) == 1 and STRESS in t and fold(t) not in {"за", "на", "по", "не", "из", "до", "от", "под", "без", "при"}:
+				if any(part.count(STRESS) > 1 for part in t.split("-")):
+					issues["sentence: more than one stress mark in a word"].append(f"{tag}: {s['ru']}")
+					break
+			for t in re.findall(r"[а-яёА-ЯЁ́]+(?:-[а-яёА-ЯЁ́]+)*", s["ru"]):
+				if syllables(t) == 1 and STRESS in t and fold(t) not in PROCLITICS:
 					issues["sentence: stress mark on one syllable"].append(f"{tag}: {s['ru']}")
 					break
 	return issues

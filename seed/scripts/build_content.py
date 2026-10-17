@@ -94,6 +94,8 @@ SENSE_LABELS = {
 	"proscribed",
 }
 # Form tags that are table metadata or spellings we don't show.
+# wiktextract's own markers, not grammar.
+NOISE_FORM_TAGS = {"error-unrecognized-form"}
 SKIP_FORM_TAGS = {
 	"canonical",
 	"romanization",
@@ -268,6 +270,21 @@ def degree_headword(entry: dict, tags: set[str]) -> bool:
 	return bool(tags & {"comparative", "superlative"}) and any(t.get("name") == "ru-adj" for t in entry.get("head_templates", []))
 
 
+def spilled_labels(senses: list[dict]) -> set[str]:
+	"""Labels wiktextract put on every sense of an entry that no gloss shows.
+
+	челове́к has "poetic" on all its senses and хвати́ть "colloquial" on all
+	of them, "to suffice" included: a label from a note or a neighbouring
+	line, not one Wiktionary gives the senses. A real label shows in the
+	sense's raw gloss, "(vulgar) dick".
+	"""
+	if len(senses) < 2:
+		return set()
+	shared = set.intersection(*(set(s.get("tags", [])) & SENSE_LABELS for s in senses))
+	shown = " ".join(g for s in senses for g in s.get("raw_glosses", [])).lower()
+	return {label for label in shared if label.split("-")[-1][:5] not in shown}
+
+
 def usable_senses(entry: dict) -> list[dict]:
 	senses = []
 	for sense in entry.get("senses", []):
@@ -343,6 +360,10 @@ def entry_forms(entry: dict) -> tuple[list[dict], dict[str, list[str]]]:
 					head.append((first, ["comparative"]))
 	forms, seen = [], {}
 	for text, tags in table + head:
+		tags = [t for t in tags if t not in NOISE_FORM_TAGS]
+		# Tables repeat the past plural under each gender (зна́ли); it has none.
+		if "past" in tags and "plural" in tags:
+			tags = [t for t in tags if t not in {"masculine", "feminine", "neuter"}]
 		text = unstress_monosyllables(FOOTNOTE.sub("", text))
 		# * and ⟐ mark hypothetical forms (plurals of воздух, мясо).
 		if "*" in text or "⟐" in text or PRE_REFORM.search(text) or "vocative" in tags:
@@ -453,10 +474,11 @@ def build_word(entries: list[dict]) -> dict | None:
 	ipa = None
 	for entry in entries:
 		entry_senses = usable_senses(entry)
+		spilled = spilled_labels(entry_senses)
 		for sense in entry_senses:
 			if len(senses) >= MAX_SENSES:
 				break
-			labels = sorted(set(sense.get("tags", [])) & SENSE_LABELS)
+			labels = sorted((set(sense.get("tags", [])) & SENSE_LABELS) - spilled)
 			position = len(senses)
 			senses.append({"gloss": clean_gloss(sense["glosses"][-1]), "labels": labels})
 			for example in sense.get("examples", []):
@@ -1081,6 +1103,11 @@ def restore_yo(token: str, stressed_forms: dict) -> str:
 	return token[:i] + ("Ё" if token[i].isupper() else "ё") + token[i + 1 :]
 
 
+# A word with any stress marks it already has (Wiktionary's examples are
+# marked; Tatoeba's aren't).
+MARKED_WORD = re.compile(r"[а-яёА-ЯЁ][а-яёА-ЯЁ\u0301\u0300]*(?:-[а-яёА-ЯЁ][а-яёА-ЯЁ\u0301\u0300]*)*")
+
+
 def stress_text(text: str, stressed_forms: dict) -> str:
 	"""Mark stress on each word whose stress Wiktionary gives unambiguously.
 
@@ -1088,7 +1115,7 @@ def stress_text(text: str, stressed_forms: dict) -> str:
 	marks from one-syllable words (ве́сь), except a preposition or не that
 	takes the stress of an unmarked word after it (за́ городом).
 	"""
-	tokens = list(CYRILLIC_WORD.finditer(text))
+	tokens = list(MARKED_WORD.finditer(text))
 	out, last = [], 0
 	for i, match in enumerate(tokens):
 		token = match.group(0)

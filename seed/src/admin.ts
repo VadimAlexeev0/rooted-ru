@@ -23,7 +23,7 @@ if (!(values.database && values.email)) {
 const database = await findDatabase(values.database);
 const [result] = await run(
   database,
-  "UPDATE user SET role = ?, updated_at = ? WHERE email = ? AND is_anonymous = 0",
+  "UPDATE user SET role = ?, updated_at = ? WHERE email = ?",
   [values.revoke ? "user" : "admin", Date.now(), values.email.toLowerCase()]
 );
 if (!result?.meta.changes) {

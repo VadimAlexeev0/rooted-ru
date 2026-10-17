@@ -3,6 +3,8 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 
+import { PUBLIC_PAGES } from "./src/lib/public-pages";
+import { SITE_URL } from "./src/lib/site";
 import { staticPageHeaders } from "./static-headers";
 
 export default defineConfig(({ mode }) => {
@@ -14,10 +16,17 @@ export default defineConfig(({ mode }) => {
     plugins: [
       tailwindcss(),
       tanstackStart({
-        // Pages that are the same for everyone are rendered at build time
-        // and served as static files. The app itself (/_auth) renders in
-        // the browser; the other public pages are rendered per request.
-        pages: [{ path: "/" }, { path: "/privacy" }, { path: "/terms" }],
+        // Public pages that are the same for everyone are rendered at build
+        // time and served as static files, and every public page goes in
+        // sitemap.xml. The app itself (/_auth) renders in the browser.
+        pages: [
+          ...PUBLIC_PAGES.map((page) => ({
+            path: page.path,
+            prerender: { enabled: page.prerender },
+            sitemap: { lastmod: page.updated },
+          })),
+          { path: "/llms.txt", sitemap: { exclude: true } },
+        ],
         prerender: {
           autoStaticPathsDiscovery: false,
           // privacy.html, served at /privacy without a trailing slash.
@@ -25,6 +34,7 @@ export default defineConfig(({ mode }) => {
           crawlLinks: false,
           enabled: true,
         },
+        sitemap: { host: SITE_URL },
       }),
       viteReact(),
       staticPageHeaders(env),

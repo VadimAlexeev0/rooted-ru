@@ -311,7 +311,7 @@ Not learner-facing, so it uses the same tokens with a denser layout and the defa
 | Search, word detail, audio | Yes | Yes |
 | Explore sets | 3 starter sets | All |
 | Practice modes, typing, listening | No | Yes |
-| Price | | Vadim to set; 7-day free trial |
+| Price | Free | £4.99 a month or £39.99 a year; 7-day free trial |
 
 Studying itself is free: sessions, reviews, new words, search and word detail. Premium pays for extras on top.
 

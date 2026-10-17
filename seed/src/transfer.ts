@@ -152,6 +152,18 @@ console.error(
 console.error(
   `matched ${maps.words.size}/${fromWords.size} words and ${maps.sentences.size}/${fromSentences.size} sentences by key`
 );
+// An id the source doesn't have either (a model answering with word 0) never
+// applied there; it stays as it is and fails to apply the same way here.
+for (const id of missing.words) {
+  if (!fromWords.has(id)) {
+    missing.words.delete(id);
+  }
+}
+for (const id of missing.sentences) {
+  if (!fromSentences.has(id)) {
+    missing.sentences.delete(id);
+  }
+}
 if (missing.words.size > 0 || missing.sentences.size > 0) {
   const sample = [...missing.words]
     .slice(0, 10)

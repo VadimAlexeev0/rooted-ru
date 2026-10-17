@@ -486,7 +486,9 @@ const enrichmentValues = (output: Checked) => ({
   glosses: output.glosses,
   government: output.government,
   hiddenSentenceIds: output.hiddenSentenceIds,
+  register: output.register,
   senseRanks: output.senseRanks,
+  situations: output.situations,
   themes: output.themes,
   usageNote: output.usageNote,
 });

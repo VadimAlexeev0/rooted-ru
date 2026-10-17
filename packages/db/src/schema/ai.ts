@@ -132,6 +132,8 @@ export const wordEnrichment = sqliteTable(
       .$type<number[]>()
       .notNull(),
     id: integer("id").primaryKey({ autoIncrement: true }),
+    /** Register of the core sense, from REGISTERS: "neutral", "vulgar", "mat"… */
+    register: text("register"),
     revertedAt: integer("reverted_at", { mode: "timestamp_ms" }),
     runId: integer("run_id")
       .notNull()
@@ -141,6 +143,11 @@ export const wordEnrichment = sqliteTable(
       .$type<Record<string, "core" | "useful" | "rare">>()
       .notNull()
       .default({}),
+    /** Everyday situation slugs from SITUATIONS in packages/api/src/ai/prompt.ts. */
+    situations: text("situations", { mode: "json" })
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     /** Topic slugs from THEMES in packages/api/src/ai/prompt.ts. */
     themes: text("themes", { mode: "json" })
       .$type<string[]>()

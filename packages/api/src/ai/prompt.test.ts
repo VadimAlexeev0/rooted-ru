@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_NOTE, enrichMessage, parseEnrichment } from "./prompt";
+import {
+  MAX_NOTE,
+  enrichMessage,
+  fixLookalikes,
+  parseEnrichment,
+} from "./prompt";
 import type { EnrichInput } from "./prompt";
 
 const zamok: EnrichInput = {
@@ -95,7 +100,9 @@ describe("enrichment prompt", () => {
       glosses: { "0": "a lock" },
       government: [],
       hiddenSentenceIds: [70],
+      register: null,
       senseRanks: {},
+      situations: [],
       themes: [],
       usageNote: "Takes на: закры́ть на замо́к.",
       wordId: 7,
@@ -112,6 +119,8 @@ describe("enrichment prompt", () => {
           collocations: [
             { en: "to lock", ru: "закры́ть на замо́к" },
             { en: "", ru: "пусто́й" },
+            { en: "without a lock", ru: "без замка́" },
+            { en: "a strong door", ru: "кре́пкая дверь" },
           ],
           confusables: [
             { lemma: "за́мок", note: "за́мок is a castle." },
@@ -127,6 +136,8 @@ describe("enrichment prompt", () => {
           government: ["замо́к от чего́ (+ genitive)"],
           hide_sentences: [],
           id: 7,
+          register: "neutral",
+          situations: ["housing", "nowhere"],
           themes: ["home", "home", "not-a-theme"],
           usage_note: null,
         },
@@ -135,12 +146,18 @@ describe("enrichment prompt", () => {
     );
     expect(out).toMatchObject({
       cefr: "B1",
-      collocations: [{ en: "to lock", ru: "закры́ть на замо́к" }],
+      // The last one doesn't contain the word.
+      collocations: [
+        { en: "to lock", ru: "закры́ть на замо́к" },
+        { en: "without a lock", ru: "без замка́" },
+      ],
       confusables: [{ lemma: "за́мок", note: "за́мок is a castle." }],
       draftSentence: { en: "The lock is new.", ru: "Замо́к но́вый." },
       emoji: "🔒",
       government: ["замо́к от чего́ (+ genitive)"],
+      register: "neutral",
       senseRanks: { "0": "core" },
+      situations: ["housing"],
       themes: ["home"],
     });
   });
@@ -212,5 +229,12 @@ describe("enrichment prompt", () => {
   it("returns nothing for broken JSON or unknown words", () => {
     expect(parseEnrichment("{", [zamok])).toEqual([]);
     expect(parseEnrichment(answer([{ id: 8 }]), [zamok])).toEqual([]);
+  });
+
+  it("swaps Latin look-alikes for Cyrillic in Russian words only", () => {
+    expect(fixLookalikes("вставáть and a coat")).toBe(
+      "встава\u0301ть and a coat"
+    );
+    expect(fixLookalikes("тeкст")).toBe("текст");
   });
 });

@@ -71,3 +71,59 @@ export const appJsonLd = jsonLd({
   publisher: { "@id": ORGANIZATION_ID },
   url: `${SITE_URL}/`,
 });
+
+/** Who writes the marketing pages. */
+export const AUTHOR = {
+  "@type": "Person",
+  jobTitle: "Founder",
+  name: "Vadim Alexeev",
+  worksFor: { "@id": ORGANIZATION_ID },
+};
+
+/** A marketing page as an article, with its author and dates. */
+export function articleJsonLd({
+  description,
+  image,
+  modified,
+  published,
+  title,
+  url,
+}: {
+  description: string;
+  image: string;
+  modified: string;
+  published: string;
+  title: string;
+  url: string;
+}) {
+  return jsonLd({
+    "@type": "Article",
+    author: AUTHOR,
+    dateModified: modified,
+    datePublished: published,
+    description,
+    headline: title,
+    image,
+    inLanguage: "en",
+    mainEntityOfPage: url,
+    publisher: { "@id": ORGANIZATION_ID },
+  });
+}
+
+export interface FaqItem {
+  question: string;
+  /** Plain-text paragraphs. */
+  answer: string[];
+}
+
+/** FAQPage data for `marketingHead`'s `structuredData`. */
+export function faqPageData(items: readonly FaqItem[]) {
+  return {
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      acceptedAnswer: { "@type": "Answer", text: item.answer.join(" ") },
+      name: item.question,
+    })),
+  };
+}

@@ -20,7 +20,7 @@ set -euo pipefail
 seed="$(cd "$(dirname "$0")/.." && pwd)"
 : "${SEED_BUCKET:?set SEED_BUCKET to the R2 bucket that holds seed snapshots}"
 
-key=$(cd "$seed" && cat sources.json scripts/build_content.py scripts/build_lemma_frequency.py requirements.txt data/lemma-frequency.tsv data/form-tags.tsv | sha256sum | cut -c1-32)
+key=$(cd "$seed" && cat sources.json scripts/build_content.py scripts/build_lemma_frequency.py requirements.txt data/lemma-frequency.tsv data/form-tags.tsv data/corrections.tsv | sha256sum | cut -c1-32)
 snapshots=pull
 cached_only=
 case "${1:-}" in

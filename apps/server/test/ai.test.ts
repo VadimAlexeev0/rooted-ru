@@ -527,4 +527,49 @@ describe("AI pipeline", () => {
     expect(flag).toMatchObject({ kind: "refused" });
     expect(flag?.note).toContain("general_harms");
   });
+
+  it("lists flags worst kind first, most common word first, by kind", async () => {
+    await env.DB.prepare("delete from word_flag").run();
+    const kniga = await wordId("kniga");
+    const zamok = await wordId("zamok");
+    const insert = env.DB.prepare(
+      "insert into word_flag (word_id, kind, note) values (?, ?, 'test')"
+    );
+    await env.DB.batch([
+      insert.bind(kniga, "sense"),
+      insert.bind(zamok, "stress"),
+      insert.bind(kniga, "stress"),
+    ]);
+    const ranks = await env.DB.prepare(
+      "select id from word where id in (?, ?) order by frequency_rank is null, frequency_rank"
+    )
+      .bind(kniga, zamok)
+      .all<{ id: number }>();
+    const commoner = ranks.results[0]?.id;
+
+    interface Listed {
+      kinds: { kind: string; total: number }[];
+      rows: { kind: string; wordId: number }[];
+      total: number;
+    }
+    const all = await call<Listed>(admin, "admin/ai/flags/list", {});
+    expect(all.rows.map((row) => row.kind)).toEqual([
+      "stress",
+      "stress",
+      "sense",
+    ]);
+    expect(all.rows[0]?.wordId).toBe(commoner);
+    expect(all.kinds).toEqual(
+      expect.arrayContaining([
+        { kind: "sense", total: 1 },
+        { kind: "stress", total: 2 },
+      ])
+    );
+
+    const senses = await call<Listed>(admin, "admin/ai/flags/list", {
+      kind: "sense",
+    });
+    expect(senses.total).toBe(1);
+    expect(senses.rows).toMatchObject([{ kind: "sense", wordId: kniga }]);
+  });
 });

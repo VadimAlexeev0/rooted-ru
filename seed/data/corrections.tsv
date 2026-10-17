@@ -1,0 +1,24 @@
+# Hand-checked fixes to headword facts the sources get wrong. scripts/build_content.py
+# applies them after every other step, so they survive any rebuild.
+# Stress: an apostrophe after the stressed vowel (кни'га); one-syllable words and ё words have none.
+# fix: gender (masculine/feminine/neuter/common), aspect (imperfective/perfective/biaspectual),
+#   unpair (not aspect partners, either way), pair (aspect partners, both ways, when both are imported).
+# lemma	pos	fix	value	why
+блядь	noun	gender	feminine	declines as a feminine noun (бля́ди, блядью); Wiktionary's head line misleads
+полчаса'	noun	gender	masculine	полчаса́ is masculine (прошёл полчаса́)
+узна'ть	verb	unpair	знать	знать is its own verb; узна́ть pairs with узнава́ть
+сесть	verb	unpair	сиде'ть	сесть pairs with сади́ться; сиде́ть is a state, paired with посиде́ть
+лечь	verb	unpair	лежа'ть	лечь pairs with ложи́ться; лежа́ть is a state
+наноси'ть	verb	unpair	носи'ть	наноси́ть pairs with нанести́; носи́ть is a separate verb
+покида'ть	verb	unpair	кида'ть	покида́ть pairs with поки́нуть; кида́ть with ки́нуть
+повреди'ть	verb	unpair	вреди'ть	повреди́ть pairs with поврежда́ть; вреди́ть is a separate verb
+своди'ть	verb	unpair	води'ть	своди́ть pairs with свести́
+сложи'ть	verb	unpair	класть	сложи́ть pairs with скла́дывать; класть with положи́ть
+вы'рвать	verb	unpair	рвать	вы́рвать pairs with вырыва́ть
+проби'ть	verb	unpair	бить	проби́ть pairs with пробива́ть
+сдержа'ть	verb	unpair	держа'ть	сдержа́ть pairs with сде́рживать
+нали'ть	verb	unpair	лить	нали́ть pairs with налива́ть
+отследи'ть	verb	unpair	следи'ть	отследи́ть pairs with отсле́живать
+завладе'ть	verb	unpair	владе'ть	завладе́ть pairs with завладева́ть
+труди'ться	verb	pair	потруди'ться	the perfective partner, when imported
+соблюда'ть	verb	pair	соблюсти'	the perfective partner, when imported

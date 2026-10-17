@@ -263,7 +263,8 @@ function NewRun() {
       ) : null}
       {estimate && !estimate.configured ? (
         <p className="text-muted-foreground text-sm">
-          This stage has no DEEPSEEK_API_KEY, so runs can’t start.
+          This stage has no key for its AI model (ANTHROPIC_API_KEY or
+          DEEPSEEK_API_KEY), so runs can’t start.
         </p>
       ) : null}
     </section>

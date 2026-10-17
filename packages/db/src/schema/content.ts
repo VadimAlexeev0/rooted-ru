@@ -130,6 +130,8 @@ export const wordForm = sqliteTable(
   },
   (table) => [
     uniqueIndex("word_form_word_position_idx").on(table.wordId, table.position),
+    // The enrichment run checks usage-note stress against forms by spelling.
+    index("word_form_bare_idx").on(table.bare),
   ]
 );
 

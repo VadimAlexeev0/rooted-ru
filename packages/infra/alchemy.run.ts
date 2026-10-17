@@ -34,13 +34,13 @@ const optionalSecret = (name: string) => {
 };
 
 const serverEnv = {
-  // The admin AI pipeline's text model (plan M9). Defaults to DeepSeek V4.1
-  // Flash; any OpenAI-compatible model id on the DeepSeek API works.
+  // The admin AI pipeline's text model (plan M9): Claude Haiku 5.5, which
+  // the prompt is written for. "deepseek-flash" uses DeepSeek instead.
   AI_MODEL: Config.String("AI_MODEL").pipe(
-    Config.withDefault("deepseek-flash")
+    Config.withDefault("claude-haiku-5-5")
   ),
-  // Thinking effort for AI runs: "off", "low" (default) or "high".
-  AI_REASONING: Config.String("AI_REASONING").pipe(Config.withDefault("low")),
+  // Thinking effort for AI runs: "off", "low", "medium" or "high" (default).
+  AI_REASONING: Config.String("AI_REASONING").pipe(Config.withDefault("high")),
   // Plan §6: Cloudflare's rate limiting, not an in-memory Map. Sign-in and
   // sign-up per IP; API calls per learner (or per IP when signed out).
   API_LIMIT: Cloudflare.RateLimit("API_LIMIT", {
@@ -79,7 +79,9 @@ const serverEnv = {
   PREMIUM_ENFORCED: Config.String("PREMIUM_ENFORCED").pipe(
     Config.withDefault("false")
   ),
-  // The DeepSeek API key. Optional: without it /admin can't start AI runs.
+  // The text model's key: DeepSeek, or Anthropic for a "claude-…" AI_MODEL.
+  // Optional: without the one AI_MODEL needs, /admin can't start AI runs.
+  ...optionalSecret("ANTHROPIC_API_KEY"),
   ...(process.env.DEEPSEEK_API_KEY
     ? { DEEPSEEK_API_KEY: Redacted.make(process.env.DEEPSEEK_API_KEY) }
     : {}),

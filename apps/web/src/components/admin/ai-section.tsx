@@ -14,6 +14,7 @@ export const FLAG_LABELS: Record<string, string> = {
   gender: "Gender",
   homograph: "Homograph",
   other: "Other",
+  refused: "Declined by Claude",
   sense: "Meaning",
   stress: "Stress",
 };

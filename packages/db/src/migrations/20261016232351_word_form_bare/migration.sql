@@ -1,0 +1,1 @@
+CREATE INDEX `word_form_bare_idx` ON `word_form` (`bare`);

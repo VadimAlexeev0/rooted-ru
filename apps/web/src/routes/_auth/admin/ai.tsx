@@ -370,6 +370,15 @@ function Runs() {
       },
     })
   );
+  const replay = useMutation(
+    orpc.admin.ai.runs.replay.mutationOptions({
+      onError,
+      onSuccess: () => {
+        toast.success("Run applied again");
+        return invalidate();
+      },
+    })
+  );
   const rows = data?.rows ?? [];
   if (data && rows.length === 0) {
     return null;
@@ -428,27 +437,42 @@ function Runs() {
                   ) : null}
                 </td>
                 <td className={`${tdClass} text-right`}>
-                  {run.status === "running" ? (
-                    <Button
-                      disabled={cancel.isPending}
-                      onClick={() => cancel.mutate({ id: run.id })}
-                      size="sm"
-                      variant="outline"
-                    >
-                      Cancel
-                    </Button>
-                  ) : null}
-                  {run.status !== "running" && !run.revertedAt ? (
-                    <ConfirmButton
-                      confirmLabel="Undo every change"
-                      disabled={undo.isPending}
-                      onConfirm={() => undo.mutate({ id: run.id })}
-                      size="sm"
-                      variant="outline"
-                    >
-                      Undo
-                    </ConfirmButton>
-                  ) : null}
+                  <span className="inline-flex flex-wrap justify-end gap-2">
+                    {run.status === "running" ? (
+                      <Button
+                        disabled={cancel.isPending}
+                        onClick={() => cancel.mutate({ id: run.id })}
+                        size="sm"
+                        variant="outline"
+                      >
+                        Cancel
+                      </Button>
+                    ) : null}
+                    {run.kind === "enrich" && run.status !== "running" ? (
+                      <ConfirmButton
+                        confirmLabel="Apply its answers again"
+                        disabled={replay.isPending}
+                        onConfirm={() => replay.mutate({ id: run.id })}
+                        size="sm"
+                        variant="outline"
+                      >
+                        {replay.isPending && replay.variables?.id === run.id
+                          ? "Replaying…"
+                          : "Replay"}
+                      </ConfirmButton>
+                    ) : null}
+                    {run.status !== "running" && !run.revertedAt ? (
+                      <ConfirmButton
+                        confirmLabel="Undo every change"
+                        disabled={undo.isPending}
+                        onConfirm={() => undo.mutate({ id: run.id })}
+                        size="sm"
+                        variant="outline"
+                      >
+                        Undo
+                      </ConfirmButton>
+                    ) : null}
+                  </span>
                 </td>
               </tr>
             ))}

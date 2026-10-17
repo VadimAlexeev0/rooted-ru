@@ -110,6 +110,54 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     updated: "2026-10-17",
   },
   {
+    path: "/learn",
+    prerender: true,
+    summary:
+      "Short guides to the problems Russian learners hit most, and what Rooted Russian does about each.",
+    title: "Guides",
+    updated: "2026-10-17",
+  },
+  {
+    path: "/learn/russian-stress",
+    prerender: true,
+    summary:
+      "Why stress changes sound and meaning, why machine-placed stress fails, and how Rooted Russian marks it on every word.",
+    title: "Russian stress: why it matters and why apps get it wrong",
+    updated: "2026-10-17",
+  },
+  {
+    path: "/learn/too-many-reviews",
+    prerender: true,
+    summary:
+      "Why review piles grow, and how fixed-size rounds, at-risk words first and paced new words keep them small.",
+    title: "Too many reviews? Why spaced repetition piles up",
+    updated: "2026-10-17",
+  },
+  {
+    path: "/learn/stuck-after-duolingo",
+    prerender: true,
+    summary:
+      "Why learners stall at A1 to A2 and how learning the 5,000 most common words fills the gap.",
+    title: "Stuck after Duolingo Russian? It's probably vocabulary",
+    updated: "2026-10-17",
+  },
+  {
+    path: "/learn/which-russian-words-first",
+    prerender: true,
+    summary:
+      "Why frequency beats topic lists, and how Rooted Russian builds its list of 5,000 words.",
+    title: "Which Russian words to learn first",
+    updated: "2026-10-17",
+  },
+  {
+    path: "/learn/remember-russian-words",
+    prerender: true,
+    summary:
+      "Spaced repetition and root families together: review before you forget, and connect each word to ones you know.",
+    title: "How to remember Russian words",
+    updated: "2026-10-17",
+  },
+  {
     path: "/sources",
     prerender: false,
     summary:

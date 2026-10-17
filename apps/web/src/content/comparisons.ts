@@ -74,6 +74,15 @@ export interface Row {
   winner?: "us" | "them";
 }
 
+/** A complaint learners raise about the other app, and our answer. */
+export interface Complaint {
+  title: string;
+  detail: string;
+  /** How Rooted Russian handles it, or null where it doesn't. */
+  ours: string | null;
+  sources: { label: string; url: string }[];
+}
+
 export interface Comparison {
   slug: string;
   name: string;
@@ -85,6 +94,8 @@ export interface Comparison {
   rows: Partial<Record<RowKey, Row>>;
   chooseThem: string[];
   chooseUs: string[];
+  /** What learners say about the other app, from forums and reviews. */
+  complaints: Complaint[];
   faq: FaqItem[];
   sources: { label: string; url: string }[];
   /** When the facts about the other app were last checked (YYYY-MM-DD). */
@@ -105,6 +116,64 @@ export const COMPARISONS: readonly Comparison[] = [
       "You want stress marks and audio on every word, done the same way throughout.",
       "You want new words linked to ones you know through their roots.",
       "You want FSRS scheduling without touching a settings page.",
+    ],
+    complaints: [
+      {
+        detail:
+          "After a missed week, or a burst of new cards, the daily review count can climb into the hundreds. Anki’s forums have long threads about burnout from it.",
+        ours: "A round is always 10, 20 or 40 cards. After a break, the words you’re most likely to have forgotten come first, and the app adds fewer new words while your recall is low.",
+        sources: [
+          {
+            label: "Anki forums: 1,671 reviews, burnout",
+            url: "https://forums.ankiweb.net/t/1671-reviews-burnout-please-help/7502",
+          },
+          {
+            label: "Anki forums: too many learning cards at once",
+            url: "https://forums.ankiweb.net/t/too-many-learning-cards-at-once/38017",
+          },
+        ],
+        title: "The review pile gets out of hand",
+      },
+      {
+        detail:
+          "There are hundreds of shared Russian decks made by other learners. Quality varies, and audio or images are sometimes missing.",
+        ours: "One curated set of about 5,000 words, the same for everyone, with a stress mark and audio on every word.",
+        sources: [
+          {
+            label: "Trans-Siberian: Anki for learning Russian",
+            url: "https://www.trans-siberian.co.uk/blog/anki-leanguage-learning-app/",
+          },
+          {
+            label: "Anki FAQ: shared deck missing images or audio",
+            url: "https://docs.ankiweb.net/faqs/a-shared-deck-is-not-showing-images-or-playing-audio.md",
+          },
+        ],
+        title: "Shared decks are uneven",
+      },
+      {
+        detail:
+          "A stressed letter is stored as two characters, so type-in answers with stress marks can fail to match.",
+        ours: "Typed answers (a Premium feature) ignore stress marks and treat е and ё alike, so you never have to type an accent.",
+        sources: [
+          {
+            label: "Anki forums: Russian accents in type-in answers",
+            url: "https://forums.ankiweb.net/t/russian-accents-type-in-the-answer-error/46629",
+          },
+        ],
+        title: "Stress marks break typed answers",
+      },
+      {
+        detail:
+          "Switching to FSRS and choosing a desired retention can change the workload sharply, and it isn’t obvious which setting to pick.",
+        ours: "FSRS is on for everyone, aiming at 90% recall. You can move it between 80% and 95% in settings, explained in one line.",
+        sources: [
+          {
+            label: "Anki forums: workload after switching to FSRS",
+            url: "https://forums.ankiweb.net/t/since-switching-to-fsrs-workload-has-gone-up-dramatically/56350",
+          },
+        ],
+        title: "FSRS settings are hard to get right",
+      },
     ],
     description:
       "Anki is a flashcard engine you fill yourself; Rooted Russian is a ready-made Russian vocabulary course on an FSRS schedule. Price, content, stress, audio and offline use compared.",
@@ -205,6 +274,52 @@ export const COMPARISONS: readonly Comparison[] = [
       "You want to study without ads, hearts or energy getting in the way.",
       "You want to see exactly how strong each word is.",
     ],
+    complaints: [
+      {
+        detail:
+          "In 2025 Duolingo replaced hearts with energy that drains on every exercise, which can cap free practice at a few lessons a day. A petition against it gathered almost 3,000 signatures.",
+        ours: "No hearts, energy or ads. Reviews and new words are free and unlimited.",
+        sources: [
+          {
+            label: "Change.org: Duolingo hearts, not energy",
+            url: "https://www.change.org/p/duolingo-hearts-not-energy",
+          },
+          {
+            label: "Duolingo wiki: Energy",
+            url: "https://duolingo.fandom.com/wiki/Energy",
+          },
+        ],
+        title: "Energy limits free practice",
+      },
+      {
+        detail:
+          "Reviews and learner threads report finishing the Russian course at around A1 to A2, still unable to follow native speech or hold a conversation.",
+        ours: "Usually the gap is vocabulary. Rooted Russian teaches about 5,000 of the most common words. It doesn’t teach speaking or listening, so it fills the vocabulary gap, not all of it.",
+        sources: [
+          {
+            label: "Kaiwa: Duolingo Russian vs real speaking (2026)",
+            url: "https://trykaiwa.com/blog/russian-duolingo-vs-real-speaking-2026",
+          },
+          {
+            label: "Clozemaster: Duolingo Russian review",
+            url: "https://www.clozemaster.com/blog/?p=7920",
+          },
+        ],
+        title: "Learners stall around A1 to A2",
+      },
+      {
+        detail:
+          "Learners say the six cases are taught by trial and error, with answers marked wrong but little explanation of why.",
+        ours: null,
+        sources: [
+          {
+            label: "LingoDeer: Duolingo Russian review",
+            url: "https://blog.lingodeer.com/duolingo-russian-review/",
+          },
+        ],
+        title: "Grammar is under-explained",
+      },
+    ],
     description:
       "Duolingo is a full course of short lessons; Rooted Russian is a vocabulary app that teaches the 5,000 most common Russian words with stress, audio and spaced repetition. Compared on price, method and limits.",
     faq: [
@@ -271,6 +386,52 @@ export const COMPARISONS: readonly Comparison[] = [
       "You want stress marks on every word and root families shown as you learn.",
       "You want reviews scheduled by FSRS, which adapts to how well you know each word.",
       "You want unlimited free study, with paid extras that cost less.",
+    ],
+    complaints: [
+      {
+        detail:
+          "PCMag cut its rating, removed its Editors’ Choice award and called the price of Pro too high. Some reviewers regret buying Lifetime.",
+        ours: `Reviews and new words are free. Premium is ${PLANS.monthly.price} a month or ${PLANS.yearly.price} a year, and you keep every word if you stop paying.`,
+        sources: [
+          {
+            label: "PCMag review of Memrise",
+            url: "https://tech.yahoo.com/articles/memrise-163556467.html",
+          },
+          {
+            label: "Memrise on Trustpilot",
+            url: "https://es.trustpilot.com/review/www.memrise.com",
+          },
+        ],
+        title: "Pro feels expensive",
+      },
+      {
+        detail:
+          "In 2024 Memrise moved user-made community courses out of the app and couldn’t carry user-made lists over to the new version.",
+        ours: "Rooted Russian has no user-made courses: one curated set of words, the same for everyone.",
+        sources: [
+          {
+            label: "Memrise CEO: changes to Memrise",
+            url: "https://memrise.com/blog/changes-to-memrise-update-from-our-ceo",
+          },
+          {
+            label: "Memrise: community courses",
+            url: "https://explore.memrise.com/community-courses",
+          },
+        ],
+        title: "Community courses left the app",
+      },
+      {
+        detail:
+          "The new app has no offline mode, because its AI features need a live connection.",
+        ours: null,
+        sources: [
+          {
+            label: "Memrise CEO: changes to Memrise",
+            url: "https://memrise.com/blog/changes-to-memrise-update-from-our-ceo",
+          },
+        ],
+        title: "No offline mode",
+      },
     ],
     description:
       "Memrise teaches Russian through topic lessons, native speaker videos and AI conversation; Rooted Russian teaches the most common 5,000 words with stress, roots and FSRS. Price, method and features compared.",
@@ -359,6 +520,53 @@ export const COMPARISONS: readonly Comparison[] = [
       "You want reviews timed to your memory rather than fixed gaps.",
       "You want unlimited free study, not 30 sentences a day.",
     ],
+    complaints: [
+      {
+        detail:
+          "Russian learners report stress on the wrong syllable, stress missing on key words and ё written as е. Clozemaster staff said the stress marks were machine-generated and still had errors.",
+        ours: "Every word you study shows its stress mark, taken from Wiktionary, with ё where Russian uses it. Its audio is generated from that stress-marked text.",
+        sources: [
+          {
+            label:
+              "Clozemaster forum: Russian pronunciation is broken (2024–2026)",
+            url: "https://forum.clozemaster.com/t/how-russian-from-english-pronunciation-is-broken-and-how-to-fix-it/55961",
+          },
+          {
+            label: "Clozemaster forum: audio errors in Russian",
+            url: "https://forum.clozemaster.com/t/audio-rife-with-errors-needs-a-native-speaker-to-check-each-sentence/14336",
+          },
+        ],
+        title: "Russian stress is wrong or missing",
+      },
+      {
+        detail:
+          "Reviewers say Clozemaster assumes you already know a fair amount of the language, and suggest beginners start elsewhere.",
+        ours: "Words come most common first, from your very first word. There’s an alphabet primer, and the app works out your level from your answers.",
+        sources: [
+          {
+            label: "The Language Closet: Clozemaster review (2024)",
+            url: "https://thelanguagecloset.com/2024/01/06/its-time-for-a-new-review-clozemaster/",
+          },
+          {
+            label: "Mezzo Guild: Clozemaster review",
+            url: "https://www.mezzoguild.com/clozemaster-review/",
+          },
+        ],
+        title: "Too hard for beginners",
+      },
+      {
+        detail:
+          "Free accounts are limited to 30 sentences a day, which learners noticed when the limit arrived in 2022.",
+        ours: "No daily limit on reviews or new words, on the free plan.",
+        sources: [
+          {
+            label: "Clozemaster forum: 30 sentence limit per day",
+            url: "https://forum.clozemaster.com/t/30-sentence-limit-per-day/28602",
+          },
+        ],
+        title: "30 sentences a day on the free plan",
+      },
+    ],
     description:
       "Clozemaster drills words in fill-in-the-blank sentences; Rooted Russian teaches the 5,000 most common words with stress, audio and FSRS. Which fits which stage of learning Russian.",
     faq: [
@@ -423,6 +631,7 @@ export const COMPARISONS: readonly Comparison[] = [
       "You want a daily study plan that decides which words to learn and when to review them.",
       "You want words linked to ones you know through their roots.",
     ],
+    complaints: [],
     description:
       "OpenRussian is a free Russian dictionary with stress, word forms and recordings; Rooted Russian is a study app that teaches the most common 5,000 words on an FSRS schedule. Looking up words versus learning them.",
     faq: [

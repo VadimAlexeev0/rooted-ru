@@ -6,6 +6,7 @@ import { FaqList } from "@/components/marketing/faq-list";
 import { MarketingPage, Section } from "@/components/marketing/marketing-page";
 import { RootFamily } from "@/components/welcome/root-family";
 import { COMPARISONS, comparison } from "@/content/comparisons";
+import { GUIDES } from "@/content/guides";
 import { formatDate } from "@/lib/format-date";
 import { marketingHead, publicPage } from "@/lib/page-head";
 import { faqPageData } from "@/lib/structured-data";
@@ -38,6 +39,7 @@ function Compare() {
     return null;
   }
   const others = COMPARISONS.filter((other) => other.slug !== entry.slug);
+  const guides = GUIDES.filter((item) => item.compare.includes(entry.slug));
   return (
     <MarketingPage
       lede={entry.verdict.map((paragraph, index) => (
@@ -54,6 +56,48 @@ function Compare() {
       <Section id="at-a-glance" title="At a glance">
         <ComparisonTable comparison={entry} />
       </Section>
+
+      {entry.complaints.length > 0 ? (
+        <Section
+          id="what-learners-say"
+          title={`What learners say about ${entry.name}`}
+        >
+          <p className="text-muted-foreground">
+            The complaints that come up most in forums and reviews, and what
+            Rooted Russian does about each one.
+          </p>
+          <div className="grid gap-8">
+            {entry.complaints.map((complaint) => (
+              <div
+                className="border-primary/35 grid gap-2 border-l pl-6"
+                key={complaint.title}
+              >
+                <h3 className="text-lg font-semibold">{complaint.title}</h3>
+                <p>{complaint.detail}</p>
+                <p>
+                  <span className="font-medium">Rooted Russian: </span>
+                  {complaint.ours ?? "Doesn’t solve this either."}
+                </p>
+                <p className="text-muted-foreground text-sm">
+                  {complaint.sources.map((source, index) => (
+                    <span key={source.url}>
+                      {index > 0 ? " · " : null}
+                      <a
+                        className={link}
+                        href={source.url}
+                        rel="noopener nofollow"
+                        target="_blank"
+                      >
+                        {source.label}
+                      </a>
+                    </span>
+                  ))}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Section>
+      ) : null}
 
       <div className="grid gap-10 sm:grid-cols-2 sm:gap-8">
         <ChooseList
@@ -105,7 +149,7 @@ function Compare() {
 
       <nav aria-labelledby="more-comparisons" className="grid gap-3">
         <h2 className="text-lg font-semibold" id="more-comparisons">
-          More comparisons
+          Read next
         </h2>
         <ul className="grid gap-1">
           {others.map((other) => (
@@ -116,6 +160,17 @@ function Compare() {
                 to="/compare/$slug"
               >
                 {other.title}
+              </Link>
+            </li>
+          ))}
+          {guides.map((item) => (
+            <li key={item.slug}>
+              <Link
+                className={link}
+                params={{ slug: item.slug }}
+                to="/learn/$slug"
+              >
+                {item.title}
               </Link>
             </li>
           ))}

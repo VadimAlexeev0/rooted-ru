@@ -12,7 +12,8 @@
     "load": "tsx src/load.ts",
     "make-admin": "tsx src/admin.ts",
     "sql": "tsx src/cli.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "transfer": "tsx src/transfer.ts"
   },
   "dependencies": {
     "@rooted-ru/content": "workspace:*"

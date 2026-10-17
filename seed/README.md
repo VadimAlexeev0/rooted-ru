@@ -36,6 +36,16 @@ pnpm --filter @rooted-ru/seed make-admin --database rooted-ru-database-dev- --em
 
 `--revoke` takes the role away. After that, admins can promote others from the Learners screen.
 
+## Copying AI enrichment to another stage
+
+An enrichment run is paid for once. Run it on dev, check it there, then copy its stored model responses to a stage loaded from the same seed:
+
+```sh
+pnpm --filter @rooted-ru/seed transfer --from rooted-ru-database-dev- --to rooted-ru-database-prod- --run <id>
+```
+
+Without `--apply` it only checks that every word and sentence the run uses exists in the target (matched by slug and `source_ref`, since ids are auto-increment and differ). With `--apply` it inserts the run and its responses with the ids rewritten. Then press Replay on the copied run in `/admin/ai` on the target, which applies it without calling the model. Editors' approvals and undos don't travel; review on the stage learners use.
+
 ## Running it locally
 
 Needs Python 3.11+, [uv](https://docs.astral.sh/uv/), and a Cloudflare token for R2 (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`).

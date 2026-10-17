@@ -74,7 +74,7 @@
 		{
 			"id": "opensubtitles-ru-freq",
 			"name": "hermitdave/FrequencyWords, Russian, OpenSubtitles 2018",
-			"use": "Optional spoken-register check on the lemma ranking.",
+			"use": "Spoken half of the lemma ranking (seed/data/lemma-frequency.tsv): film and TV dialogue.",
 			"upstream": "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_full.txt",
 			"transform": null,
 			"file": "opensubtitles-ru-full.txt",
@@ -84,6 +84,34 @@
 			"bytes": 28999417,
 			"retrieved": "2026-10-10",
 			"snapshot": "seed/opensubtitles-ru-freq/2026-10-10/opensubtitles-ru-full.txt"
+		},
+		{
+			"id": "openrussian",
+			"name": "OpenRussian dictionary data (Badestrand/russian-dictionary)",
+			"use": "Cross-check and fallback for headword facts: stressed lemmas, gender, animacy, aspect and aspect partners. Its frequency order picks the common reading of a homograph (пора́ over по́ра).",
+			"upstream": "https://codeload.github.com/Badestrand/russian-dictionary/tar.gz/50e210c4803237779cb562bc1abcea529066031c",
+			"transform": "openrussian-jsonl",
+			"file": "openrussian.jsonl.gz",
+			"licence": "CC BY-SA 4.0",
+			"attribution": "OpenRussian.org contributors, https://en.openrussian.org (data: github.com/Badestrand/russian-dictionary)",
+			"sha256": "d5063e28cff39bb056a490eef058175e7d5aa6c46ff979a7045a4e929a63434e",
+			"bytes": 6239664,
+			"retrieved": "2026-10-17",
+			"snapshot": "seed/openrussian/2026-10-17/openrussian.jsonl.gz"
+		},
+		{
+			"id": "tatoeba-user-languages",
+			"name": "Tatoeba user languages",
+			"use": "Sentence filter: keep Russian sentences written by self-declared native speakers.",
+			"upstream": "https://downloads.tatoeba.org/exports/user_languages.tar.bz2",
+			"transform": null,
+			"file": "tatoeba-user-languages.tar.bz2",
+			"licence": "CC BY 2.0 FR",
+			"attribution": "Tatoeba, https://tatoeba.org",
+			"sha256": "7aa57474f4283bdc74f6b9b608f6479dd5c0b59ce25eb84a6361652f7fbbf2d7",
+			"bytes": 833149,
+			"retrieved": "2026-10-17",
+			"snapshot": "seed/tatoeba-user-languages/2026-10-17/tatoeba-user-languages.tar.bz2"
 		}
 	],
 	"packages": [
@@ -98,6 +126,12 @@
 			"use": "Lemmatiser dictionary for the lemma ranking. Pinned in seed/requirements.txt.",
 			"licence": "CC BY-SA 3.0 (OpenCorpora); pymorphy3 code MIT",
 			"attribution": "OpenCorpora, https://opencorpora.org"
+		},
+		{
+			"id": "spacy-ru",
+			"use": "Tags Tatoeba sentences in context for seed/data/form-tags.tsv, which weights the lemma ranking. Pinned in seed/requirements-tagging.txt.",
+			"licence": "MIT",
+			"attribution": "Explosion, spaCy ru_core_news_sm, https://spacy.io"
 		}
 	],
 	"credits": [
@@ -140,6 +174,22 @@
 			"licence": "CC BY-SA 3.0",
 			"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
 			"attribution": "Lemmatisation with the OpenCorpora dictionary through pymorphy3."
+		},
+		{
+			"id": "openrussian",
+			"name": "OpenRussian",
+			"url": "https://en.openrussian.org",
+			"licence": "CC BY-SA 4.0",
+			"licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+			"attribution": "Gender, animacy, aspect and stress checks from the OpenRussian.org dictionary."
+		},
+		{
+			"id": "opensubtitles",
+			"name": "OpenSubtitles frequency list",
+			"url": "https://github.com/hermitdave/FrequencyWords",
+			"licence": "CC BY-SA 4.0",
+			"licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+			"attribution": "Spoken word frequencies from Hermit Dave's FrequencyWords, built from OpenSubtitles 2018."
 		},
 		{
 			"id": "rooted",

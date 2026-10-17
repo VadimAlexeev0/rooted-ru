@@ -1,0 +1,227 @@
+# Hand-checked gold set for the seed build. scripts/report.py scores every build against it.
+# Stress: an apostrophe after the stressed vowel (кни'га); one-syllable words and ё words have none.
+# kind: word = must be among the imported words with these facts; absent = must not be imported;
+#   before = the first lemma must rank above the second (second may be absent).
+# facts: gender (m/f/n/c), animate (y/n), aspect (impf/pf/both), each optional; - for none.
+# forms: slot=form pairs, slots: gen.sg nom.pl gen.pl dat.pl ins.sg prep.sg acc.sg, 1sg 2sg 3pl past.m past.f imp.sg, short.m short.f comp.
+# gloss: any of these words (lowercase) must appear in one of the senses (sense order is left to the AI ranking).
+kind	lemma	pos	facts	forms	gloss
+word	в	prep	-	-	in,into,at
+word	и	conj	-	-	and
+word	не	part	-	-	not
+word	на	prep	-	-	on,onto,at
+word	я	pron	-	-	i
+word	он	pron	-	-	he
+word	она'	pron	-	-	she
+word	оно'	pron	-	-	it
+word	мы	pron	-	-	we
+word	вы	pron	-	-	you
+word	они'	pron	-	-	they
+word	ты	pron	-	-	you
+word	себя'	pron	-	-	oneself,self,myself,yourself,himself
+word	её	pron	-	-	her
+word	их	pron	-	-	their,them
+word	его'	pron	-	-	his,him,its
+word	что	pron	-	-	what
+word	кто	pron	-	-	who
+word	э'тот	pron	-	-	this
+word	тот	pron	-	-	that
+word	весь	pron	-	-	all,whole
+word	мой	pron	-	-	my,mine
+word	наш	pron	-	-	our,ours
+word	свой	pron	-	-	one's,own
+word	како'й	pron	-	-	what,which
+word	с	prep	-	-	with
+word	к	prep	-	-	to,toward,towards
+word	по	prep	-	-	along,on,by,according,across
+word	за	prep	-	-	behind,for,beyond
+word	из	prep	-	-	from,out
+word	у	prep	-	-	by,at,near
+word	о	prep	-	-	about,of,on
+word	от	prep	-	-	from
+word	без	prep	-	-	without
+word	для	prep	-	-	for
+word	че'рез	prep	-	-	through,across,via,in
+word	но	conj	-	-	but
+word	а	conj	-	-	and,but
+word	и'ли	conj	-	-	or
+word	е'сли	conj	-	-	if
+word	что'бы	conj	-	-	in order,so that,that
+word	да	part	-	-	yes,let,may
+word	уже'	adv	-	-	already
+word	ещё	adv	-	-	still,yet,more
+word	о'чень	adv	-	-	very
+word	тут	adv	-	-	here
+word	здесь	adv	-	-	here
+word	там	adv	-	-	there
+word	где	adv	-	-	where
+word	когда'	adv	-	-	when
+word	как	adv	-	-	how
+word	почему'	adv	-	-	why
+word	сейча'с	adv	-	-	now
+word	всегда'	adv	-	-	always
+word	никогда'	adv	-	-	never
+word	хорошо'	adv	-	-	well,good
+word	пло'хо	adv	-	-	badly,bad,poorly
+word	мо'жно	pred	-	-	can,may,possible
+word	на'до	pred	-	-	necessary,must,need
+word	нельзя'	pred	-	-	not,impossible,cannot,forbidden
+word	ну'жно	pred	-	-	necessary,need,must
+word	спаси'бо	intj	-	-	thank,thanks
+word	приве'т	noun|intj	-	-	hello,hi,greeting
+word	пока'	adv	-	-	while,for the present,for now,bye
+word	челове'к	noun	g=m a=y	nom.pl=лю'ди gen.pl=люде'й	person,human,man
+word	год	noun	g=m a=n	gen.sg=го'да prep.sg=го'де	year
+word	вре'мя	noun	g=n a=n	gen.sg=вре'мени nom.pl=времена' gen.pl=времён	time
+word	де'ло	noun	g=n a=n	nom.pl=дела' gen.pl=дел	business,affair,matter,deed,case
+word	жизнь	noun	g=f a=n	gen.sg=жи'зни	life
+word	день	noun	g=m a=n	gen.sg=дня nom.pl=дни	day
+word	рука'	noun	g=f a=n	acc.sg=ру'ку nom.pl=ру'ки	hand,arm
+word	раз	noun	g=m a=n	-	time,occasion,instance
+word	глаз	noun	g=m a=n	nom.pl=глаза' gen.pl=глаз	eye
+word	друг	noun	g=m a=y	nom.pl=друзья' gen.pl=друзе'й	friend
+word	дом	noun	g=m a=n	nom.pl=дома' gen.pl=домо'в	house,home
+word	ребёнок	noun	g=m a=y	gen.sg=ребёнка	child
+word	мать	noun	g=f a=y	gen.sg=ма'тери nom.pl=ма'тери	mother
+word	дочь	noun	g=f a=y	gen.sg=до'чери ins.sg=до'черью	daughter
+word	оте'ц	noun	g=m a=y	gen.sg=отца'	father
+word	сын	noun	g=m a=y	nom.pl=сыновья'	son
+word	брат	noun	g=m a=y	nom.pl=бра'тья	brother
+word	сестра'	noun	g=f a=y	nom.pl=сёстры gen.pl=сестёр	sister
+word	же'нщина	noun	g=f a=y	gen.pl=же'нщин	woman
+word	мужчи'на	noun	g=m a=y	gen.pl=мужчи'н	man
+word	ма'ма	noun	g=f a=y	-	mother,mom,mum
+word	па'па	noun	g=m a=y	-	dad,father,daddy,pope
+word	дверь	noun	g=f a=n	prep.sg=две'ри gen.pl=двере'й	door
+word	ночь	noun	g=f a=n	gen.pl=ноче'й	night
+word	мир	noun	g=m a=n	-	world,peace
+word	го'род	noun	g=m a=n	nom.pl=города'	city,town
+word	страна'	noun	g=f a=n	nom.pl=стра'ны	country
+word	вода'	noun	g=f a=n	acc.sg=во'ду nom.pl=во'ды	water
+word	земля'	noun	g=f a=n	acc.sg=зе'млю	earth,land,ground,soil
+word	голова'	noun	g=f a=n	acc.sg=го'лову	head
+word	сло'во	noun	g=n a=n	nom.pl=слова'	word
+word	ме'сто	noun	g=n a=n	nom.pl=места'	place,seat,spot
+word	лицо'	noun	g=n a=n	nom.pl=ли'ца	face,person
+word	окно'	noun	g=n a=n	nom.pl=о'кна gen.pl=о'кон	window
+word	де'ньги	noun	g=- a=n	gen.pl=де'нег	money
+word	у'лица	noun	g=f a=n	-	street
+word	кни'га	noun	g=f a=n	gen.pl=книг	book
+word	шко'ла	noun	g=f a=n	-	school
+word	рабо'та	noun	g=f a=n	-	work,job
+word	маши'на	noun	g=f a=n	-	car,machine
+word	соба'ка	noun	g=f a=y	-	dog
+word	ко'шка	noun	g=f a=y	gen.pl=ко'шек	cat
+word	хлеб	noun	g=m a=n	-	bread
+word	молоко'	noun	g=n a=n	-	milk
+word	чай	noun	g=m a=n	-	tea
+word	ко'фе	noun	g=m a=n	-	coffee
+word	метро'	noun	g=n a=n	-	metro,subway,underground
+word	кино'	noun	g=n a=n	-	cinema,film,movie
+word	путь	noun	g=m a=n	gen.sg=пути' ins.sg=путём	way,path,road,route
+word	и'мя	noun	g=n a=n	gen.sg=и'мени nom.pl=имена'	name
+word	це'рковь	noun	g=f a=n	gen.sg=це'ркви	church
+word	любо'вь	noun	g=f a=n	gen.sg=любви'	love
+word	лес	noun	g=m a=n	prep.sg=ле'се nom.pl=леса'	forest,wood
+word	час	noun	g=m a=n	nom.pl=часы'	hour
+word	ве'чер	noun	g=m a=n	nom.pl=вечера'	evening
+word	у'тро	noun	g=n a=n	-	morning
+word	война'	noun	g=f a=n	-	war
+word	врач	noun	g=m a=y	gen.sg=врача'	doctor,physician
+word	учи'тель	noun	g=m a=y	nom.pl=учителя'	teacher
+word	стол	noun	g=m a=n	gen.sg=стола'	table
+word	ры'ба	noun	g=f a=y	-	fish
+word	я'блоко	noun	g=n a=n	nom.pl=я'блоки	apple
+word	Москва'	noun	g=f a=n	acc.sg=Москву'	moscow
+word	Росси'я	noun	g=f a=n	-	russia
+word	Герма'ния	noun	g=f a=n	-	germany
+word	ру'сский	adj	-	-	russian
+word	хоро'ший	adj	-	short.m=хоро'ш comp=лу'чше	good
+word	плохо'й	adj	-	comp=ху'же	bad
+word	большо'й	adj	-	comp=бо'льше	big,large
+word	ма'ленький	adj	-	comp=ме'ньше	small,little
+word	но'вый	adj	-	short.f=нова'	new
+word	ста'рый	adj	-	-	old
+word	молодо'й	adj	-	comp=моло'же	young
+word	краси'вый	adj	-	-	beautiful,pretty,handsome
+word	после'дний	adj	-	-	last,latest
+word	пе'рвый	adj	-	-	first
+word	друго'й	pron	-	-	other,another,different
+word	ну'жный	adj	-	short.m=ну'жен	necessary,needed
+word	гото'вый	adj	-	short.m=гото'в	ready
+word	рад	adj	-	-	glad,happy,pleased
+word	до'лжен	adj	-	-	must,owe,should,supposed
+word	быть	verb	a=impf	3pl=бу'дут past.f=была'	be
+word	есть	verb	a=impf	1sg=ем 3pl=едя'т past.m=ел	eat
+word	мочь	verb	a=impf	1sg=могу' 2sg=мо'жешь past.m=мог	can,able
+word	хоте'ть	verb	a=impf	1sg=хочу' 3pl=хотя'т	want
+word	сказа'ть	verb	a=pf	1sg=скажу' 2sg=ска'жешь	say,tell
+word	говори'ть	verb	a=impf	1sg=говорю'	speak,talk,say
+word	знать	verb	a=impf	1sg=зна'ю	know
+word	ду'мать	verb	a=impf	-	think
+word	ви'деть	verb	a=impf	1sg=ви'жу	see
+word	идти'	verb	a=impf	1sg=иду' past.m=шёл past.f=шла	go,walk
+word	е'хать	verb	a=impf	1sg=е'ду imp.sg=поезжа'й	go,ride,drive,travel
+word	ходи'ть	verb	a=impf	1sg=хожу'	go,walk
+word	е'здить	verb	a=impf	1sg=е'зжу	go,ride,drive,travel
+word	прийти'	verb	a=pf	1sg=приду' past.m=пришёл	come,arrive
+word	дать	verb	a=pf	1sg=дам 3pl=даду'т	give
+word	дава'ть	verb	a=impf	1sg=даю'	give
+word	взять	verb	a=pf	1sg=возьму'	take
+word	брать	verb	a=impf	1sg=беру' past.f=брала'	take
+word	жить	verb	a=impf	1sg=живу' past.f=жила'	live
+word	люби'ть	verb	a=impf	1sg=люблю' 2sg=лю'бишь	love,like
+word	писа'ть	verb	a=impf	1sg=пишу' 2sg=пи'шешь	write
+word	чита'ть	verb	a=impf	1sg=чита'ю	read
+word	де'лать	verb	a=impf	-	do,make
+word	сде'лать	verb	a=pf	-	do,make
+word	стать	verb	a=pf	1sg=ста'ну	become,begin,start
+word	сиде'ть	verb	a=impf	1sg=сижу' 2sg=сиди'шь	sit
+word	стоя'ть	verb	a=impf	1sg=стою'	stand
+word	лежа'ть	verb	a=impf	1sg=лежу'	lie
+word	спать	verb	a=impf	1sg=сплю 2sg=спишь past.f=спала'	sleep
+word	пить	verb	a=impf	1sg=пью past.f=пила'	drink
+word	мыть	verb	a=impf	1sg=мо'ю	wash
+word	бежа'ть	verb	a=impf	1sg=бегу' 3pl=бегу'т	run
+word	ждать	verb	a=impf	1sg=жду	wait,expect
+word	понима'ть	verb	a=impf	-	understand
+word	поня'ть	verb	a=pf	1sg=пойму' past.f=поняла'	understand
+word	нача'ть	verb	a=pf	1sg=начну' past.m=на'чал past.f=начала'	begin,start
+word	получи'ть	verb	a=pf	1sg=получу' 2sg=полу'чишь	receive,get,obtain
+word	смотре'ть	verb	a=impf	1sg=смотрю' 2sg=смо'тришь	look,watch
+word	нра'виться	verb	a=impf	-	like,please
+word	учи'ться	verb	a=impf	1sg=учу'сь	study,learn
+word	боя'ться	verb	a=impf	1sg=бою'сь	fear,afraid
+word	забы'ть	verb	a=pf	1sg=забу'ду	forget
+word	помо'чь	verb	a=pf	1sg=помогу' past.m=помо'г	help
+word	купи'ть	verb	a=pf	1sg=куплю' 2sg=ку'пишь	buy
+word	звони'ть	verb	a=impf	-	call,ring,phone
+word	умере'ть	verb	a=pf	1sg=умру' past.m=у'мер past.f=умерла'	die
+word	оди'н	num	-	-	one
+word	два	num	-	-	two
+word	три	num	-	-	three
+word	сто	num	-	-	hundred
+word	ты'сяча	num|noun	-	-	thousand
+word	миллио'н	num|noun	-	-	million
+word	хуй	noun	g=m a=n	-	dick,cock,penis
+word	су'ка	noun	g=f a=y	-	bitch
+word	жо'па	noun	g=f a=n	-	ass,arse,butt
+word	блин	noun|intj	-	-	damn,dammit,darn,shoot
+absent	Ива'н	noun	-	-	-
+absent	Пу'тин	noun	-	-	-
+absent	РФ	noun	-	-	-
+absent	ГАЗ	noun	-	-	-
+absent	е	noun	-	-	-
+absent	в	noun	-	-	-
+absent	и	noun	-	-	-
+absent	уж	noun	-	-	-
+absent	во'да	noun	-	-	-
+absent	герма'ния	noun	-	-	-
+absent	к (k)	prep	-	-	-
+absent	с (s)	prep	-	-	-
+before	писа'ть	verb	пи'сать	-	-
+before	пора'	noun	по'ра	-	-
+before	выходи'ть	verb	вы'ходить	-	-
+before	о'рган	noun	орга'н	-	-
+before	быть	verb	есть	-	-
+before	приве'т	noun	здра'вствуйте	-	-

@@ -18,14 +18,17 @@ import bz2
 import csv
 import gzip
 import json
+import math
 import re
 import sys
 import tarfile
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import pymorphy3
+
+from build_lemma_frequency import load_form_tags, parse_weights, row_key
 
 SEED = Path(__file__).resolve().parent.parent
 CACHE = SEED / ".cache"
@@ -55,28 +58,13 @@ POS = {
 	"verb": ("verb", {"verb"}),
 }
 # pymorphy3 tags → the coarse POS used in lemma-frequency.tsv.
-MORPH_POS = {
-	"NOUN": "noun",
-	"ADJF": "adj",
-	"ADJS": "adj",
-	"COMP": "adj",
-	"VERB": "verb",
-	"INFN": "verb",
-	"PRTF": "verb",
-	"PRTS": "verb",
-	"GRND": "verb",
-	"NUMR": "num",
-	"ADVB": "adv",
-	"NPRO": "pron",
-	"PRED": "pred",
-	"PREP": "prep",
-	"CONJ": "conj",
-	"PRCL": "part",
-	"INTJ": "intj",
-}
-
 # Senses with these tags are dropped (docs/seed-sources.md §6).
 DROP_SENSE_TAGS = {"archaic", "obsolete", "dated", "dialectal", "rare", "regional", "nonstandard", "misspelling"}
+# Lemma keys common in film and TV dialogue (spoken Zipf at least
+# CURRENT_ZIPF): a "dated" label on them is wrong for today's Russian
+# (ина́че is labelled dated for an old stress).
+CURRENT_ZIPF = 4.5
+CURRENT: set[str] = set()
 # Usage labels worth showing next to a gloss.
 SENSE_LABELS = {
 	"colloquial",
@@ -126,7 +114,27 @@ MAX_FORMS = 80
 MAX_WIKI_EXAMPLES = 3
 MAX_SENTENCES = 5
 SENTENCE_TOKENS = (3, 10)
-HOLD_PROPER_SHARE = 0.5
+# Capitalised words are imported only when they name a place: countries,
+# cities, regions, rivers. People's names, brands and organisations are not.
+PLACE_GLOSS = re.compile(
+	r"\b(countr(y|ies)|city|capital|continent|supercontinent|region|river|sea|ocean|lake|islands?|peninsula|mountains?|republic|oblast|krai|province|state|territory|town|Europe|Asia|Africa|America)\b"
+)
+NOT_PLACE_GLOSS = re.compile(r"given name|surname|patronymic|company|brand|automobile|newspaper|club|band\b", re.I)
+# Senses that only mark an abbreviation.
+ABBREVIATION_TAGS = {"abbreviation", "initialism", "acronym"}
+# A headword: Cyrillic words joined by hyphens, with stress marks.
+HEADWORD = re.compile(r"[А-ЯЁа-яё́̀]+(?:-[А-ЯЁа-яё́̀]+)*")
+# Pre-1918 letters, which some Wiktionary tables still list.
+PRE_REFORM = re.compile(r"[ѣѢіІѳѲѵѴ]|ъ\b")
+FOOTNOTE = re.compile(r"\s*[⁰¹²³⁴⁵⁶⁷⁸⁹]+")
+# Rank given to a homograph OpenRussian doesn't list (о́писать beside
+# описа́ть): it then gets well under 1% of the row.
+UNRANKED = 300_000
+# Endings OpenCorpora uses in old or mistaken lemma spellings, and the
+# dictionary's.
+ALT_ENDINGS = (("ие", "ье"), ("ый", "ой"))
+# An aspect partner comes in with its verb only from this high in the list.
+PARTNER_MAX_RANK = 8_000
 # A draft Explore set needs this many imported words.
 COLLECTION_MIN_WORDS = 6
 COLLECTION_MAX_WORDS = 40
@@ -192,6 +200,8 @@ def load_lemmas() -> list[dict]:
 					"zipf": float(row["zipf"]),
 				}
 			)
+			if float(row["zipf_spoken"]) >= CURRENT_ZIPF:
+				CURRENT.add(key(row["lemma"]))
 	return rows
 
 
@@ -200,10 +210,62 @@ def load_lemmas() -> list[dict]:
 
 
 def canonical(entry: dict) -> tuple[str, set[str]]:
+	"""The stressed headword and its head tags.
+
+	wiktextract's canonical form sometimes carries more than the word: a
+	romanisation ("к (k)"), punctuation ("ого́!") or the rest of the head line
+	("води́тель m anim verbal noun of води́ть"). Keep the part that spells the
+	page's word; fall back to the bare page title.
+	"""
 	for form in entry.get("forms", []):
 		if "canonical" in form.get("tags", []):
-			return nfc(form["form"]), set(form["tags"])
+			text = nfc(form["form"]).strip()
+			for candidate in (text, *HEADWORD.findall(text)):
+				if key(candidate) == key(entry["word"]) and HEADWORD.fullmatch(candidate):
+					return unstress_monosyllables(candidate), set(form["tags"])
+			break
 	return nfc(entry["word"]), set()
+
+
+def entry_pos(entry: dict) -> str:
+	"""Our part of speech. Wiktionary files predicatives (можно, надо) as adjectives."""
+	for template in entry.get("head_templates", []):
+		if template.get("args", {}).get("2") == "predicative":
+			return "pred"
+	return POS[entry["pos"]][0]
+
+
+def row_parts(entry: dict) -> set[str]:
+	"""Frequency-list parts of speech (pymorphy3's) this entry may take frequency from."""
+	if entry_pos(entry) == "pred":
+		return {"pred", "adv"}
+	return POS[entry["pos"]][1]
+
+
+def exclusion(entry: dict, lemma: str) -> str | None:
+	"""Why an entry is never imported, or None."""
+	if " " in entry["word"]:
+		return "multiword"
+	if not HEADWORD.fullmatch(lemma):
+		return "not-cyrillic"
+	bare = strip_stress(lemma)
+	if len(bare) >= 2 and (bare.isupper() or not re.search("[аеёиоуыэюя]", bare.lower())):
+		return "abbreviation"
+	senses = usable_senses(entry)
+	if senses and all(ABBREVIATION_TAGS & set(s.get("tags", [])) for s in senses):
+		return "abbreviation"
+	if len(bare) == 1 and entry["pos"] in ("noun", "name"):
+		return "letter"
+	if bare[0].isupper() or entry["pos"] == "name":
+		glosses = " ".join(s["glosses"][-1] for s in senses[:2])
+		if not PLACE_GLOSS.search(glosses) or NOT_PLACE_GLOSS.search(glosses):
+			return "proper-name"
+	return None
+
+
+def degree_headword(entry: dict, tags: set[str]) -> bool:
+	"""лу́чший, a headword of its own whose senses say "superlative degree of хоро́ший"."""
+	return bool(tags & {"comparative", "superlative"}) and any(t.get("name") == "ru-adj" for t in entry.get("head_templates", []))
 
 
 def usable_senses(entry: dict) -> list[dict]:
@@ -211,15 +273,41 @@ def usable_senses(entry: dict) -> list[dict]:
 	for sense in entry.get("senses", []):
 		tags = set(sense.get("tags", []))
 		# "archaic, standard" marks an old stress that is still standard (судья́).
-		if not sense.get("glosses") or (tags & DROP_SENSE_TAGS and "standard" not in tags):
+		dropped = tags & DROP_SENSE_TAGS
+		if dropped == {"dated"} and key(entry["word"]) in CURRENT:
+			dropped = set()
+		if not sense.get("glosses") or (dropped and "standard" not in tags):
 			continue
 		# Only a real form_of/alt_of link makes a sense an inflection or a
 		# spelling variant; wiktextract also tags deverbal nouns (родитель,
-		# стоимость) "form-of".
-		if sense.get("form_of") or sense.get("alt_of"):
+		# стоимость) "form-of". Pronoun case forms stay: её and их are words
+		# learners look up, and "accusative of она́: her" is their meaning.
+		if sense.get("alt_of") or (sense.get("form_of") and entry.get("pos") != "pron" and not degree_headword(entry, tags)):
+			continue
+		if not clean_gloss(sense["glosses"][-1]):
 			continue
 		senses.append(sense)
 	return senses
+
+
+# "(v tečenije)" after a Cyrillic word: a romanisation, noise for learners.
+# One level of nesting too: "так (же) (tak (že))".
+ROMANISED = re.compile(r"(?:(?<=[А-ЯЁа-яё́])|(?<=[А-ЯЁа-яё́]\)))\s+\((?![^)]*[А-ЯЁа-яё])(?:[^()]|\([^()А-ЯЁа-яё]*\))*[a-zʹʺ](?:[^()]|\([^()А-ЯЁа-яё]*\))*\)")
+
+
+DEGREE_GLOSS = re.compile(r"^(comparative|superlative) degree of (\S+): (.+)$")
+
+
+def clean_gloss(gloss: str) -> str:
+	"""A gloss without romanisations; empty when it's only a grammar heading."""
+	gloss = squash(ROMANISED.sub("", nfc(gloss)))
+	# "superlative degree of хоро́ший: best" puts the meaning last.
+	gloss = DEGREE_GLOSS.sub(r"\3 (\1 of \2)", gloss)
+	# "[with accusative]" or "(expressing something to talk about)" alone
+	# heads a group of senses rather than giving a meaning.
+	if re.fullmatch(r"\[[^\]]*\]|\([^)]*\)", gloss):
+		return ""
+	return gloss
 
 
 def entry_forms(entry: dict) -> tuple[list[dict], dict[str, list[str]]]:
@@ -235,16 +323,84 @@ def entry_forms(entry: dict) -> tuple[list[dict], dict[str, list[str]]]:
 		elif {"perfective", "imperfective"} & set(tags) and entry["pos"] == "verb":
 			partners["aspect_partner"].append(text)
 		elif set(tags) & HEAD_FORM_TAGS:
-			# "(по)но́вее" lists two comparatives; keep the plain one.
-			head.append((re.sub(r"\([^)]*\)", "", text), tags))
-	forms, seen = [], set()
+			# "(по)но́вее" lists two comparatives; keep the plain one. Skip
+			# head-line notes such as "of ма́лый".
+			plain = re.sub(r"\([^)]*\)", "", text).strip()
+			if HEADWORD.fullmatch(plain):
+				head.append((plain, tags))
+	# Some adjectives give the comparative only in the head template's
+	# arguments (ма́ленький: "ме́ньше<q:comparative of ма́лый>").
+	if entry["pos"] == "adj" and not any("comparative" in tags for _, tags in head):
+		for template in entry.get("head_templates", []):
+			if template.get("name") == "ru-adj":
+				arg = template.get("args", {}).get("2", "")
+				# The modifiers nest (<q:comparative of <i>ма́лый</i>>): strip
+				# from the inside out.
+				while re.search(r"<[^<>]*>", arg):
+					arg = re.sub(r"<[^<>]*>", "", arg)
+				first = arg.split(",")[0].strip()
+				if HEADWORD.fullmatch(first) and syllables(first) > 0:
+					head.append((first, ["comparative"]))
+	forms, seen = [], {}
 	for text, tags in table + head:
-		item = (text, tuple(sorted(tags)))
-		if item in seen:
+		text = unstress_monosyllables(FOOTNOTE.sub("", text))
+		# * and ⟐ mark hypothetical forms (plurals of воздух, мясо).
+		if "*" in text or "⟐" in text or PRE_REFORM.search(text) or "vocative" in tags:
 			continue
-		seen.add(item)
+		# Where a table gives two forms for one slot (второ́й, второ́ю), the
+		# first is the standard one.
+		# Pronouns' н- forms after prepositions (него́, неё) share a slot with
+		# его́, её and are kept too.
+		slot = tuple(sorted(tags))
+		if slot in seen and not (forms and fold(text) == "н" + fold(seen[slot])):
+			continue
+		seen.setdefault(slot, text)
 		forms.append({"form": text, "tags": sorted(tags)})
 	return forms[:MAX_FORMS], partners
+
+
+def syllables(token: str) -> int:
+	return sum(strip_stress(token).lower().count(v) for v in "аеёиоуыэюя")
+
+
+def unstress_monosyllables(text: str) -> str:
+	"""Drop stress marks from one-syllable words (зна́ть → знать), as headwords do."""
+	return " ".join(strip_stress(t) if syllables(t) == 1 else t for t in text.split(" "))
+
+
+_morph = None
+
+
+def morph() -> pymorphy3.MorphAnalyzer:
+	global _morph
+	if _morph is None:
+		_morph = pymorphy3.MorphAnalyzer()
+	return _morph
+
+
+def fold(text: str) -> str:
+	return strip_stress(text).lower().replace("ё", "е")
+
+
+def lemma_forms(lemma: str, forms: list[dict]) -> list[dict]:
+	"""Drop table forms that belong to another word.
+
+	wiktextract copies whole shared tables: every personal pronoun gets all of
+	я, ты, он…, and some verbs pick up suppletive or archaic forms (жела́я for
+	хоте́ть, поше́дши). When OpenCorpora knows the lemma, a one-word form must
+	be one of its forms there too.
+	"""
+	base = fold(lemma)
+	if base not in {fold(p.normal_form) for p in morph().parse(base)}:
+		return forms
+	kept = []
+	for form in forms:
+		text = form["form"]
+		# Imperatives and comparatives stay: OpenCorpora files поезжа́й under
+		# поезжа́ть and ме́ньше under ма́лый.
+		if " " in text or {"imperative", "comparative", "superlative"} & set(form["tags"]) or base in {fold(p.normal_form) for p in morph().parse(fold(text))}:
+			kept.append(form)
+	return kept
 
 
 def related_words(entry: dict) -> dict[str, list[str]]:
@@ -260,6 +416,10 @@ def related_words(entry: dict) -> dict[str, list[str]]:
 	return out
 
 
+# Every spelling Wiktionary gives as a form (ё kept), for restoring ё.
+KNOWN_FORMS: set[str] = set()
+
+
 def read_wiktionary(wanted_keys: set[str]) -> tuple[dict, dict]:
 	"""Entries for the wanted lemma keys, and a form → stressed spellings map."""
 	entries = defaultdict(list)
@@ -270,18 +430,25 @@ def read_wiktionary(wanted_keys: set[str]) -> tuple[dict, dict]:
 			for form in entry.get("forms", []):
 				text = nfc(form.get("form", ""))
 				tags = set(form.get("tags", []))
-				if STRESS in text and " " not in text and not tags & {"romanization", "dated", "archaic"}:
+				if " " in text or tags & {"romanization", "dated", "archaic", "alternative", "obsolete"}:
+					continue
+				KNOWN_FORMS.add(strip_stress(text).lower())
+				if STRESS in text:
 					stressed_forms[strip_stress(text).lower()].add(text.lower())
 			if entry.get("pos") in POS and key(entry["word"]) in wanted_keys:
 				entries[key(entry["word"])].append(entry)
 	return entries, stressed_forms
 
 
-def build_word(entries: list[dict], lemma_row: dict) -> dict | None:
-	"""Merge the Wiktionary entries that share one stressed lemma into a word."""
+def build_word(entries: list[dict]) -> dict | None:
+	"""Merge the Wiktionary entries that share one stressed lemma into a word.
+
+	Rank and frequency are set later, from every frequency row the word
+	takes a share of.
+	"""
 	first = entries[0]
 	lemma, head_tags = canonical(first)
-	pos = POS[first["pos"]][0]
+	pos = entry_pos(first)
 	senses, examples, forms, partners, related, topics = [], [], [], defaultdict(list), defaultdict(list), set()
 	ipa = None
 	for entry in entries:
@@ -291,7 +458,7 @@ def build_word(entries: list[dict], lemma_row: dict) -> dict | None:
 				break
 			labels = sorted(set(sense.get("tags", [])) & SENSE_LABELS)
 			position = len(senses)
-			senses.append({"gloss": squash(sense["glosses"][-1]), "labels": labels})
+			senses.append({"gloss": clean_gloss(sense["glosses"][-1]), "labels": labels})
 			for example in sense.get("examples", []):
 				text = squash(nfc(example.get("text", "")))
 				english = squash(example.get("english") or example.get("translation") or "")
@@ -302,6 +469,7 @@ def build_word(entries: list[dict], lemma_row: dict) -> dict | None:
 				examples.append({"en": english, "ru": text, "sense": position})
 		if not forms:
 			forms, entry_partners = entry_forms(entry)
+			forms = lemma_forms(lemma, forms)
 		else:
 			_, entry_partners = entry_forms(entry)
 		for kind, words in entry_partners.items():
@@ -313,34 +481,38 @@ def build_word(entries: list[dict], lemma_row: dict) -> dict | None:
 				topics.add(category[3:])
 		if ipa is None:
 			ipa = next((s["ipa"] for s in entry.get("sounds", []) if s.get("ipa")), None)
-	if not senses:
+	# A pronoun page that only gives case forms (том, нём, всего) isn't a
+	# word of its own; её and его́ are, through their possessive meaning.
+	if not senses or all(s.get("form_of") and not degree_headword(e, set(s.get("tags", []))) for e in entries for s in usable_senses(e)):
 		return None
-	# The canonical form doesn't always carry gender or aspect (стол); the
-	# entry's categories do.
-	for category in first.get("categories", []):
-		for tag in ("masculine", "feminine", "neuter", "animate", "inanimate", "imperfective", "perfective"):
-			if category in (f"Russian {tag} nouns", f"Russian {tag} verbs"):
-				head_tags.add(tag)
-	gender = next(iter(sorted(head_tags & GENDERS)), None)
-	if len(head_tags & GENDERS) > 1:
-		gender = "common"
+	# Only the entry's own head line counts: categories are per page, so вода́
+	# would pick up "animate, masculine" from во́да on the same page. Where the
+	# head line gives two values (ко́фе: masculine, neuter; лицо́: animate and
+	# inanimate) fill_facts decides from OpenRussian and OpenCorpora.
+	genders = head_tags & GENDERS
+	# Plural-only nouns (де́ньги, су́тки) have no gender, whatever the head
+	# line inherits from the old singular.
+	plural_only = "plural" in head_tags and "singular" not in head_tags
+	if plural_only:
+		genders = set()
+	gender = next(iter(genders)) if len(genders) == 1 else None
 	aspect = None
 	if pos == "verb":
 		has = head_tags & {"imperfective", "perfective"}
 		aspect = "biaspectual" if len(has) == 2 else next(iter(has), None)
-	animate = True if "animate" in head_tags else False if "inanimate" in head_tags else None
-	if pos != "noun":
-		animate = None
-	held = "proper-noun" if lemma_row["proper_share"] >= HOLD_PROPER_SHARE or first["pos"] == "name" else None
+	animacy = head_tags & {"animate", "inanimate"}
+	animate = animacy == {"animate"} if len(animacy) == 1 and pos == "noun" else None
 	return {
 		"animate": animate,
 		"aspect": aspect,
 		"bare": strip_stress(lemma),
 		"examples": examples[:MAX_WIKI_EXAMPLES],
 		"forms": forms,
-		"frequencyRank": lemma_row["rank"],
+		"frequencyRank": None,
 		"gender": gender if pos == "noun" else None,
-		"heldReason": held,
+		"heldReason": None,
+		"headGenders": sorted(genders),
+		"headPlural": plural_only,
 		"ipa": ipa,
 		"key": f"{key(lemma)}|{pos}|{lemma}",
 		"lemma": lemma,
@@ -349,67 +521,217 @@ def build_word(entries: list[dict], lemma_row: dict) -> dict | None:
 		"senses": senses,
 		"sourceRef": f"{first['word']}#{first['pos']}" + (f"-{first['etymology_number']}" if first.get("etymology_number") else ""),
 		"topics": sorted(topics),
-		"zipf": lemma_row["zipf"],
+		"zipf": None,
 	}
 
 
-def select_words(lemmas: list[dict], top: int) -> tuple[list[dict], dict]:
+def select_words(lemmas: list[dict], top: int, openrussian: dict) -> tuple[list[dict], dict]:
+	"""The top words by frequency, and Wiktionary's form → stressed spellings map.
+
+	The frequency list counts (unstressed lemma, part of speech) rows; a word
+	is a stressed Wiktionary headword. Each row's frequency is shared among the
+	words it can belong to: by part of speech, by capitalisation (Россия
+	against россия, from the row's proper_share) and, between homographs
+	(пора́ and по́ра), by OpenRussian's frequency order. A word's frequency is
+	the sum of its shares, so спасибо (counted as noun, interjection and
+	particle) gets all three, and a rare homograph no longer rides on a common
+	one's rank.
+	"""
 	by_key = defaultdict(list)
 	for row in lemmas:
 		by_key[row["key"]].append(row)
-	wanted = {row["key"] for row in lemmas}
 	log("reading English Wiktionary")
+	wanted = set(by_key) | {k[: -len(old)] + new for k in by_key for old, new in ALT_ENDINGS if k.endswith(old)}
 	entries, stressed_forms = read_wiktionary(wanted)
 
-	def words_for(row: dict) -> list[dict]:
-		usable = [e for e in entries.get(row["key"], []) if usable_senses(e) and (e["pos"] != "name" or row["proper_share"] >= HOLD_PROPER_SHARE)]
-		candidates = [e for e in usable if row["pos"] in POS[e["pos"]][1]]
-		if not candidates and row["pos"] not in {"noun", "verb"}:
+	built: dict[tuple, dict | None] = {}
+	excluded: dict[str, str] = {}
+	score: dict[str, float] = defaultdict(float)
+	words: dict[str, dict] = {}
+
+	def candidates(row: dict, usable: list[dict]) -> list[list[dict]]:
+		matching = [e for e in usable if row["pos"] in row_parts(e)]
+		if not matching and row["pos"] not in {"noun", "verb"}:
 			# pymorphy3 and Wiktionary often disagree on function words
-			# (который: adj or pron; также: particle or adverb; можно: predicative
-			# or adjective). The frequency is right either way, so take them.
-			candidates = [e for e in usable if e["pos"] not in {"noun", "verb", "name"}]
-		if not candidates and row["pos"] == "noun":
+			# (который: adj or pron; также: particle or adverb). The frequency is
+			# right either way, so take them.
+			matching = [e for e in usable if e["pos"] not in {"noun", "verb", "name"}]
+		if not matching and row["pos"] == "noun":
 			# спасибо (intj), миллион (num) count as nouns for pymorphy3.
-			candidates = [e for e in usable if e["pos"] in {"intj", "num"}]
-		# Group by stressed lemma: same stress merges (лук: onion, bow), different
-		# stress stays apart (за́мок, замо́к).
-		groups: dict[str, list[dict]] = defaultdict(list)
-		for entry in candidates:
-			groups[canonical(entry)[0]].append(entry)
-		out = []
-		for group in groups.values():
-			word = build_word(group, row)
+			matching = [e for e in usable if e["pos"] in {"intj", "num"}]
+		# Same stress merges (лук: onion, bow); different stress stays apart
+		# (за́мок, замо́к).
+		groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
+		for entry in matching:
+			groups[(canonical(entry)[0], entry_pos(entry))].append(entry)
+		# An interjection and a noun spelled alike are one card: приве́т (a
+		# greeting; hello!), блин (a pancake; damn!), чай (tea; methinks).
+		# Taggers count both as the noun; the AI ranks which sense is core.
+		# An adverb and a predicative spelled and stressed alike are one card
+		# too: гро́мко (loudly; it's loud), хо́лодно.
+		for (lemma, pos), entries in list(groups.items()):
+			if pos == "pred" and (lemma, "adv") in groups:
+				groups[(lemma, "adv")].extend(groups.pop((lemma, pos)))
+		if row["pos"] == "noun":
+			for entry in usable:
+				if entry["pos"] == "intj":
+					lemma = canonical(entry)[0]
+					if (lemma, "noun") in groups:
+						groups[(lemma, "noun")].append(entry)
+		return list(groups.values())
+
+	def word_for(group: list[dict]) -> dict | None:
+		ids = tuple(id(e) for e in group)
+		if ids not in built:
+			word = build_word(group)
 			if word:
-				out.append(word)
-		return out
+				reason = exclusion(group[0], word["lemma"])
+				if reason:
+					excluded[word["key"]] = reason
+				else:
+					word = words.setdefault(word["key"], word)
+			built[ids] = word
+		return built[ids]
 
-	words, seen_keys = [], set()
+	for row_key, rows in by_key.items():
+		usable = [e for e in entries.get(row_key, []) if usable_senses(e)]
+		if not usable:
+			# OpenCorpora files some lemmas under an old spelling: счастие for
+			# сча́стье, основный for основно́й.
+			for old, new in ALT_ENDINGS:
+				if row_key.endswith(old):
+					usable = [e for e in entries.get(row_key[: -len(old)] + new, []) if usable_senses(e)]
+					if usable:
+						break
+		for row in rows:
+			cands = [w for w in (word_for(g) for g in candidates(row, usable)) if w]
+			for word, share in zip(cands, homograph_shares(row, cands, openrussian)):
+				score[word["key"]] += 10 ** row["zipf"] * share
 
-	def add(row: dict) -> list[dict]:
-		added = []
-		for word in words_for(row):
-			if word["key"] not in seen_keys:
-				seen_keys.add(word["key"])
-				words.append(word)
-				added.append(word)
-		return added
-
-	missing = 0
-	for row in lemmas[:top]:
-		if not add(row):
-			missing += 1
-	log(f"  {len(words)} words from the top {top} lemmas ({missing} lemmas had no usable entry)")
-
-	# Aspect partners of included verbs come along when they're in the list.
-	partners = 0
-	for word in list(words):
+	# A score of 0 is a common noun whose row is all name uses (ча́рли).
+	ranked = sorted((k for k in score if k not in excluded and k in words and score[k] > 0), key=lambda k: (-score[k], k))
+	for rank, word_key in enumerate(ranked, start=1):
+		words[word_key]["frequencyRank"] = rank
+		words[word_key]["zipf"] = round(math.log10(score[word_key]), 2)
+	# Aspect partners come in with their verb (сказа́ть brings говори́ть
+	# forward), inside the same budget.
+	by_lemma = defaultdict(list)
+	for word in words.values():
+		if word["frequencyRank"] and word["pos"] == "verb":
+			by_lemma[key(word["lemma"])].append(word)
+	chosen, have, partners = [], set(), 0
+	for word_key in ranked:
+		if len(chosen) >= top:
+			break
+		if word_key in have:
+			continue
+		word = words[word_key]
+		chosen.append(word)
+		have.add(word_key)
 		for partner in word["relations"].get("aspect_partner", []):
-			for row in by_key.get(key(partner), []):
-				if row["pos"] == "verb" and row["rank"] > top:
-					partners += len(add(row))
-	log(f"  {partners} aspect partners added from further down the list")
-	return words, stressed_forms
+			# спланировать's partner is плани́ровать (plan), not планирова́ть
+			# (glide): match the stress when the partner has it.
+			same = by_lemma.get(key(partner), [])
+			stressed = [w for w in same if nfc(w["lemma"]).lower() == nfc(partner).lower()]
+			for other in stressed or same:
+				# A partner far down the list (a rare prefixed perfective) stays out.
+				if other["key"] not in have and len(chosen) < top and other["frequencyRank"] <= PARTNER_MAX_RANK:
+					chosen.append(other)
+					have.add(other["key"])
+					partners += other["frequencyRank"] > word["frequencyRank"]
+	reasons = Counter(excluded.values())
+	log(f"  {len(chosen)} words, {partners} of them aspect partners brought forward; never imported: " + ", ".join(f"{n} {r}" for r, n in reasons.most_common()))
+	return chosen, stressed_forms
+
+
+def load_openrussian() -> dict[str, list[dict]]:
+	"""OpenRussian rows by lowercased stressed lemma (U+0301 for its apostrophe)."""
+	rows = defaultdict(list)
+	with gzip.open(CACHE / "openrussian.jsonl.gz", "rt", encoding="utf-8") as lines:
+		for line in lines:
+			row = json.loads(line)
+			stressed = nfc(row["accented"].replace("'", STRESS)).lower()
+			rows[stressed].append(row)
+	return rows
+
+
+OPENRUSSIAN_GENDER = {"m": "masculine", "f": "feminine", "n": "neuter"}
+OPENRUSSIAN_ASPECT = {"imperfective": "imperfective", "perfective": "perfective", "both": "biaspectual"}
+MORPH_GENDER = {"masc": "masculine", "femn": "feminine", "neut": "neuter", "ms-f": "common"}
+
+
+def fill_facts(words: list[dict], openrussian: dict) -> Counter:
+	"""Gender, animacy and aspect where Wiktionary's entry doesn't give them.
+
+	OpenRussian first (same stressed lemma and part of speech), then
+	OpenCorpora through pymorphy3. Returns how many facts came from each.
+	"""
+	filled: Counter = Counter()
+	for word in words:
+		kind = {"noun": "nouns", "verb": "verbs"}.get(word["pos"])
+		if not kind:
+			continue
+		rows = [r for r in openrussian.get(word["lemma"].lower(), []) if r["kind"] == kind]
+		row = rows[0] if rows else {}
+		parses = [p for p in morph().parse(fold(word["lemma"])) if fold(p.normal_form) == fold(word["lemma"])]
+		tag = next((p.tag for p in parses if p.tag.POS == ("NOUN" if kind == "nouns" else "INFN")), None)
+		if word["pos"] == "noun":
+			# Plural-only nouns (де́ньги, су́тки) have no gender.
+			if word["gender"] is None and not word["headPlural"]:
+				gender = OPENRUSSIAN_GENDER.get(row.get("gender", ""))
+				source = "openrussian"
+				if not gender and {"masculine", "feminine"} <= set(word["headGenders"]):
+					# сирота́, колле́га: either gender, by who is meant.
+					gender, source = "common", "wiktionary"
+				if not gender and tag:
+					gender, source = MORPH_GENDER.get(tag.gender or ""), "opencorpora"
+				if gender:
+					word["gender"] = gender
+					filled[f"gender from {source}"] += 1
+			if word["animate"] is None:
+				animate = {"1": True, "0": False}.get(row.get("animate", ""))
+				source = "openrussian"
+				if animate is None and tag and tag.animacy:
+					animate, source = tag.animacy == "anim", "opencorpora"
+				if animate is not None:
+					word["animate"] = animate
+					filled[f"animacy from {source}"] += 1
+		elif word["aspect"] == "biaspectual" and row.get("aspect") in ("imperfective", "perfective"):
+			# Wiktionary marks verbs biaspectual for a rare or dated use (бежа́ть
+			# as "escape"); OpenRussian gives the aspect learners use.
+			word["aspect"] = row["aspect"]
+			filled["aspect from openrussian (was biaspectual)"] += 1
+		elif word["aspect"] is None:
+			aspect = OPENRUSSIAN_ASPECT.get(row.get("aspect", ""))
+			source = "openrussian"
+			if not aspect and tag and tag.aspect:
+				aspect, source = {"perf": "perfective", "impf": "imperfective"}[tag.aspect], "opencorpora"
+			if aspect:
+				word["aspect"] = aspect
+				filled[f"aspect from {source}"] += 1
+	return filled
+
+
+def homograph_shares(row: dict, words: list[dict], openrussian: dict) -> list[float]:
+	"""How one frequency row splits among the words it can belong to."""
+	if not words:
+		return []
+	# Name uses of a form never count for a common noun, whether or not the
+	# name is imported: Наде́жда doesn't make наде́жда more frequent, and
+	# "ча́рли" (Charlie) gets nothing.
+	capital = [w["lemma"][0].isupper() for w in words]
+	proper = row["proper_share"]
+	# A row with only capitalised candidates (москва) is the name's own.
+	case_share = {True: 1.0 if all(capital) else max(proper, 0.02), False: 1 - proper}
+	prior = []
+	for word in words:
+		ranks = [r["rank"] for r in openrussian.get(word["lemma"].lower(), [])]
+		prior.append(1 / (min(ranks, default=UNRANKED) + 100))
+	shares = []
+	for word, is_capital, p in zip(words, capital, prior):
+		same_case = sum(q for c, q in zip(capital, prior) if c == is_capital)
+		shares.append(case_share[is_capital] * p / same_case)
+	return shares
 
 
 def resolve_relations(words: list[dict]) -> None:
@@ -585,6 +907,47 @@ def read_tsv_bz2(path: Path):
 			yield line.rstrip("\n").split("\t")
 
 
+# An abbreviation inside a sentence: "т. д.", "г.", "ул." followed by more text.
+ABBREVIATED = re.compile(r"(?<![А-ЯЁа-яё])[а-яё]{1,3}\.(?=\s*[а-яё,])")
+# What may come right before a sentence-initial word: nothing, an end mark, a
+# quote or a dash, then spaces.
+SENTENCE_BREAK = re.compile(r"(?:^|[.!?…«„\"“—–-])[\s«„\"“]*$")
+
+
+def native_speakers() -> set[str]:
+	"""Tatoeba users who give Russian as their native language (level 5)."""
+	names = set()
+	with tarfile.open(CACHE / "tatoeba-user-languages.tar.bz2", "r:bz2") as tar:
+		member = next(m for m in tar.getmembers() if m.name.endswith(".csv"))
+		with tar.extractfile(member) as f:
+			for raw in f:
+				cols = raw.decode("utf-8").rstrip("\n").split("\t")
+				if len(cols) > 2 and cols[0] == "rus" and cols[1] == "5":
+					names.add(cols[2])
+	return names
+
+
+GLOSS_WORD = re.compile(r"[a-z]{4,}")
+GLOSS_STOPWORDS = {"used", "with", "that", "this", "from", "into", "something", "someone", "somebody", "thing", "being", "also", "which", "what", "have", "make", "very", "more", "most", "other", "such", "some", "only", "about", "their", "there", "when", "where", "form", "sense", "usually", "especially", "colloquial", "informal", "figuratively"}
+
+
+def gloss_words(word: dict) -> set[str]:
+	return {w for s in word["senses"] for w in GLOSS_WORD.findall(s["gloss"].lower())} - GLOSS_STOPWORDS
+
+
+def by_translation(words: list[dict], english: str) -> list[dict]:
+	"""The homographs whose own gloss words (not shared with the others) the translation uses."""
+	found = GLOSS_WORD.findall(english.lower())
+	# Plurals count too: "castles" for "castle".
+	text = set(found) | {w[:-1] for w in found if w.endswith("s")}
+	own = []
+	for word in words:
+		others = set().union(*(gloss_words(w) for w in words if w is not word))
+		if (gloss_words(word) - others) & text:
+			own.append(word)
+	return own
+
+
 def read_sentences(words: list[dict], lemmas: list[dict], stressed_forms: dict) -> list[dict]:
 	morph = pymorphy3.MorphAnalyzer()
 	rank_of = {}
@@ -611,33 +974,60 @@ def read_sentences(words: list[dict], lemmas: list[dict], stressed_forms: dict) 
 				if ru in russian and en in english and (ru not in translation or en < translation[ru]):
 					translation[ru] = en
 
-	parse_cache: dict[str, tuple[str, str] | None] = {}
+	native = native_speakers()
+	form_tags = load_form_tags()
+	parse_cache: dict[str, tuple[str, str, int] | None] = {}
 
 	def analyse(token: str):
+		"""The token's likeliest (lemma key, part of speech, frequency rank), using how the form is used in context."""
 		lower = token.lower()
 		if lower not in parse_cache:
-			parses = [p for p in morph.parse(lower) if p.tag.POS in MORPH_POS]
-			parse_cache[lower] = (key(parses[0].normal_form), MORPH_POS[parses[0].tag.POS]) if parses else None
+			weighted = parse_weights(morph, lower, form_tags)
+			best = max(weighted, key=lambda pw: pw[1], default=None)
+			if best:
+				lemma, pos = row_key(best[0], lower)
+				lemma_key = row_lemma = key(lemma)
+				# The same old spellings as select_words: счастие is сча́стье.
+				for old, new in ALT_ENDINGS:
+					if lemma_key not in word_index and lemma_key.endswith(old):
+						lemma_key = lemma_key[: -len(old)] + new
+				parse_cache[lower] = (lemma_key, pos, rank_of.get((row_lemma, pos), 99_999))
+			else:
+				parse_cache[lower] = None
 		return parse_cache[lower]
 
 	candidates = defaultdict(list)
 	for ru_id in sorted(translation):
 		text, author = russian[ru_id]
-		if len(text) > 90 or re.search(r"[A-Za-z0-9]", text):
+		# Native speakers' sentences only; no Latin, digits or abbreviations (т. д.).
+		if author not in native or len(text) > 90 or re.search(r"[A-Za-z0-9]", text) or ABBREVIATED.search(text):
 			continue
-		tokens = CYRILLIC_WORD.findall(text)
+		matches = list(CYRILLIC_WORD.finditer(text))
+		tokens = [m.group(0) for m in matches]
 		if not SENTENCE_TOKENS[0] <= len(tokens) <= SENTENCE_TOKENS[1]:
 			continue
 		ranks, hits = [], []
-		for position, token in enumerate(tokens):
+		for position, (match, token) in enumerate(zip(matches, tokens)):
+			# A capital inside a sentence is a name: "Том" is not тот.
+			mid_capital = token[0].isupper() and position > 0 and not SENTENCE_BREAK.search(text[: match.start()])
 			parsed = analyse(token)
 			if not parsed:
 				ranks.append(99_999)
 				continue
-			lemma_key, pos = parsed
-			ranks.append(rank_of.get((lemma_key, pos), 99_999))
-			matching = [w for w in word_index.get(lemma_key, []) if pos in POS_GROUPS[w["pos"]]]
-			# за́мок and замо́к can't be told apart in unstressed text.
+			lemma_key, pos, rank = parsed
+			ranks.append(rank)
+			same_lemma = [w for w in word_index.get(lemma_key, []) if not mid_capital or w["lemma"][0].isupper()]
+			matching = [w for w in same_lemma if pos in POS_GROUPS[w["pos"]]]
+			# The same fallbacks as select_words: pymorphy3 and Wiktionary
+			# file function words differently (конечно: conjunction or adverb).
+			if not matching and pos not in {"noun", "verb"}:
+				matching = [w for w in same_lemma if w["pos"] not in {"noun", "verb"}]
+			if not matching and pos == "noun":
+				matching = [w for w in same_lemma if w["pos"] in {"intj", "num"}]
+			# за́мок and замо́к can't be told apart in unstressed text; the
+			# English translation can ("castle" or "lock").
+			if len(matching) > 1:
+				matching = by_translation(matching, english[translation[ru_id]])
 			if len(matching) == 1:
 				hits.append((matching[0]["key"], position))
 		max_rank = max(ranks)
@@ -674,20 +1064,51 @@ POS_GROUPS = {
 }
 
 
-def stress_text(text: str, stressed_forms: dict) -> str:
-	"""Mark stress on each word whose stress Wiktionary gives unambiguously."""
+# One-syllable words that can take the stress of the word after them
+# (за́ городом, на́ пол, не́ был). Their mark is kept only then.
+PROCLITICS = {"без", "в", "во", "до", "за", "из", "к", "ко", "на", "над", "не", "о", "об", "от", "по", "под", "при", "про", "с", "со", "у", "через"}
 
-	def mark(match: re.Match) -> str:
+
+def restore_yo(token: str, stressed_forms: dict) -> str:
+	"""еще → ещё when only the ё spelling is a known form."""
+	lower = token.lower()
+	if "е" not in lower or "ё" in lower or lower in KNOWN_FORMS or lower in stressed_forms:
+		return token
+	options = [i for i, ch in enumerate(lower) if ch == "е" and lower[:i] + "ё" + lower[i + 1 :] in KNOWN_FORMS]
+	if len(options) != 1:
+		return token
+	i = options[0]
+	return token[:i] + ("Ё" if token[i].isupper() else "ё") + token[i + 1 :]
+
+
+def stress_text(text: str, stressed_forms: dict) -> str:
+	"""Mark stress on each word whose stress Wiktionary gives unambiguously.
+
+	Also restores ё where only the ё spelling is a word, and removes stress
+	marks from one-syllable words (ве́сь), except a preposition or не that
+	takes the stress of an unmarked word after it (за́ городом).
+	"""
+	tokens = list(CYRILLIC_WORD.finditer(text))
+	out, last = [], 0
+	for i, match in enumerate(tokens):
 		token = match.group(0)
+		out.append(text[last : match.start()])
+		last = match.end()
+		if STRESS in token or GRAVE in token:
+			if syllables(token) == 1:
+				following = tokens[i + 1].group(0) if i + 1 < len(tokens) else ""
+				shifted = strip_stress(token).lower() in PROCLITICS and following and STRESS not in following
+				token = token if shifted else strip_stress(token)
+			out.append(token)
+			continue
+		token = restore_yo(token, stressed_forms)
 		options = stressed_forms.get(token.lower())
 		# Monosyllables go unmarked, as in Wiktionary headwords.
-		if sum(token.lower().count(v) for v in "аеёиоуыэюя") < 2:
-			return token
-		if options and len(options) == 1:
-			return apply_stress(token, next(iter(options)))
-		return token
-
-	return CYRILLIC_WORD.sub(mark, text)
+		if syllables(token) >= 2 and options and len(options) == 1:
+			token = apply_stress(token, next(iter(options)))
+		out.append(token)
+	out.append(text[last:])
+	return "".join(out)
 
 
 # ---------------------------------------------------------------------------
@@ -718,7 +1139,7 @@ def build_collections(words: list[dict]) -> tuple[list[dict], list[dict]]:
 	tags = [{"label": topic, "slug": slugify(topic)} for topic in topics]
 	collections = []
 	for slug, title, wanted in COLLECTIONS:
-		members = [w for w in words if wanted & set(w["topics"]) and not w["heldReason"]]
+		members = [w for w in words if wanted & set(w["topics"])]
 		if len(members) < COLLECTION_MIN_WORDS:
 			continue
 		members = sorted(members, key=lambda w: (w["frequencyRank"], w["key"]))[:COLLECTION_MAX_WORDS]
@@ -736,14 +1157,19 @@ def main() -> None:
 	args = parser.parse_args()
 
 	lemmas = load_lemmas()
-	words, stressed_forms = select_words(lemmas, args.words)
+	openrussian = load_openrussian()
+	words, stressed_forms = select_words(lemmas, args.words, openrussian)
+	filled = fill_facts(words, openrussian)
+	for word in words:
+		del word["headGenders"], word["headPlural"]
+	log("  " + ", ".join(f"{n} {what}" for what, n in sorted(filled.items())))
 	resolve_relations(words)
 	roots = read_roots(words)
 	sentences = read_sentences(words, lemmas, stressed_forms)
 	for word in words:
 		word.setdefault("roots", [])
 		for example in word["examples"]:
-			example["ru"] = example["ru"] if STRESS in example["ru"] else stress_text(example["ru"], stressed_forms)
+			example["ru"] = stress_text(example["ru"], stressed_forms)
 	tags, collections = build_collections(words)
 
 	manifest = json.loads((SEED / "sources.json").read_text(encoding="utf-8"))

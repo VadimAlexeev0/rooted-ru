@@ -55,3 +55,10 @@ jobs:
         run: seed/scripts/content.sh --publish
       - name: Build SQL and load it into SQLite
         run: pnpm --filter @rooted-ru/seed sql --check
+      # Scores the build against the hand-checked gold set (seed/data/gold.tsv)
+      # and fails below the bar; the full report is in the job log.
+      - name: Score the seed
+        run: |
+          python3 -m pip install --quiet -r seed/requirements.txt
+          python3 seed/scripts/report.py --strict
+          cat seed/build/report.md >> "$GITHUB_STEP_SUMMARY"

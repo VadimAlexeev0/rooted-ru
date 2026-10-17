@@ -108,9 +108,13 @@ export function useStudySession({
     stateRef.current = state;
   });
   const alive = useRef(true);
+  // The round the server is running. Starting while another round is
+  // active resumes that one, under its own id, so answers must go there.
+  const liveId = useRef(sessionId);
   const start = useCallback(async () => {
     try {
       const session = await startOrResume(client, sessionId, timeZone);
+      liveId.current = session.id;
       if (alive.current) {
         dispatch({ session, type: "loaded" });
       }
@@ -130,11 +134,11 @@ export function useStudySession({
   }, [start]);
 
   const resync = useCallback(async () => {
-    const session = await client.study.session({ sessionId });
+    const session = await client.study.session({ sessionId: liveId.current });
     if (alive.current) {
       dispatch({ session, type: "loaded" });
     }
-  }, [client, sessionId]);
+  }, [client]);
 
   const save = useCallback(
     async (seq: number, attempt: number, answer: CardAnswer) => {
@@ -145,7 +149,7 @@ export function useStudySession({
             answer,
             attempt,
             seq,
-            sessionId,
+            sessionId: liveId.current,
           });
           dispatch({ answer, at: Date.now(), result, seq, type: "saved" });
           onSaved?.();
@@ -172,7 +176,7 @@ export function useStudySession({
         }
       }
     },
-    [client, onSaved, resync, sessionId]
+    [client, onSaved, resync]
   );
 
   const answer = useCallback(
@@ -194,7 +198,10 @@ export function useStudySession({
       return;
     }
     try {
-      const session = await client.study.undo({ seq: target.seq, sessionId });
+      const session = await client.study.undo({
+        seq: target.seq,
+        sessionId: liveId.current,
+      });
       if (alive.current) {
         dispatch({ seq: target.seq, session, type: "undone" });
       }
@@ -205,7 +212,7 @@ export function useStudySession({
       }
       throw error;
     }
-  }, [client, resync, sessionId]);
+  }, [client, resync]);
 
   return {
     advance: useCallback(() => dispatch({ type: "advance" }), []),

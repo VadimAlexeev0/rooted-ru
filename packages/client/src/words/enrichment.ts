@@ -61,3 +61,13 @@ export function splitMeanings<T extends RankedSense>(
   }
   return { rare, shown };
 }
+
+/** CEFR levels in order. Display and filtering only: never study pacing. */
+export const CEFR_ORDER = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
+export type CefrLevel = (typeof CEFR_ORDER)[number];
+
+/** The levels present among a set's words, easiest first. */
+export function levelsIn(words: readonly { cefr: string | null }[]) {
+  const present = new Set(words.map((w) => w.cefr));
+  return CEFR_ORDER.filter((level) => present.has(level));
+}

@@ -20,6 +20,43 @@ const slugify = (text: string) =>
     .replaceAll(/[^a-z0-9]+/gu, "-")
     .replaceAll(/^-|-$/gu, "");
 
+/**
+ * Builds sets from the AI's themes and situations: new ones arrive pending,
+ * and sets an editor changed since the last build are left alone.
+ */
+function BuildFromAi() {
+  const queryClient = useQueryClient();
+  const build = useMutation(
+    orpc.admin.collections.buildFromAi.mutationOptions({
+      onError: (error) => toast.error(error.message),
+      onSuccess: async ({ created, kept, updated }) => {
+        await queryClient.invalidateQueries({ queryKey: orpc.admin.key() });
+        toast.success(
+          `${created.length} new (pending review), ${updated.length} rebuilt, ${kept.length} kept as edited`
+        );
+      },
+    })
+  );
+  return (
+    <Button
+      disabled={build.isPending}
+      onClick={() => {
+        // oxlint-disable-next-line no-alert -- a plain confirm suits the admin
+        const ok = window.confirm(
+          "Build Explore sets from the AI's themes and situations? Sets you haven't edited since the last build get their words replaced."
+        );
+        if (ok) {
+          build.mutate({});
+        }
+      }}
+      size="sm"
+      variant="secondary"
+    >
+      {build.isPending ? "Building…" : "Build sets from AI themes"}
+    </Button>
+  );
+}
+
 function CreateForm() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -117,7 +154,10 @@ function Collections() {
       }
       title="Sets"
     >
-      <CreateForm />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CreateForm />
+        <BuildFromAi />
+      </div>
       <ol className="bg-card divide-y rounded-lg border">
         {ids.map((id, index) => {
           const set = byId.get(id);

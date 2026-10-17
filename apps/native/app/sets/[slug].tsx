@@ -1,11 +1,15 @@
+import { levelsIn } from "@rooted-ru/client/words/enrichment";
+import type { CefrLevel } from "@rooted-ru/client/words/enrichment";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { Skeleton, useToast } from "heroui-native";
 import { Plus } from "lucide-react-native";
+import { useState } from "react";
 import { Text, View } from "react-native";
 
 import { BigButton } from "@/components/ui/big-button";
 import { Screen } from "@/components/ui/screen";
+import { Segmented } from "@/components/ui/segmented";
 import { WordList } from "@/components/word-row";
 import { analytics } from "@/lib/analytics";
 import { orpc } from "@/utils/orpc";
@@ -35,8 +39,13 @@ export default function SetScreen() {
       },
     })
   );
+  const [level, setLevel] = useState<CefrLevel | "all">("all");
   const set = query.data;
-  const fresh = set?.words.filter((w) => w.stage === "new" && !w.queued) ?? [];
+  const levels = levelsIn(set?.words ?? []);
+  // A level filter (display only) narrows the list and what "Add" queues.
+  const words =
+    set?.words.filter((w) => level === "all" || w.cefr === level) ?? [];
+  const fresh = words.filter((w) => w.stage === "new" && !w.queued);
 
   if (query.isError) {
     return (
@@ -71,7 +80,9 @@ export default function SetScreen() {
           icon={Plus}
           isDisabled={fresh.length === 0 || study.isPending}
           label="Add set to study"
-          onPress={() => study.mutate({ slug })}
+          onPress={() =>
+            study.mutate(level === "all" ? { slug } : { levels: [level], slug })
+          }
         />
         <Text className="text-muted-foreground px-1 font-sans text-[13px] leading-[18px]">
           {fresh.length === 0
@@ -79,7 +90,18 @@ export default function SetScreen() {
             : `${fresh.length} new ${fresh.length === 1 ? "word comes" : "words come"} first in your next rounds, in this order.`}
         </Text>
       </View>
-      <WordList words={set.words} />
+      {levels.length > 1 ? (
+        <Segmented
+          label="Level"
+          onChange={setLevel}
+          options={[
+            { label: "All", value: "all" as const },
+            ...levels.map((value) => ({ label: value, value })),
+          ]}
+          value={level}
+        />
+      ) : null}
+      <WordList words={words} />
     </Screen>
   );
 }

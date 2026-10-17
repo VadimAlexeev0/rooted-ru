@@ -2,7 +2,8 @@
 # applies them after every other step, so they survive any rebuild.
 # Stress: an apostrophe after the stressed vowel (кни'га); one-syllable words and ё words have none.
 # fix: gender (masculine/feminine/neuter/common), aspect (imperfective/perfective/biaspectual),
-#   unpair (not aspect partners, either way), pair (aspect partners, both ways, when both are imported).
+#   unpair (not aspect partners, either way), pair (aspect partners, both ways, when both are imported),
+#   prefer (this homograph gets its spelling's frequency; OpenRussian sometimes ranks the rare one).
 # lemma	pos	fix	value	why
 блядь	noun	gender	feminine	declines as a feminine noun (бля́ди, блядью); Wiktionary's head line misleads
 полчаса'	noun	gender	masculine	полчаса́ is masculine (прошёл полчаса́)
@@ -22,3 +23,9 @@
 завладе'ть	verb	unpair	владе'ть	завладе́ть pairs with завладева́ть
 труди'ться	verb	pair	потруди'ться	the perfective partner, when imported
 соблюда'ть	verb	pair	соблюсти'	the perfective partner, when imported
+спеши'ть	verb	prefer		'to hurry'; OpenRussian ranks спе́шить ('to dismount') instead
+па'хнуть	verb	prefer		'to smell'; OpenRussian ranks пахну́ть ('to puff') instead
+мю	noun	gender	neuter	Greek letter names are indeclinable neuter nouns
+па'пка	noun	gender	feminine	the folder sense leads and takes feminine agreement; 'daddy' is the diminutive
+одино'чка	noun	gender	common	он одино́чка, она одино́чка
+уби'йца	noun	gender	common	agrees with the person: он уби́йца, она уби́йца

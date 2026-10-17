@@ -422,6 +422,33 @@ def lemma_forms(lemma: str, forms: list[dict]) -> list[dict]:
 		# поезжа́ть and ме́ньше under ма́лый.
 		if " " in text or {"imperative", "comparative", "superlative"} & set(form["tags"]) or base in {fold(p.normal_form) for p in morph().parse(fold(text))}:
 			kept.append(form)
+	return third_person_forms(base, kept)
+
+
+# The он/она/оно/они table is one shared table, and им, ним pass the
+# OpenCorpora check for both он and они.
+THIRD_PERSON_GENDER = {"он": "masculine", "она": "feminine", "оно": "neuter"}
+GENDERS = {"masculine", "feminine", "neuter"}
+
+
+def third_person_forms(base: str, forms: list[dict]) -> list[dict]:
+	"""Keep a third-person pronoun's own column: он never gets the plural им."""
+	if base not in THIRD_PERSON_GENDER and base != "они":
+		return forms
+	kept, seen = [], set()
+	for form in forms:
+		tags = form["tags"]
+		if base == "они":
+			if "singular" in tags:
+				continue
+			# Its rows come with and without "plural"; one of each slot is enough.
+			tags = [t for t in tags if t not in GENDERS | {"plural"}]
+		elif THIRD_PERSON_GENDER[base] not in tags and "nominative" not in tags:
+			continue
+		slot = (form["form"], tuple(tags))
+		if slot not in seen:
+			seen.add(slot)
+			kept.append({**form, "tags": tags})
 	return kept
 
 
@@ -761,6 +788,13 @@ def homograph_shares(row: dict, words: list[dict], openrussian: dict) -> list[fl
 	for word in words:
 		ranks = [r["rank"] for r in openrussian.get(word["lemma"].lower(), [])]
 		prior.append(1 / (min(ranks, default=UNRANKED) + 100))
+	# OpenRussian ranks one homograph of a spelling and leaves the rest near
+	# the bottom, sometimes the wrong one (спе́шить 'to dismount' over спеши́ть
+	# 'to hurry'). A checked "prefer" correction swaps in the best rank.
+	preferred = [w["lemma"] in PREFERRED for w in words]
+	if any(preferred) and not all(preferred):
+		best = max(prior)
+		prior = [best if p else 1 / (UNRANKED + 100) for p in preferred]
 	shares = []
 	for word, is_capital, p in zip(words, capital, prior):
 		same_case = sum(q for c, q in zip(capital, prior) if c == is_capital)
@@ -797,6 +831,20 @@ def resolve_relations(words: list[dict]) -> None:
 					other["relations"].sort(key=lambda l: (l["kind"], l["word"]))
 
 
+def read_preferred() -> set[str]:
+	"""Homographs a "prefer" correction gives their spelling's frequency to."""
+	preferred = set()
+	for line in CORRECTIONS.read_text(encoding="utf-8").splitlines():
+		if line.strip() and not line.startswith("#"):
+			lemma, _pos, fix, _value, _why = line.split("\t")
+			if fix == "prefer":
+				preferred.add(nfc(lemma.replace("'", STRESS)))
+	return preferred
+
+
+PREFERRED = read_preferred()
+
+
 def apply_corrections(words: list[dict]) -> Counter:
 	"""Hand-checked fixes from data/corrections.tsv, applied last so they win."""
 	by_lemma = {(w["lemma"], w["pos"]): w for w in words}
@@ -823,7 +871,9 @@ def apply_corrections(words: list[dict]) -> Counter:
 		if word is None:
 			applied["not imported"] += 1
 			continue
-		if fix in ("gender", "aspect"):
+		if fix == "prefer":
+			pass
+		elif fix in ("gender", "aspect"):
 			word[fix] = value
 		else:
 			others = by_spelling.get(nfc(value.replace("'", STRESS)), [])

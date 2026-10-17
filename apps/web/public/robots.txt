@@ -1,7 +1,29 @@
 # https://www.robotstxt.org/robotstxt.html
+# Public pages are open to search engines and AI assistants alike; the
+# learner app and admin stay out. The AI crawlers are named so the intent
+# is explicit, and share the same rules as everyone else.
 User-agent: *
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
 Disallow: /admin
+Disallow: /alphabet
+Disallow: /onboarding
+Disallow: /practice
+Disallow: /premium
+Disallow: /progress
+Disallow: /sets
+Disallow: /settings
 Disallow: /study
 Disallow: /today
+Disallow: /words
 
 Sitemap: https://rootedrussian.com/sitemap.xml

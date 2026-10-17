@@ -9,6 +9,8 @@ import type { CspEnv } from "./src/lib/csp";
 
 const INLINE_SCRIPT = /<script(?<attrs>[^>]*)>(?<body>[\s\S]*?)<\/script>/gu;
 const NONCE = /\snonce="[^"]*"/gu;
+// Data blocks such as JSON-LD never run, so the CSP doesn't need them.
+const DATA_BLOCK = /\stype="application\/ld\+json"/u;
 
 /** VITE_* values set as `import.meta.env.X` defines (JSON strings). */
 function defined(define: Record<string, unknown> | undefined): CspEnv {
@@ -62,7 +64,7 @@ async function pageRule(root: string, file: string, env: CspEnv) {
   const hashes = new Set<string>();
   for (const match of html.matchAll(INLINE_SCRIPT)) {
     const body = match.groups?.body ?? "";
-    if (body.length > 0) {
+    if (body.length > 0 && !DATA_BLOCK.test(match.groups?.attrs ?? "")) {
       const digest = createHash("sha256").update(body).digest("base64");
       hashes.add(`'sha256-${digest}'`);
     }

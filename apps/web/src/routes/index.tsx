@@ -6,8 +6,10 @@ import { RootFamily } from "@/components/welcome/root-family";
 import { SiteFooter } from "@/components/welcome/site-footer";
 import { SiteHeader } from "@/components/welcome/site-header";
 import { StageDepth } from "@/components/welcome/stage-depth";
+import { StoreBadges } from "@/components/welcome/store-badges";
 import { authClient } from "@/lib/auth-client";
 import { SITE_URL } from "@/lib/site";
+import { appJsonLd } from "@/lib/structured-data";
 
 const TITLE = "Rooted Russian: Russian words that stay";
 const DESCRIPTION =
@@ -24,6 +26,7 @@ export const Route = createFileRoute("/")({
       { content: DESCRIPTION, property: "og:description" },
       { content: "website", property: "og:type" },
     ],
+    scripts: [appJsonLd],
   }),
 });
 
@@ -113,6 +116,35 @@ function Welcome() {
           </div>
           <div className="sm:col-span-6 sm:col-start-7">
             <StageDepth />
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="words-first"
+          className="border-border mx-auto grid max-w-[1200px] gap-8 border-t px-4 pt-12 pb-16 sm:grid-cols-12 sm:px-6 sm:pt-16 sm:pb-24"
+        >
+          <h2
+            className="font-headword text-[clamp(1.75rem,3.5vw,2.5rem)] leading-[1.1] font-medium tracking-[-0.01em] sm:col-span-5"
+            id="words-first"
+          >
+            The vocabulary part of Russian
+          </h2>
+          <div className="grid content-start gap-6 sm:col-span-6 sm:col-start-7">
+            <div className="text-muted-foreground grid max-w-xl gap-4 text-[17px]/[26px]">
+              <p>
+                Rooted Russian isn’t a complete course. It doesn’t teach grammar
+                or conversation. It teaches the words, because everything else
+                is built on them.
+              </p>
+              <p>
+                Get an ending wrong and you sound a little funny, but people
+                still understand you. Without the word, there’s nothing to say.
+              </p>
+            </div>
+            <div className="grid gap-3">
+              <p className="text-sm">On iPhone and Android, too.</p>
+              <StoreBadges />
+            </div>
           </div>
         </section>
       </main>

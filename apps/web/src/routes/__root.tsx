@@ -15,6 +15,7 @@ import { AnalyticsConsentPrompt } from "@/components/analytics-consent";
 import { LearnerCache } from "@/components/learner-cache";
 import { PALETTE_SCRIPT } from "@/lib/palette";
 import { SITE_URL } from "@/lib/site";
+import { siteJsonLd } from "@/lib/structured-data";
 import type { orpc } from "@/utils/orpc";
 
 import appCss from "../index.css?url";
@@ -44,6 +45,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
       { content: "summary_large_image", name: "twitter:card" },
       { content: "#f2f4ef", name: "theme-color" },
     ],
+    scripts: [siteJsonLd],
   }),
 });
 

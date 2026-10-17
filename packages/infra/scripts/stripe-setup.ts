@@ -6,7 +6,8 @@
 //   pnpm --filter @rooted-ru/infra stripe-setup dev
 //
 // Reads STRIPE_SECRET_KEY from packages/infra/.env.<stage>.local. A test key
-// (sk_test_) sets up test mode; a live key sets up live mode. Finally it opens
+// (sk_test_ or rk_test_) sets up test mode; a live key (sk_live_ or rk_live_)
+// sets up live mode, and prod accepts only a live one. Finally it opens
 // and expires one Checkout session shaped like the app's, to prove Managed
 // Payments accepts it.
 
@@ -75,7 +76,14 @@ if (!key) {
   throw new Error(`STRIPE_SECRET_KEY is missing from ${envFile}`);
 }
 const stripe = new Stripe(key);
-const mode = key.startsWith("sk_live_") ? "live" : "test";
+// A secret (sk_) or restricted (rk_) key; Stripe's "Full access except
+// sensitive operations" key is a restricted one.
+const mode = /^[rs]k_live_/u.test(key) ? "live" : "test";
+if ((stage === "prod") !== (mode === "live")) {
+  throw new Error(
+    `${envFile} has a ${mode} key, but ${stage} needs ${stage === "prod" ? "a live" : "a test"} one`
+  );
+}
 console.error(`Stripe ${mode} mode, stage ${stage}`);
 
 // What Premium adds, matching the paywall (PREMIUM_FEATURES). Checkout and

@@ -3,19 +3,24 @@ import {
   PLANS,
   PREMIUM_FEATURES,
   TRIAL_DAYS,
+  subscribeTerms,
   trialTerms,
 } from "@rooted-ru/client/billing/plans";
 import type { PlanId } from "@rooted-ru/client/billing/plans";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { cn } from "@rooted-ru/ui/lib/utils";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { Ear, LayoutGrid, Leaf, Shuffle, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { analytics } from "@/lib/analytics";
-import { requestTrial } from "@/lib/billing";
+import { authClient } from "@/lib/auth-client";
+import { startCheckout } from "@/lib/billing";
+import { orpc } from "@/utils/orpc";
 
 const FEATURE_ICONS: Record<
   (typeof PREMIUM_FEATURES)[number]["key"],
@@ -134,22 +139,40 @@ export function Paywall({
 }) {
   const [plan, setPlan] = useState<PlanId>("yearly");
   const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  const { data: session } = authClient.useSession();
+  const { data: status } = useQuery(orpc.billing.status.queryOptions());
+  // A learner who had Premium before (any store) subscribes without a trial.
+  const trial = status?.trialAvailable !== false;
 
   useEffect(() => {
     analytics().track("paywall_viewed", { from });
   }, [from]);
 
   const start = async () => {
-    setBusy(true);
     analytics().track("trial_requested", { from, plan });
-    const result = await requestTrial(plan);
-    setBusy(false);
-    if (result === "unavailable") {
+    if (!status?.checkout) {
       toast("Premium opens soon", {
         description: "We’ll let you know the moment it’s ready.",
       });
+      onClose();
+      return;
     }
-    onClose();
+    // Premium belongs to an account, so it follows the learner to every
+    // device. A guest's progress moves across when they create one.
+    if (session?.user.isAnonymous) {
+      toast("Create an account first", {
+        description: "Premium stays with your account on every device.",
+      });
+      navigate({ search: { mode: "signup" }, to: "/login" });
+      return;
+    }
+    setBusy(true);
+    const refusal = await startCheckout(plan);
+    if (refusal) {
+      setBusy(false);
+      toast.error(refusal);
+    }
   };
 
   return (
@@ -216,10 +239,10 @@ export function Paywall({
           disabled={busy}
           onClick={start}
         >
-          Start {TRIAL_DAYS}-day free trial
+          {trial ? `Start ${TRIAL_DAYS}-day free trial` : "Subscribe"}
         </Button>
         <p className="text-muted-foreground text-center text-xs/[17px]">
-          {trialTerms(plan)}
+          {trial ? trialTerms(plan) : subscribeTerms(plan)}
         </p>
       </div>
     </div>

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { PLANS, premiumLabel, trialTerms } from "./plans";
+import {
+  billedThrough,
+  PLANS,
+  premiumLabel,
+  subscribeTerms,
+  trialTerms,
+} from "./plans";
 
 describe("plans", () => {
   it("prices the yearly plan below twelve months", () => {
@@ -45,5 +51,33 @@ describe("premiumLabel", () => {
         trial: true,
       })
     ).toBe("Trial until 23 Oct");
+  });
+});
+
+describe("billedThrough", () => {
+  const active = {
+    expiresAt: null,
+    premium: true,
+    source: "stripe",
+    trial: false,
+  };
+
+  it("names where each source bills", () => {
+    expect(billedThrough(active)).toBe("Billed through rootedrussian.com");
+    expect(billedThrough({ ...active, source: "revenuecat" })).toBe(
+      "Billed through the App Store or Google Play"
+    );
+    expect(billedThrough({ ...active, source: "admin" })).toBe(
+      "A gift from Rooted Russian"
+    );
+  });
+
+  it("says nothing without Premium", () => {
+    expect(billedThrough()).toBeNull();
+    expect(billedThrough({ ...active, premium: false })).toBeNull();
+  });
+
+  it("states the terms without a trial", () => {
+    expect(subscribeTerms("yearly")).toContain("£39.99 a year, starting today");
   });
 });

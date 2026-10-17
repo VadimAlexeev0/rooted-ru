@@ -10,6 +10,7 @@ import type { Context } from "../context";
 
 export {
   endEntitlement,
+  hadPremium,
   premiumStatus,
   setEntitlement,
 } from "@rooted-ru/db/entitlement";

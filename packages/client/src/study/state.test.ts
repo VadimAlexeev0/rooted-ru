@@ -29,6 +29,7 @@ const word = (id: number) => ({
   animate: null,
   aspect: null,
   audio: null,
+  emoji: null,
   example: null,
   gender: null,
   id,

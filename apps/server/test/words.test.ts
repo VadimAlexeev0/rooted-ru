@@ -72,6 +72,48 @@ beforeAll(async () => {
   await env.DB.batch(statements.map((statement) => env.DB.prepare(statement)));
 });
 
+describe("common words", () => {
+  it("lists approved words in frequency order without sign-in, minus mat", async () => {
+    const all = await call<{ lemma: string; rank: number }[]>(
+      "",
+      "words/common"
+    );
+    expect(all.map((row) => row.rank)).toEqual(all.map((_, i) => i + 1));
+    const order = await env.DB.prepare(
+      "select lemma from word where review = 'approved' order by frequency_rank, id"
+    ).all<{ lemma: string }>();
+    expect(all.map((row) => row.lemma)).toEqual(
+      order.results.map((row) => row.lemma)
+    );
+
+    // A word the AI marks as mat stays off the public list, and so does a
+    // word that isn't approved.
+    const [first, second] = all;
+    await env.DB.prepare("update word set review = 'pending' where lemma = ?")
+      .bind(first?.lemma)
+      .run();
+    await env.DB.prepare(
+      "insert into ai_run (kind, status, model, scope, word_ids) values ('enrich', 'complete', 'test', '{}', '[]')"
+    ).run();
+    await env.DB.prepare(
+      "insert into word_enrichment (run_id, word_id, glosses, hidden_sentence_ids, register) select (select max(id) from ai_run), id, '{}', '[]', 'mat' from word where lemma = ?"
+    )
+      .bind(second?.lemma)
+      .run();
+    const shown = await call<{ lemma: string }[]>("", "words/common", {
+      limit: 2,
+    });
+    expect(shown.map((row) => row.lemma)).not.toContain(first?.lemma);
+    expect(shown.map((row) => row.lemma)).not.toContain(second?.lemma);
+    await env.DB.prepare("update word set review = 'approved' where lemma = ?")
+      .bind(first?.lemma)
+      .run();
+    await env.DB.prepare(
+      "delete from word_enrichment where register = 'mat'"
+    ).run();
+  });
+});
+
 describe("search", () => {
   it("marks each result with the learner's stage and bookmarks", async () => {
     const cookie = await newLearner();

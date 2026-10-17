@@ -19,6 +19,8 @@ export interface Guide {
   faq: FaqItem[];
   /** Related /compare/$slug pages. */
   compare: string[];
+  /** Links the public list of the commonest words under "Read next". */
+  wordList?: boolean;
   sources?: { label: string; url: string }[];
 }
 
@@ -488,6 +490,7 @@ export const GUIDES: readonly Guide[] = [
       "Explore sets group words by topic when you want them; six starter sets are free.",
     ],
     title: "Which Russian words to learn first",
+    wordList: true,
   },
   {
     compare: ["anki", "memrise"],

@@ -9,6 +9,7 @@ const LEARN_MORE = [
   { label: "How it works", to: "/how-it-works" },
   { label: "Questions and answers", to: "/faq" },
   { label: "Guides", to: "/learn" },
+  { label: "Most common Russian words", to: "/most-common-russian-words" },
   { label: "Compare apps", to: "/compare" },
   {
     label: "Best Russian vocabulary apps",

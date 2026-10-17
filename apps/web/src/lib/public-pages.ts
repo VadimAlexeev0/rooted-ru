@@ -190,6 +190,14 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     updated: "2026-10-17",
   },
   {
+    path: "/most-common-russian-words",
+    prerender: false,
+    summary:
+      "The 1,000 most common Russian words in frequency order, with stress marks, romanisation, part of speech and the main English meaning.",
+    title: "The 1,000 most common Russian words",
+    updated: "2026-10-17",
+  },
+  {
     path: "/sources",
     prerender: false,
     summary:

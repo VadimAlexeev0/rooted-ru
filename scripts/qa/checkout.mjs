@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const [pw, chrome, jar, out] = process.argv.slice(2);
 const { chromium } = require(pw);
+const WEB = process.env.QA_WEB ?? "https://dev.rootedrussian.com";
 const cookies = readFileSync(jar, "utf8")
   .split("\n")
   .filter((l) => l.startsWith("#HttpOnly_") || (l && !l.startsWith("#")))
@@ -41,7 +42,7 @@ page.on(
   (m) => m.type() === "error" && console.log("console:", m.text())
 );
 try {
-  await page.goto("https://dev.rootedrussian.com/premium", {
+  await page.goto(`${WEB}/premium`, {
     waitUntil: "networkidle",
   });
   const consent = page.getByRole("button", { name: "No thanks" });

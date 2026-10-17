@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const [pw, chrome, out] = process.argv.slice(2);
 const { chromium } = require(pw);
-const WEB = "https://dev.rootedrussian.com";
+const WEB = process.env.QA_WEB ?? "https://dev.rootedrussian.com";
 
 const browser = await chromium.launch({ executablePath: chrome });
 const ctx = await browser.newContext({ viewport: { height: 844, width: 390 } });

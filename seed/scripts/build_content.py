@@ -440,12 +440,20 @@ def related_words(entry: dict) -> dict[str, list[str]]:
 
 # Every spelling Wiktionary gives as a form (ё kept), for restoring ё.
 KNOWN_FORMS: set[str] = set()
+# Stressed locative forms (в лесу́, на цепи́), which take over after в or на,
+# with the headword they are a form of.
+LOCATIVE_FORMS: dict[str, tuple[str, str]] = {}
+# Set phrases whose stress the locative rule would get wrong.
+PHRASE_STRESS = {"на связи": "свя́зи"}
+# Each spelling's stresses by headword: лесу is ле́су and лесу́ of лес, while
+# полку is по́лку of полка and полку́ of полк.
+LEMMA_STRESSES: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
 
 
 def read_wiktionary(wanted_keys: set[str]) -> tuple[dict, dict]:
 	"""Entries for the wanted lemma keys, and a form → stressed spellings map."""
 	entries = defaultdict(list)
-	stressed_forms: dict[str, set[str]] = defaultdict(set)
+	stressed_forms: dict[str, Counter] = defaultdict(Counter)
 	with gzip.open(CACHE / "enwiktionary-ru.jsonl.gz", "rt", encoding="utf-8") as lines:
 		for line in lines:
 			entry = json.loads(line)
@@ -456,7 +464,10 @@ def read_wiktionary(wanted_keys: set[str]) -> tuple[dict, dict]:
 					continue
 				KNOWN_FORMS.add(strip_stress(text).lower())
 				if STRESS in text:
-					stressed_forms[strip_stress(text).lower()].add(text.lower())
+					stressed_forms[strip_stress(text).lower()][text.lower()] += 1
+					LEMMA_STRESSES[strip_stress(text).lower()][entry.get("word", "")].add(text.lower())
+					if "locative" in tags:
+						LOCATIVE_FORMS[strip_stress(text).lower()] = (text.lower(), entry.get("word", ""))
 			if entry.get("pos") in POS and key(entry["word"]) in wanted_keys:
 				entries[key(entry["word"])].append(entry)
 	return entries, stressed_forms
@@ -1148,6 +1159,21 @@ def restore_yo(token: str, stressed_forms: dict) -> str:
 MARKED_WORD = re.compile(r"[а-яёА-ЯЁ][а-яёА-ЯЁ\u0301\u0300]*(?:-[а-яёА-ЯЁ][а-яёА-ЯЁ\u0301\u0300]*)*")
 
 
+# A spelling given this many times more often than any other stress of the
+# same form wins: она́ (every pronoun table) over о́на (dated оный).
+DOMINANT = 5
+
+
+def dominant_stress(options: Counter | None) -> str | None:
+	"""The stress of a form, when Wiktionary gives one, or one far more often."""
+	if not options:
+		return None
+	ranked = options.most_common(2)
+	if len(ranked) == 1 or ranked[0][1] >= DOMINANT * ranked[1][1]:
+		return ranked[0][0]
+	return None
+
+
 def stress_text(text: str, stressed_forms: dict) -> str:
 	"""Mark stress on each word whose stress Wiktionary gives unambiguously.
 
@@ -1169,10 +1195,22 @@ def stress_text(text: str, stressed_forms: dict) -> str:
 			out.append(token)
 			continue
 		token = restore_yo(token, stressed_forms)
-		options = stressed_forms.get(token.lower())
+		lower = token.lower()
+		before = tokens[i - 1].group(0).lower() if i > 0 else ""
+		options = stressed_forms.get(lower)
+		if f"{before} {lower}" in PHRASE_STRESS:
+			stressed = PHRASE_STRESS[f"{before} {lower}"]
+		elif before in {"в", "во", "на"} and options and len(options) > 1:
+			# в лесу́, на цепи́: the locative, when its own word gives every
+			# stress of the spelling, so the choice is that word's case.
+			locative, lemma = LOCATIVE_FORMS.get(lower, ("", ""))
+			own = LEMMA_STRESSES[lower].get(lemma, set())
+			stressed = locative if locative and own == set(options) else None
+		else:
+			stressed = dominant_stress(options)
 		# Monosyllables go unmarked, as in Wiktionary headwords.
-		if syllables(token) >= 2 and options and len(options) == 1:
-			token = apply_stress(token, next(iter(options)))
+		if syllables(token) >= 2 and stressed:
+			token = apply_stress(token, stressed)
 		out.append(token)
 	out.append(text[last:])
 	return "".join(out)

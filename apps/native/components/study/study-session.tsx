@@ -640,8 +640,11 @@ export function StudySession({ sessionId }: { sessionId: string }) {
         ) : null}
 
         {state.status === "loading" ? (
-          <View className="flex-1 items-center justify-center">
+          <View className="flex-1 items-center justify-center gap-3">
             <Spinner />
+            <Text className="text-muted-foreground font-sans text-[14px]">
+              Picking today’s words…
+            </Text>
           </View>
         ) : null}
         {state.status === "expired" ? (

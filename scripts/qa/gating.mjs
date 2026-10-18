@@ -34,7 +34,6 @@ const check = (name, ok, detail = "") => {
 const shot = (name) => page.screenshot({ path: `${out}/${name}.png` });
 
 await page.goto(`${WEB}/login?mode=signup`, { waitUntil: "networkidle" });
-await page.getByLabel("Name").fill("Gate QA");
 await page
   .getByLabel("Email")
   .fill(`gate-qa-${Date.now()}@test.rootedrussian.com`);

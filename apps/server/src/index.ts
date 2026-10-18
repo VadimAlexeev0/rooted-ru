@@ -15,6 +15,7 @@ import { createContext } from "./context";
 import { runCron } from "./cron";
 import { ENV } from "./env.server";
 import { allowed, clientIp, limitAuth, tooMany } from "./rate-limit";
+import { unsubscribeNow, unsubscribePage } from "./reminders";
 import { createAuth } from "./services";
 
 export { AudioWorkflow } from "./audio-workflow";
@@ -99,6 +100,16 @@ app.get("/audio/*", async (c) => {
   headers.set("Cache-Control", "public, max-age=31536000, immutable");
   return new Response(object.body, { headers });
 });
+
+// Reminder emails' unsubscribe link (see ./reminders). Signed, so no session.
+app.use("/email/*", async (c, next) => {
+  if (!(await allowed(ENV.API_LIMIT, `api:${clientIp(c)}`))) {
+    return tooMany(c);
+  }
+  return next();
+});
+app.get("/email/unsubscribe", unsubscribePage);
+app.post("/email/unsubscribe", unsubscribeNow);
 
 app.use("/*", async (c, next) => {
   const context = await createContext({ context: c });

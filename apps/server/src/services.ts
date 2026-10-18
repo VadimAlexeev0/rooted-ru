@@ -29,6 +29,7 @@ export function mailer(): SendEmail | null {
   return async (email) => {
     await ENV.EMAIL.send({
       from: { email: from, name: "Rooted Russian" },
+      headers: email.headers,
       html: email.html,
       subject: email.subject,
       text: email.text,

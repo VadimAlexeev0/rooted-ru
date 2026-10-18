@@ -1,6 +1,12 @@
 import { describeDevice } from "@rooted-ru/client/account/devices";
 import { displayName } from "@rooted-ru/client/account/name";
 import {
+  EMAIL_REMINDER_FOOTER,
+  EMAIL_REMINDER_LABEL,
+  emailReminderDetail,
+  formatHour,
+} from "@rooted-ru/client/account/reminders";
+import {
   TUNING_FOOTER,
   TUNING_LABEL,
   tuningDetail,
@@ -258,6 +264,60 @@ function Schedule() {
           />
         }
       />
+    </ListGroup>
+  );
+}
+
+/** The opt-in daily email, and the hour it goes out (plan step 9). */
+function EmailReminders() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { data: profile } = useQuery(orpc.profile.get.queryOptions());
+  const { data: session } = authClient.useSession();
+  const update = useMutation(
+    orpc.profile.update.mutationOptions({
+      onError: (error) =>
+        toast.show({ label: error.message, variant: "danger" }),
+      onSuccess: (next) => {
+        queryClient.setQueryData(orpc.profile.get.queryKey(), next);
+      },
+    })
+  );
+  if (!profile) {
+    return null;
+  }
+  const reminders = {
+    ...profile.reminders,
+    email: update.isPending
+      ? (update.variables.emailReminders ?? profile.reminders.email)
+      : profile.reminders.email,
+  };
+  const set = (emailReminders: boolean) => update.mutate({ emailReminders });
+  return (
+    <ListGroup footer={EMAIL_REMINDER_FOOTER} header="Email">
+      <ListRow
+        detail={emailReminderDetail(
+          reminders,
+          session?.user.emailVerified ?? true
+        )}
+        label={EMAIL_REMINDER_LABEL}
+        onPress={() => set(!reminders.email)}
+        value={
+          <Switch
+            accessibilityLabel={EMAIL_REMINDER_LABEL}
+            isSelected={reminders.email}
+            onSelectedChange={set}
+          />
+        }
+      />
+      {reminders.email ? (
+        <ListRow
+          chevron
+          label="Email time"
+          onPress={() => open("email-hour")}
+          value={formatHour(reminders.hour)}
+        />
+      ) : null}
     </ListGroup>
   );
 }
@@ -565,6 +625,7 @@ export default function Settings() {
       <Appearance />
       <Study />
       <Schedule />
+      <EmailReminders />
       <Cards />
       <More />
       <Privacy />

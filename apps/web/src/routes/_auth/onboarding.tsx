@@ -1,3 +1,4 @@
+import { formatHour } from "@rooted-ru/client/account/reminders";
 import { MOTIVATION, MOTIVATIONS, projectedWords } from "@rooted-ru/content";
 import type { Motivation } from "@rooted-ru/content";
 import { Button } from "@rooted-ru/ui/components/button";
@@ -12,14 +13,20 @@ import {
   Clock,
   Heart,
   Home,
+  Mail,
+  MailX,
+  Moon,
   Plane,
   Sparkles,
   Sprout,
   Sun,
+  Sunrise,
+  Sunset,
   Target,
+  Utensils,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { HoldToCommit } from "@/components/onboarding/hold-to-commit";
@@ -43,6 +50,7 @@ const STEPS = [
   "cyrillic",
   "level",
   "time",
+  "reminder",
   "plan",
   "pledge",
   "premium",
@@ -70,6 +78,8 @@ interface Answers {
   starting: StartingPoint | null;
   rounds: number;
   pledged: boolean;
+  /** The local hour for reminder emails, "off" for none, null unasked. */
+  reminder: number | "off" | null;
   /** Skipped the questions: keep the defaults. */
   skipped: boolean;
 }
@@ -79,10 +89,49 @@ const EMPTY: Answers = {
   motivation: null,
   name: "",
   pledged: false,
+  reminder: null,
   rounds: 1,
   skipped: false,
   starting: null,
 };
+
+/** Reminder emails go out on the hour (the hourly cron). */
+const REMINDER_HOURS = [
+  { hour: 8, icon: Sunrise, label: "Morning" },
+  { hour: 12, icon: Utensils, label: "Lunchtime" },
+  { hour: 18, icon: Sunset, label: "Evening" },
+  { hour: 21, icon: Moon, label: "Before bed" },
+] as const;
+
+// The answers so far survive a reload (or a trip to the paywall's
+// checkout), for this tab only: nothing is saved to the account until the end.
+const SAVED = "rooted-ru:onboarding";
+
+interface Saved {
+  answers: Answers;
+  index: number;
+}
+
+function savedProgress(): Saved | null {
+  try {
+    const raw = sessionStorage.getItem(SAVED);
+    return raw ? (JSON.parse(raw) as Saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveProgress(saved: Saved | null) {
+  try {
+    if (saved) {
+      sessionStorage.setItem(SAVED, JSON.stringify(saved));
+    } else {
+      sessionStorage.removeItem(SAVED);
+    }
+  } catch {
+    // Private windows can refuse storage; a reload then starts over.
+  }
+}
 
 interface Choice<T extends string | number> {
   value: T;
@@ -503,6 +552,34 @@ function timeStep({ answers, pick, update }: StepProps): StepView {
   };
 }
 
+function reminderStep({ answers, pick, update }: StepProps): StepView {
+  return {
+    body: (
+      <>
+        <Heading
+          hint="One short email on days you have words to review and haven’t studied yet. Turn it off any time."
+          title="Want a reminder email?"
+        />
+        <Choices
+          legend="Reminder email"
+          onPick={(value) => pick({ reminder: value })}
+          onSelect={(value) => update({ reminder: value })}
+          options={[
+            ...REMINDER_HOURS.map((option) => ({
+              hint: formatHour(option.hour),
+              icon: option.icon,
+              label: option.label,
+              value: option.hour as number | "off",
+            })),
+            { icon: MailX, label: "No emails", value: "off" },
+          ]}
+          value={answers.reminder}
+        />
+      </>
+    ),
+  };
+}
+
 function planStep({ answers, name, next }: StepProps): StepView {
   const motivation = answers.motivation ? MOTIVATION[answers.motivation] : null;
   const words = projectedWords(answers.rounds, PLAN_DAYS);
@@ -527,6 +604,12 @@ function planStep({ answers, name, next }: StepProps): StepView {
               text={`${answers.rounds} ${answers.rounds === 1 ? "round" : "rounds"} a day, about ${answers.rounds * 5} minutes`}
             />
             <PlanLine icon={Sprout} text={firstWords} />
+            {typeof answers.reminder === "number" ? (
+              <PlanLine
+                icon={Mail}
+                text={`A reminder email at ${formatHour(answers.reminder)} if you haven’t studied`}
+              />
+            ) : null}
           </ul>
           <hr className="border-border" />
           <p className="grid gap-1">
@@ -593,12 +676,13 @@ const QUESTION_VIEWS: Record<
   name: nameStep,
   plan: planStep,
   pledge: pledgeStep,
+  reminder: reminderStep,
   time: timeStep,
 };
 
 /** The step index, its direction of travel, and a timer for delayed moves. */
-function useSteps() {
-  const [index, setIndex] = useState(0);
+function useSteps(initial: number) {
+  const [index, setIndex] = useState(initial);
   const [direction, setDirection] = useState<1 | -1>(1);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancel = useCallback(() => {
@@ -692,8 +776,26 @@ function TopBar({
 function Onboarding() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { back, direction, go, index, later, next: forward } = useSteps();
-  const [answers, setAnswers] = useState<Answers>(EMPTY);
+  const { session } = Route.useRouteContext();
+  // Rendered only in the browser (the _auth layout has ssr: false).
+  const saved = useMemo(() => savedProgress(), []);
+  // A reload lands back on the question, never mid-build.
+  const {
+    back,
+    direction,
+    go,
+    index,
+    later,
+    next: forward,
+  } = useSteps(Math.min(saved?.index ?? 0, QUESTIONS));
+  const [answers, setAnswers] = useState<Answers>(
+    () =>
+      saved?.answers ?? {
+        ...EMPTY,
+        // A name from the account (or a sign-in provider) is the default.
+        name: session.data?.user.name ?? "",
+      }
+  );
   const [built, setBuilt] = useState<Built>({ status: "working" });
   const step: Step = STEPS[index] ?? "name";
 
@@ -706,6 +808,12 @@ function Onboarding() {
   useEffect(() => {
     analytics().track("onboarding_step", { index, step });
   }, [index, step]);
+
+  useEffect(() => {
+    if (step !== "build") {
+      saveProgress({ answers, index });
+    }
+  }, [answers, index, step]);
 
   /** Saves the answers and fetches the first round's deck. */
   const build = async () => {
@@ -723,6 +831,9 @@ function Onboarding() {
             cyrillic: answers.cyrillic ?? "yes",
             dailyGoal: answers.rounds,
             motivation: answers.motivation ?? undefined,
+            ...(typeof answers.reminder === "number"
+              ? { emailReminders: true, reminderHour: answers.reminder }
+              : {}),
             startingPoint: answers.starting ?? "none",
             timeZone: zone,
           });
@@ -739,10 +850,11 @@ function Onboarding() {
           daily_goal: answers.rounds,
           motivation: answers.motivation,
           pledged: answers.pledged,
-          reminder: false,
+          reminder: typeof answers.reminder === "number",
           starting_point: answers.starting ?? "none",
         });
       }
+      saveProgress(null);
       const { next } = today;
       setBuilt({
         minutes: next?.estimatedMinutes ?? 5,

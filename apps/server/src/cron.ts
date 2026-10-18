@@ -3,6 +3,7 @@ import { tuneDue } from "@rooted-ru/api/study/tune";
 
 import { backup } from "./backup";
 import { ENV } from "./env.server";
+import { remindJob } from "./reminders";
 import { getDb } from "./services";
 
 // The hourly cron. Each job is bounded so one run stays well inside the
@@ -20,6 +21,8 @@ const jobs: Record<string, (now: Date) => Promise<unknown>> = {
   /** Expired sessions, tokens and rate-limit windows, daily. */
   prune: async (now) =>
     now.getUTCHours() === DAILY_HOUR ? await pruneExpired(getDb(), now) : null,
+  /** Opted-in learners' daily email, at their chosen local hour. */
+  remind: remindJob,
   /** FSRS weights fitted to each learner's own reviews, weekly. */
   tune: (now) => tuneDue(getDb(), now),
 };

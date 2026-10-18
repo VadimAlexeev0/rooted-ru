@@ -1,4 +1,5 @@
 import { displayName } from "@rooted-ru/client/account/name";
+import { reminderHours } from "@rooted-ru/client/account/reminders";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { Skeleton, useToast } from "heroui-native";
@@ -199,6 +200,34 @@ function ReminderChoice() {
   );
 }
 
+/** The hour reminder emails go out, in the learner's own time zone. */
+function EmailHourChoice() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { data: profile } = useQuery(orpc.profile.get.queryOptions());
+  const update = useMutation(
+    orpc.profile.update.mutationOptions({
+      onError: (error) =>
+        toast.show({ label: error.message, variant: "danger" }),
+      onSuccess: (next) => {
+        queryClient.setQueryData(orpc.profile.get.queryKey(), next);
+      },
+    })
+  );
+  const hour = update.isPending
+    ? update.variables.reminderHour
+    : profile?.reminders.hour;
+  return (
+    <Choices
+      choices={reminderHours(hour ?? 18)}
+      footer="Sent only on days you have words to review and haven’t studied yet."
+      onChoose={(next) => update.mutate({ reminderHour: Number(next) })}
+      title="Email time"
+      value={hour === undefined ? undefined : String(hour)}
+    />
+  );
+}
+
 /** One page per setting that has more choices than fit in a row. */
 export default function SettingOption() {
   const { option } = useLocalSearchParams<{ option: string }>();
@@ -207,6 +236,9 @@ export default function SettingOption() {
   }
   if (option === "reminder") {
     return <ReminderChoice />;
+  }
+  if (option === "email-hour") {
+    return <EmailHourChoice />;
   }
   if (isStudyOption(option)) {
     return <StudyChoice optionKey={option} />;

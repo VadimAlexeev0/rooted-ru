@@ -53,7 +53,6 @@ async function tour(label, viewport) {
   await shot("welcome");
   await page.goto(`${WEB}/login?mode=signup`, { waitUntil: "networkidle" });
   await shot("signup");
-  await page.getByLabel("Name").fill("Tour");
   await page
     .getByLabel("Email")
     .fill(`tour-${label}-${Date.now()}@test.rootedrussian.com`);
@@ -75,6 +74,9 @@ async function tour(label, viewport) {
   await page.waitForTimeout(600);
   await shot("onboarding-time");
   await page.getByText("10 minutes", { exact: true }).click();
+  await page.waitForTimeout(600);
+  await shot("onboarding-reminder");
+  await page.getByText("Evening", { exact: true }).click();
   await page.waitForTimeout(600);
   await shot("onboarding-plan");
   await click("Continue");

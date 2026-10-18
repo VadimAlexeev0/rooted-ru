@@ -47,6 +47,8 @@ export interface ProfileView {
    * `reviews` and `fittedAt` describe the fit, null until there is one.
    */
   tuning: { on: boolean; reviews: number | null; fittedAt: Date | null };
+  /** The opt-in daily email: on, and the local hour it goes out. */
+  reminders: { email: boolean; hour: number };
 }
 
 export interface Settings {
@@ -60,6 +62,8 @@ export interface Settings {
   autoplay?: boolean;
   /** Schedule with weights fitted to the learner's own reviews. */
   fsrsTuned?: boolean;
+  emailReminders?: boolean;
+  reminderHour?: number;
 }
 
 export async function getProfile(
@@ -82,6 +86,7 @@ export async function getProfile(
     listenCards: profile.listenCards,
     motivation: profile.motivation,
     onboarded: profile.onboardedAt !== null,
+    reminders: { email: profile.emailReminders, hour: profile.reminderHour },
     sessionLength: profile.sessionLength,
     startingPoint: profile.startingPoint,
     targetRecall: profile.targetRecall,
@@ -168,6 +173,8 @@ export async function onboard(
     timeZone: string;
     motivation?: Motivation;
     commitDays?: number;
+    emailReminders?: boolean;
+    reminderHour?: number;
   },
   now: Date,
   today: string

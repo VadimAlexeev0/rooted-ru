@@ -35,7 +35,6 @@ page.on("response", async (r) => {
 await page.goto(`${WEB}/login?mode=signup`, {
   waitUntil: "networkidle",
 });
-await page.getByLabel("Name").fill("Loop QA");
 await page
   .getByLabel("Email")
   .fill(`loop-qa-${Date.now()}@test.rootedrussian.com`);

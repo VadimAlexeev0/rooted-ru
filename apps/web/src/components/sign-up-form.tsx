@@ -22,7 +22,6 @@ export default function SignUpForm({
   const form = useForm({
     defaultValues: {
       email: "",
-      name: "",
       password: "",
     },
     onSubmit: async ({ value }) => {
@@ -31,7 +30,8 @@ export default function SignUpForm({
           // Where the emailed confirmation link lands.
           callbackURL: `${window.location.origin}/today`,
           email: value.email,
-          name: value.name,
+          // Onboarding asks what to call them, first thing.
+          name: "",
           password: value.password,
         },
         {
@@ -50,7 +50,6 @@ export default function SignUpForm({
     validators: {
       onSubmit: z.object({
         email: z.email("Invalid email address"),
-        name: z.string().min(2, "Name must be at least 2 characters"),
         password: z.string().min(8, "Password must be at least 8 characters"),
       }),
     },
@@ -70,26 +69,6 @@ export default function SignUpForm({
         }}
         className="space-y-4"
       >
-        <div>
-          <form.Field name="name">
-            {(field) => (
-              <div className="space-y-2">
-                <Label htmlFor={field.name}>Name</Label>
-                <Input
-                  autoComplete="name"
-                  {...errorProps(field)}
-                  id={field.name}
-                  name={field.name}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                />
-                <FieldErrors field={field} />
-              </div>
-            )}
-          </form.Field>
-        </div>
-
         <div>
           <form.Field name="email">
             {(field) => (

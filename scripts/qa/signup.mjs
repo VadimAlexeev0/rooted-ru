@@ -17,7 +17,6 @@ page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 await page.goto(`${WEB}/`, { waitUntil: "networkidle" });
 await page.getByText("Start learning").first().click();
 await page.waitForURL(/login\?mode=signup/);
-await page.getByLabel("Name").fill("Web QA");
 await page
   .getByLabel("Email")
   .fill(`web-qa-${Date.now()}@test.rootedrussian.com`);

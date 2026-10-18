@@ -28,6 +28,7 @@ const sessionLength = z.enum(["short", "standard", "long"]);
 const targetRecall = z.number().min(0.8).max(0.95);
 const motivation = z.enum(MOTIVATIONS);
 const commitDays = z.number().int().min(3).max(30);
+const reminderHour = z.number().int().min(0).max(23);
 
 export const profileRouter = {
   /** "Delete account": type DELETE to confirm; learning data goes too. */
@@ -54,7 +55,9 @@ export const profileRouter = {
         commitDays: commitDays.optional(),
         cyrillic,
         dailyGoal,
+        emailReminders: z.boolean().optional(),
         motivation: motivation.optional(),
+        reminderHour: reminderHour.optional(),
         startingPoint,
         timeZone,
       })
@@ -89,8 +92,10 @@ export const profileRouter = {
           autoplay: z.boolean(),
           cyrillic,
           dailyGoal,
+          emailReminders: z.boolean(),
           fsrsTuned: z.boolean(),
           listenCards: z.boolean(),
+          reminderHour,
           sessionLength,
           targetRecall,
           timeZone,

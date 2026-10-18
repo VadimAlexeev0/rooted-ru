@@ -89,6 +89,9 @@ function Results({ term }: { term: string }) {
     ...orpc.words.search.queryOptions({ input: { query: term } }),
     placeholderData: keepPreviousData,
   });
+  if (cannotLoad(results)) {
+    return <LoadNotice compact query={results} />;
+  }
   if (!results.data) {
     return <Skeleton className="h-40 w-full rounded-[16px]" />;
   }

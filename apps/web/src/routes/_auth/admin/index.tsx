@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { AdminShell } from "@/components/admin/admin-shell";
+import { LoadNotice } from "@/components/load-notice";
 import { orpc } from "@/utils/orpc";
 
 export const Route = createFileRoute("/_auth/admin/")({
@@ -20,9 +21,11 @@ function Stat({ label, value }: { label: string; value: number }) {
 }
 
 function Overview() {
-  const { data } = useQuery(orpc.admin.overview.queryOptions());
+  const overview = useQuery(orpc.admin.overview.queryOptions());
+  const { data } = overview;
   return (
     <AdminShell title="Overview">
+      {overview.isError ? <LoadNotice compact query={overview} /> : null}
       {data ? (
         <div className="grid gap-6">
           <section className="grid gap-2">

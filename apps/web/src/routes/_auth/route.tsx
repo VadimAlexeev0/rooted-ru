@@ -7,10 +7,12 @@ import { authClient } from "@/lib/auth-client";
 export const Route = createFileRoute("/_auth")({
   ssr: false,
   component: AuthLayout,
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const session = await authClient.getSession();
     if (!session.data) {
+      // Back to the same page after signing in again.
       throw redirect({
+        search: { redirect: location.href },
         to: "/login",
       });
     }

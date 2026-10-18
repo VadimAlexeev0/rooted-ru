@@ -172,6 +172,39 @@ describe("admin procedures", () => {
     expect(bad.status).toBe(400);
   });
 
+  it("move the AI's short glosses with their senses", async () => {
+    const id = await wordId("kniga");
+    const before = await call<{ senses: { id: number; gloss: string }[] }>(
+      admin,
+      "admin/words/get",
+      { id }
+    );
+    const [first, second] = before.senses;
+    await env.DB.prepare(
+      "insert into ai_run (kind, status, model, scope, word_ids) values ('enrich', 'complete', 'test', '{}', '[]')"
+    ).run();
+    await env.DB.prepare(
+      `insert into word_enrichment (run_id, word_id, glosses, sense_ranks, hidden_sentence_ids) values ((select max(id) from ai_run), ?, '{"0":"short one","1":"short two"}', '{"0":"rare","1":"core"}', '[]')`
+    )
+      .bind(id)
+      .run();
+    // Swap the two senses and rewrite the one that was first.
+    await call(admin, "admin/words/setSenses", {
+      senses: [
+        { gloss: second?.gloss ?? "", id: second?.id, labels: [] },
+        { gloss: "a rewritten meaning", id: first?.id, labels: [] },
+      ],
+      wordId: id,
+    });
+    const row = await env.DB.prepare(
+      "select glosses, sense_ranks as ranks from word_enrichment where word_id = ? and current = 1"
+    )
+      .bind(id)
+      .first<{ glosses: string; ranks: string }>();
+    expect(JSON.parse(row?.glosses ?? "")).toEqual({ "0": "short two" });
+    expect(JSON.parse(row?.ranks ?? "")).toEqual({ "0": "core", "1": "rare" });
+  });
+
   it("edit a lemma and find it by the new spelling", async () => {
     const id = await wordId("vykhod");
     await call(admin, "admin/words/update", {

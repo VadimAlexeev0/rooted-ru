@@ -24,14 +24,21 @@ export const Route = createFileRoute("/login")({
   }),
   validateSearch: z.object({
     mode: z.enum(["signin", "signup", "forgot"]).optional(),
+    /** Where to go after signing in; only paths on this site. */
+    redirect: z.string().optional(),
   }),
 });
 
+/** A same-site path to return to, never another origin. */
+function safeRedirect(path: string | undefined): string | undefined {
+  return path?.startsWith("/") && !path.startsWith("//") ? path : undefined;
+}
+
 function Login() {
-  const { mode = "signin" } = Route.useSearch();
+  const { mode = "signin", redirect } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const setMode = (next: "signin" | "signup" | "forgot") =>
-    navigate({ replace: true, search: { mode: next } });
+    navigate({ replace: true, search: { mode: next, redirect } });
 
   return (
     <>
@@ -55,6 +62,7 @@ function Login() {
         <div className="border-primary/35 sm:col-span-5 sm:col-start-8 sm:border-l sm:pl-10">
           {mode === "signin" ? (
             <SignInForm
+              next={safeRedirect(redirect)}
               onForgotPassword={() => setMode("forgot")}
               onSwitchToSignUp={() => setMode("signup")}
             />

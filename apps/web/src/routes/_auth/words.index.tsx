@@ -1,4 +1,5 @@
 import { premiumLocked } from "@rooted-ru/client/billing/gate";
+import { cannotLoad } from "@rooted-ru/client/online";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -8,6 +9,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 
 import { AppShell } from "@/components/app-shell";
+import { LoadNotice } from "@/components/load-notice";
 import { OptionGroup } from "@/components/option-group";
 import { PageHeader } from "@/components/page-header";
 import { WordList } from "@/components/word-row";
@@ -82,6 +84,9 @@ function Results({ term }: { term: string }) {
     ...orpc.words.search.queryOptions({ input: { query: term } }),
     placeholderData: keepPreviousData,
   });
+  if (cannotLoad(results)) {
+    return <LoadNotice compact query={results} />;
+  }
   if (!results.data) {
     return <Skeleton className="h-40 w-full rounded-2xl" />;
   }
@@ -102,7 +107,11 @@ const SORTS = [
 
 function SavedPanel() {
   const [sort, setSort] = useState<"recent" | "stage">("recent");
-  const { data } = useQuery(orpc.words.saved.queryOptions({ input: { sort } }));
+  const saved = useQuery(orpc.words.saved.queryOptions({ input: { sort } }));
+  const { data } = saved;
+  if (cannotLoad(saved)) {
+    return <LoadNotice compact query={saved} />;
+  }
   if (!data) {
     return <Skeleton className="h-40 w-full rounded-2xl" />;
   }
@@ -133,9 +142,13 @@ function SavedPanel() {
 
 /** A set as a tile: one of its words, its name, and how far in you are. */
 function ExplorePanel() {
-  const { data } = useQuery(orpc.collections.list.queryOptions());
+  const sets = useQuery(orpc.collections.list.queryOptions());
+  const { data } = sets;
   const { data: billing } = useQuery(orpc.billing.status.queryOptions());
   const locked = premiumLocked(billing);
+  if (cannotLoad(sets)) {
+    return <LoadNotice compact query={sets} />;
+  }
   if (!data) {
     return <Skeleton className="h-72 w-full rounded-2xl" />;
   }

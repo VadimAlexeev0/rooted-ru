@@ -14,8 +14,11 @@ import { authClient } from "@/lib/auth-client";
  * Nothing here signs the learner out; Reconnect only re-checks the session.
  */
 export function LoadNotice({
+  compact = false,
   query,
 }: {
+  /** A section of a screen rather than the whole screen: smaller. */
+  compact?: boolean;
   query: { error: unknown; refetch: () => Promise<unknown> };
 }) {
   const online = useOnline();
@@ -36,6 +39,29 @@ export function LoadNotice({
     setBusy(false);
   };
 
+  if (compact) {
+    return (
+      <View
+        accessibilityRole="alert"
+        className="bg-card gap-3 rounded-[16px] p-5"
+      >
+        <View className="gap-1">
+          <Text className="font-sans-semibold text-foreground text-[17px]">
+            {copy.title}
+          </Text>
+          <Text className="text-muted-foreground font-sans text-[15px] leading-[21px]">
+            {copy.body}
+          </Text>
+        </View>
+        <BigButton
+          isLoading={busy}
+          label={copy.action}
+          onPress={retry}
+          variant="secondary"
+        />
+      </View>
+    );
+  }
   return (
     <Animated.View
       className="flex-1 items-center justify-center gap-6 px-6 py-16"

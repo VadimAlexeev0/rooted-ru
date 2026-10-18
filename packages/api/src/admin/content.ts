@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { searchTerms, stripStress } from "@rooted-ru/content";
 import type { Database } from "@rooted-ru/db";
+import { wordEnrichment } from "@rooted-ru/db/schema/ai";
 import {
   collection,
   collectionWord,
@@ -270,6 +271,59 @@ export interface SenseInput {
 }
 
 /**
+ * The AI's short glosses and sense ranks are keyed by sense position, so
+ * when an editor reorders, removes or rewrites senses they move with their
+ * sense. A sense whose meaning the editor rewrote loses its AI gloss: the
+ * editor's wording wins.
+ */
+async function remapEnrichment(
+  db: Database,
+  wordId: number,
+  before: { id: number; position: number; gloss: string }[],
+  after: SenseInput[]
+): Promise<Statement[]> {
+  const [current] = await db
+    .select({
+      glosses: wordEnrichment.glosses,
+      id: wordEnrichment.id,
+      senseRanks: wordEnrichment.senseRanks,
+    })
+    .from(wordEnrichment)
+    .where(
+      and(eq(wordEnrichment.wordId, wordId), eq(wordEnrichment.current, true))
+    )
+    .limit(1);
+  if (!current) {
+    return [];
+  }
+  const old = new Map(before.map((row) => [row.id, row]));
+  const glosses: Record<string, string> = {};
+  const senseRanks: typeof current.senseRanks = {};
+  for (const [position, input] of after.entries()) {
+    const was = input.id === undefined ? undefined : old.get(input.id);
+    if (!was) {
+      continue;
+    }
+    const from = String(was.position);
+    const to = String(position);
+    const rank = current.senseRanks[from];
+    if (rank) {
+      senseRanks[to] = rank;
+    }
+    const short = current.glosses[from];
+    if (short && was.gloss.trim() === input.gloss.trim()) {
+      glosses[to] = short;
+    }
+  }
+  return [
+    db
+      .update(wordEnrichment)
+      .set({ glosses, senseRanks })
+      .where(eq(wordEnrichment.id, current.id)),
+  ];
+}
+
+/**
  * Replaces a word's senses with the given list, in order: listed senses are
  * kept (and edited), unlisted ones deleted, ones without an id added.
  */
@@ -279,7 +333,7 @@ export async function setSenses(
   senses: SenseInput[]
 ) {
   const existing = await db
-    .select({ id: sense.id })
+    .select({ gloss: sense.gloss, id: sense.id, position: sense.position })
     .from(sense)
     .where(eq(sense.wordId, wordId));
   const own = new Set(existing.map((row) => row.id));
@@ -330,7 +384,8 @@ export async function setSenses(
     );
   }
   statements.push(
-    db.update(word).set({ editedAt: new Date() }).where(eq(word.id, wordId))
+    db.update(word).set({ editedAt: new Date() }).where(eq(word.id, wordId)),
+    ...(await remapEnrichment(db, wordId, existing, senses))
   );
   await runBatch(db, statements);
   await rebuildSearch(db, wordId);

@@ -1,4 +1,5 @@
 import { isPremiumRequired } from "@rooted-ru/client/billing/gate";
+import { isNotFound } from "@rooted-ru/client/online";
 import { levelsIn } from "@rooted-ru/client/words/enrichment";
 import type { CefrLevel } from "@rooted-ru/client/words/enrichment";
 import { Button } from "@rooted-ru/ui/components/button";
@@ -11,6 +12,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
+import { LoadNotice } from "@/components/load-notice";
 import { OptionGroup } from "@/components/option-group";
 import { PageHeader } from "@/components/page-header";
 import { WordList } from "@/components/word-row";
@@ -20,6 +22,22 @@ import { orpc } from "@/utils/orpc";
 export const Route = createFileRoute("/_auth/sets/$slug")({
   component: SetPage,
 });
+
+/** A set that doesn't exist, or one that couldn't load right now. */
+function SetProblem({
+  query,
+}: {
+  query: { error: unknown; refetch: () => Promise<unknown> };
+}) {
+  if (isNotFound(query.error)) {
+    return (
+      <p className="text-muted-foreground text-[17px]">
+        We couldn’t find that set.
+      </p>
+    );
+  }
+  return <LoadNotice compact query={query} />;
+}
 
 /** An Explore set: its words with stage dots and "Add set to study". */
 function SetPage() {
@@ -97,11 +115,7 @@ function SetPage() {
               </Button>
             </div>
           ) : null}
-          {query.isError && !locked ? (
-            <p className="text-muted-foreground text-[17px]">
-              We couldn’t find that set.
-            </p>
-          ) : null}
+          {query.isError && !locked ? <SetProblem query={query} /> : null}
           {set ? (
             <>
               {set.description ? (

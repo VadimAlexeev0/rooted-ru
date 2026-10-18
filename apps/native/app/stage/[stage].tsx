@@ -1,11 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { cannotLoad } from "@rooted-ru/client/online";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { Skeleton } from "heroui-native";
 import { Text, View } from "react-native";
 
+import { LoadNotice } from "@/components/load-notice";
 import { STAGE_LABELS } from "@/components/stage-dot";
 import { StageGlyph } from "@/components/stage-glyph";
 import { Stressed } from "@/components/stressed";
+import { BigButton } from "@/components/ui/big-button";
 import { ListGroup, ListRow } from "@/components/ui/list";
 import { Screen } from "@/components/ui/screen";
 import { orpc } from "@/utils/orpc";
@@ -28,15 +31,36 @@ const ABOUT: Record<StudiedStage, string> = {
   solid: "Reliable for weeks at a time.",
 };
 
+const PAGE_SIZE = 50;
+
 /** The words in one stage, soonest due first. */
 export default function StageWords() {
   const params = useLocalSearchParams<{ stage: string }>();
   const stage = STAGES.includes(params.stage as StudiedStage)
     ? (params.stage as StudiedStage)
     : "learning";
-  const { data } = useQuery(
-    orpc.progress.stage.queryOptions({ input: { stage } })
+  const pages = useInfiniteQuery(
+    orpc.progress.stage.infiniteOptions({
+      getNextPageParam: (last, all) =>
+        all.length * PAGE_SIZE < last.total ? all.length : undefined,
+      initialPageParam: 0,
+      input: (page: number) => ({ page, pageSize: PAGE_SIZE, stage }),
+    })
   );
+  const showMore = async () => {
+    try {
+      await pages.fetchNextPage();
+    } catch {
+      // The list keeps what it has; the button stays to try again.
+    }
+  };
+  const first = pages.data?.pages[0];
+  const data = first
+    ? {
+        items: pages.data?.pages.flatMap((page) => page.items) ?? [],
+        total: first.total,
+      }
+    : undefined;
 
   return (
     <Screen
@@ -50,7 +74,10 @@ export default function StageWords() {
           {ABOUT[stage]}
         </Text>
       </View>
-      {data ? null : <Skeleton className="h-64 w-full rounded-[16px]" />}
+      {cannotLoad(pages) ? <LoadNotice compact query={pages} /> : null}
+      {data || cannotLoad(pages) ? null : (
+        <Skeleton className="h-64 w-full rounded-[16px]" />
+      )}
       {data && data.items.length === 0 ? (
         <Text className="text-muted-foreground font-sans text-[15px]">
           No words here yet.
@@ -89,6 +116,14 @@ export default function StageWords() {
             />
           ))}
         </ListGroup>
+      ) : null}
+      {pages.hasNextPage ? (
+        <BigButton
+          isLoading={pages.isFetchingNextPage}
+          label="Show more"
+          onPress={showMore}
+          variant="secondary"
+        />
       ) : null}
     </Screen>
   );

@@ -38,6 +38,7 @@ export const studyRouter = {
     .input(
       z.object({
         answer,
+        answeredAt: z.coerce.date().optional(),
         attempt: z.number().int().min(0).max(1).default(0),
         durationMs: z.number().int().min(0).max(3_600_000).optional(),
         seq,

@@ -148,8 +148,8 @@ export function Paywall({
   const start = async () => {
     analytics().track("trial_requested", { from, plan });
     if (!status?.checkout) {
-      toast("Premium opens soon", {
-        description: "We’ll let you know the moment it’s ready.",
+      toast("Premium isn’t on sale here", {
+        description: "Payments aren’t set up on this site.",
       });
       onClose();
       return;

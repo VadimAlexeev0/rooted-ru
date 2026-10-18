@@ -128,7 +128,7 @@ export const GUIDES: readonly Guide[] = [
       "Overdue words come in order of how likely you are to have forgotten them, so a short round after a break does the most good.",
       "About six new words a round, scaling down to two when your recall falls below 80% and up to ten above 92%.",
       "Leave mid-round and your answers are saved. An unfinished round can be picked up until the end of the day.",
-      "Two buttons, Forgot and Remembered, scheduled by FSRS. There’s no Hard button to fall into a trap with.",
+      "No self-rating scale. You say whether you remembered or pick the meaning, and FSRS schedules from that. There’s no Hard button to fall into a trap with.",
       "Your streak forgives one missed day a week, so a bad day doesn’t erase months.",
     ],
     sources: [

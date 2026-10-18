@@ -64,7 +64,9 @@ describe("billedThrough", () => {
   };
 
   it("names where each source bills", () => {
-    expect(billedThrough(active)).toBe("Billed through rootedrussian.com");
+    expect(billedThrough(active)).toBe(
+      "Billed by Stripe for rootedrussian.com"
+    );
     expect(billedThrough({ ...active, source: "revenuecat" })).toBe(
       "Billed through the App Store or Google Play"
     );
@@ -97,7 +99,7 @@ describe("premiumRow", () => {
         trial: true,
       })
     ).toEqual({
-      detail: "Trial until 24 Oct · Billed through rootedrussian.com",
+      detail: "Trial until 24 Oct · Billed by Stripe for rootedrussian.com",
     });
   });
 });

@@ -87,6 +87,7 @@ function Progress() {
       <AppShell>
         <div className="grid gap-5">
           <PageHeader title="Progress" />
+          <output className="sr-only">Loading…</output>
           <Skeleton className="h-40 w-full rounded-2xl" />
           <Skeleton className="h-20 w-full rounded-2xl" />
         </div>

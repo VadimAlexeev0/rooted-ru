@@ -218,6 +218,7 @@ function Today() {
     return (
       <AppShell>
         <div className="grid gap-5 pt-6">
+          <output className="sr-only">Loading…</output>
           <Skeleton className="h-12 w-48" />
           <Skeleton className="h-10 w-full rounded-xl" />
           <Skeleton className="h-72 w-full rounded-3xl" />

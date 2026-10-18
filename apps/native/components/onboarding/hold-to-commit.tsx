@@ -7,6 +7,7 @@ import Animated, {
   Easing,
   cancelAnimation,
   interpolate,
+  ReduceMotion,
   runOnJS,
   useAnimatedProps,
   useAnimatedReaction,
@@ -207,7 +208,13 @@ export function HoldToCommit({
     progress.set(
       withTiming(
         1,
-        { duration: HOLD_MS * (1 - progress.value), easing: Easing.linear },
+        {
+          duration: HOLD_MS * (1 - progress.value),
+          easing: Easing.linear,
+          // The fill is the hold's timer, not decoration: under reduced
+          // motion it still takes the full hold, or any tap would commit.
+          reduceMotion: ReduceMotion.Never,
+        },
         (finished) => {
           if (finished) {
             runOnJS(finish)();
@@ -223,7 +230,11 @@ export function HoldToCommit({
     cancelAnimation(progress);
     press.set(withSpring(1, { damping: 14, stiffness: 220 }));
     progress.set(
-      withTiming(0, { duration: 420, easing: Easing.out(Easing.cubic) })
+      withTiming(0, {
+        duration: 420,
+        easing: Easing.out(Easing.cubic),
+        reduceMotion: ReduceMotion.Never,
+      })
     );
   };
 
@@ -266,7 +277,7 @@ export function HoldToCommit({
       accessibilityHint="Press and hold"
       accessibilityLabel={label}
       accessibilityRole="button"
-      accessibilityState={{ checked: done }}
+      accessibilityState={{ selected: done }}
       className="items-center"
       onAccessibilityAction={async () => {
         if (!done) {

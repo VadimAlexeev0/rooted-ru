@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { BookOpen, ChartNoAxesColumn, Settings, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { SkipLink } from "./skip-link";
 import UserMenu from "./user-menu";
 import { Wordmark } from "./wordmark";
 
@@ -28,6 +29,7 @@ export function AppShell({
 }) {
   return (
     <div className="min-h-svh">
+      <SkipLink />
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-5">
           <Link aria-label="Today" to="/today">
@@ -68,10 +70,11 @@ export function AppShell({
       </header>
       <main
         className={cn(
-          "mx-auto px-4 pb-28 sm:px-6 sm:pb-16",
+          "mx-auto px-4 pb-28 outline-none sm:px-6 sm:pb-16",
           wide ? "max-w-6xl" : "max-w-3xl"
         )}
         id="main"
+        tabIndex={-1}
       >
         {children}
       </main>

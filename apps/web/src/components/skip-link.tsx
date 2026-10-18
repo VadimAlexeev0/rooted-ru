@@ -1,4 +1,4 @@
-/** The first stop for keyboard users on public pages. */
+/** The first stop for keyboard users, past the header to `#main`. */
 export function SkipLink() {
   return (
     <a

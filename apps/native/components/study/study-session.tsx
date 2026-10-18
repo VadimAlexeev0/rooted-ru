@@ -1,6 +1,7 @@
 import type { CardWord, StudyCard } from "@rooted-ru/client/api";
 import { PROBLEM_COPY } from "@rooted-ru/client/online";
 import type { LoadProblem } from "@rooted-ru/client/online";
+import { feedbackLine } from "@rooted-ru/client/study/announce";
 import { LEECH_HINT } from "@rooted-ru/client/study/pause";
 import { currentCard, progress } from "@rooted-ru/client/study/state";
 import type { StudyState } from "@rooted-ru/client/study/state";
@@ -31,7 +32,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { BackHandler, Pressable, ScrollView, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  BackHandler,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
@@ -51,6 +59,7 @@ import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { haptic } from "@/lib/haptics";
 import { outbox } from "@/lib/outbox";
+import { useScreenReader } from "@/lib/screen-reader";
 import { say } from "@/lib/speech";
 import { client, orpc, timeZone } from "@/utils/orpc";
 
@@ -654,7 +663,13 @@ export function StudySession({ sessionId }: { sessionId: string }) {
   }, [sound, autoplay]);
 
   // Feedback: a haptic for the result, then it moves on by itself, unless a
-  // typed answer wasn't exact and the learner should look at the word.
+  // typed answer wasn't exact and the learner should look at the word. A
+  // screen reader hears the result and moves on with Continue.
+  const screenReader = useScreenReader();
+  const spoken = useRef({ card, word });
+  useLayoutEffect(() => {
+    spoken.current = { card, word };
+  });
   useEffect(() => {
     if (!state.feedback) {
       return;
@@ -668,6 +683,13 @@ export function StudySession({ sessionId }: { sessionId: string }) {
     } else {
       haptic.success();
     }
+    const { card: c, word: w } = spoken.current;
+    if (screenReader && c && w) {
+      AccessibilityInfo.announceForAccessibility(
+        feedbackLine(state.feedback.result, c.options ?? [], w.lemma)
+      );
+      return;
+    }
     if (typed && typed !== "exact") {
       return;
     }
@@ -676,7 +698,7 @@ export function StudySession({ sessionId }: { sessionId: string }) {
       wrong ? FEEDBACK_WRONG_MS : FEEDBACK_RIGHT_MS
     );
     return () => clearTimeout(timer);
-  }, [state.feedback, advance]);
+  }, [state.feedback, advance, screenReader]);
 
   const studying = state.status === "studying";
   const answeredSome = done > 0 && studying;

@@ -91,10 +91,16 @@ interface Choice<T extends string | number> {
   icon?: LucideIcon;
 }
 
-/** Big rows as a real radio group; picking one moves on after a beat. */
+const ARROWS = new Set(["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp"]);
+
+/**
+ * Big rows as a real radio group; picking one moves on after a beat. Arrow
+ * keys only select, as in any radio group; Enter or Space then moves on.
+ */
 function Choices<T extends string | number>({
   legend,
   onPick,
+  onSelect,
   options,
   value,
 }: {
@@ -102,7 +108,9 @@ function Choices<T extends string | number>({
   options: readonly Choice<T>[];
   value: T | null;
   onPick: (value: T) => void;
+  onSelect: (value: T) => void;
 }) {
+  const arrowed = useRef(false);
   return (
     <fieldset className="grid gap-2.5">
       <legend className="sr-only">{legend}</legend>
@@ -124,7 +132,22 @@ function Choices<T extends string | number>({
               checked={checked}
               className="sr-only"
               name={legend}
-              onChange={() => onPick(option.value)}
+              onChange={() => {
+                if (arrowed.current) {
+                  arrowed.current = false;
+                  onSelect(option.value);
+                } else {
+                  onPick(option.value);
+                }
+              }}
+              onKeyDown={(event) => {
+                if (ARROWS.has(event.key)) {
+                  arrowed.current = true;
+                } else if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onPick(option.value);
+                }
+              }}
               type="radio"
               value={String(option.value)}
             />
@@ -358,7 +381,7 @@ function nameStep({
   };
 }
 
-function motivationStep({ answers, name, pick }: StepProps): StepView {
+function motivationStep({ answers, name, pick, update }: StepProps): StepView {
   return {
     body: (
       <>
@@ -369,6 +392,7 @@ function motivationStep({ answers, name, pick }: StepProps): StepView {
         <Choices
           legend="Why Russian?"
           onPick={(value) => pick({ motivation: value })}
+          onSelect={(value) => update({ motivation: value })}
           options={MOTIVATIONS.map((value) => ({
             icon: MOTIVATION_ICONS[value],
             label: MOTIVATION[value].label,
@@ -381,7 +405,7 @@ function motivationStep({ answers, name, pick }: StepProps): StepView {
   };
 }
 
-function cyrillicStep({ answers, pick }: StepProps): StepView {
+function cyrillicStep({ answers, pick, update }: StepProps): StepView {
   return {
     body: (
       <>
@@ -392,6 +416,7 @@ function cyrillicStep({ answers, pick }: StepProps): StepView {
         <Choices
           legend="Can you read Cyrillic?"
           onPick={(value) => pick({ cyrillic: value })}
+          onSelect={(value) => update({ cyrillic: value })}
           options={[
             { label: "Yes", value: "yes" },
             { label: "A little", value: "little" },
@@ -408,7 +433,7 @@ function cyrillicStep({ answers, pick }: StepProps): StepView {
   };
 }
 
-function levelStep({ answers, pick }: StepProps): StepView {
+function levelStep({ answers, pick, update }: StepProps): StepView {
   return {
     body: (
       <>
@@ -419,6 +444,7 @@ function levelStep({ answers, pick }: StepProps): StepView {
         <Choices
           legend="How much Russian do you know?"
           onPick={(value) => pick({ starting: value })}
+          onSelect={(value) => update({ starting: value })}
           options={[
             {
               hint: "Starting from the very first words",
@@ -443,7 +469,7 @@ function levelStep({ answers, pick }: StepProps): StepView {
   };
 }
 
-function timeStep({ answers, pick }: StepProps): StepView {
+function timeStep({ answers, pick, update }: StepProps): StepView {
   return {
     body: (
       <>
@@ -454,6 +480,7 @@ function timeStep({ answers, pick }: StepProps): StepView {
         <Choices
           legend="How much time a day?"
           onPick={(value) => pick({ rounds: value })}
+          onSelect={(value) => update({ rounds: value })}
           options={[
             { hint: "1 round a day", icon: Sun, label: "5 minutes", value: 1 },
             {

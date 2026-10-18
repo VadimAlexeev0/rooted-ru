@@ -6,6 +6,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { errorProps, FieldErrors } from "@/components/field-errors";
 import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 
@@ -75,17 +76,15 @@ export default function SignUpForm({
               <div className="space-y-2">
                 <Label htmlFor={field.name}>Name</Label>
                 <Input
+                  autoComplete="name"
+                  {...errorProps(field)}
                   id={field.name}
                   name={field.name}
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
-                {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-forgot text-sm">
-                    {error?.message}
-                  </p>
-                ))}
+                <FieldErrors field={field} />
               </div>
             )}
           </form.Field>
@@ -97,18 +96,16 @@ export default function SignUpForm({
               <div className="space-y-2">
                 <Label htmlFor={field.name}>Email</Label>
                 <Input
+                  {...errorProps(field)}
                   id={field.name}
                   name={field.name}
+                  autoComplete="email"
                   type="email"
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
-                {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-forgot text-sm">
-                    {error?.message}
-                  </p>
-                ))}
+                <FieldErrors field={field} />
               </div>
             )}
           </form.Field>
@@ -120,18 +117,16 @@ export default function SignUpForm({
               <div className="space-y-2">
                 <Label htmlFor={field.name}>Password</Label>
                 <Input
+                  {...errorProps(field)}
                   id={field.name}
                   name={field.name}
+                  autoComplete="new-password"
                   type="password"
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
-                {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-forgot text-sm">
-                    {error?.message}
-                  </p>
-                ))}
+                <FieldErrors field={field} />
               </div>
             )}
           </form.Field>

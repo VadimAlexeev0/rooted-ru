@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { errorProps, FieldErrors } from "@/components/field-errors";
 import { authClient } from "@/lib/auth-client";
 
 export default function ForgotPasswordForm({ onBack }: { onBack: () => void }) {
@@ -64,6 +65,7 @@ export default function ForgotPasswordForm({ onBack }: { onBack: () => void }) {
                   <Label htmlFor={field.name}>Email</Label>
                   <Input
                     autoComplete="email"
+                    {...errorProps(field)}
                     id={field.name}
                     name={field.name}
                     type="email"
@@ -71,11 +73,7 @@ export default function ForgotPasswordForm({ onBack }: { onBack: () => void }) {
                     onBlur={field.handleBlur}
                     onChange={(e) => field.handleChange(e.target.value)}
                   />
-                  {field.state.meta.errors.map((error) => (
-                    <p key={error?.message} className="text-forgot text-sm">
-                      {error?.message}
-                    </p>
-                  ))}
+                  <FieldErrors field={field} />
                 </div>
               )}
             </form.Field>

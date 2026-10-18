@@ -25,6 +25,10 @@ const WEEKDAY = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
   weekday: "short",
 });
+const LONG_DAY = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  weekday: "long",
+});
 const dateOf = (day: string) => new Date(`${day}T00:00:00Z`);
 
 const BOX = { height: 120, width: 600 };
@@ -201,22 +205,35 @@ export function ForecastBars({
 }) {
   const top = Math.max(1, ...forecast.map((day) => day.due));
   return (
-    <ol className="grid h-32 grid-cols-7 items-end gap-2">
+    <ol
+      aria-label="Reviews due in the next seven days"
+      className="grid h-32 grid-cols-7 items-end gap-2"
+    >
       {forecast.map((day, index) => (
         <li
           className="grid h-full grid-rows-[1fr_auto_auto] gap-1"
           key={day.date}
         >
-          <span className="flex items-end">
+          <span className="sr-only">
+            {index === 0 ? "Today" : LONG_DAY.format(dateOf(day.date))}:{" "}
+            {day.due} due
+          </span>
+          <span aria-hidden className="flex items-end">
             <span
               className="bg-stage-solid/75 w-full rounded-[4px]"
               style={{ height: `${Math.max(2, (day.due / top) * 100)}%` }}
             />
           </span>
-          <span className="text-center text-sm font-semibold tabular-nums">
+          <span
+            aria-hidden
+            className="text-center text-sm font-semibold tabular-nums"
+          >
             {day.due}
           </span>
-          <span className="text-muted-foreground text-center text-xs">
+          <span
+            aria-hidden
+            className="text-muted-foreground text-center text-xs"
+          >
             {index === 0 ? "Today" : WEEKDAY.format(dateOf(day.date))}
           </span>
         </li>

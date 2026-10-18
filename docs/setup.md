@@ -66,6 +66,7 @@ Then fill it in:
 | `REVENUECAT_WEBHOOK_SECRET` | Leave empty until step 7 |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Leave empty until step 7 |
 | `VITE_POSTHOG_KEY` | Leave empty, or set it in step 6 |
+| `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | Leave empty, or set them in step 6 so a deleted account's analytics go too |
 | `DEEPSEEK_API_KEY` | Your DeepSeek key, for AI runs in `/admin/ai`. Leave empty to keep them off |
 | `AI_REASONING` | Leave empty for `low` thinking. `off` is about 7x cheaper but less accurate |
 | `TTS_PROVIDER` | Leave empty to keep audio off. `google` (AI Studio, `GEMINI_API_KEY`) or `replicate` (`REPLICATE_API_TOKEN`) turns on audio runs in `/admin/ai` |
@@ -131,6 +132,8 @@ set -a && . packages/infra/.env.prod.local && set +a && pnpm --filter @rooted-ru
 Without consent, the web app counts events with ids kept in memory: no cookie, nothing in localStorage. There is no consent banner: it is off by default. A learner who turns on Help improve Rooted Russian in Settings also gets a persistent id, session replay (all inputs masked), click autocapture, heatmaps, dead clicks and web vitals. Error tracking, surveys and feature flags work either way. Native sends events, screens, app lifecycle events and errors; its session replay needs the development build.
 
 Analytics stays off while the key is empty.
+
+5. So that deleting an account also deletes its PostHog person and events, create a personal API key (PostHog, Settings, Personal API keys) with only the **person: write** scope, limited to this project. Set it as `POSTHOG_PERSONAL_API_KEY` in both stage key files, with the project's numeric id (in the project URL) as `POSTHOG_PROJECT_ID`. Without them, deletion still removes everything in D1, and PostHog's retention ages the events out.
 
 ## 7. Payments
 
@@ -213,7 +216,26 @@ The full checklist is in [release.md](release.md). In short:
 - **Sign in with Apple and Google.** Optional. Each needs OAuth credentials: an Apple Services ID with a key, and a Google OAuth client.
 - **Contact mailboxes.** `/privacy` lists `privacy@rootedrussian.com` and `/terms` lists `hello@rootedrussian.com`. The domain's mail is on iCloud, so add both as iCloud custom-domain addresses, or give me other addresses. Account email goes out from `noreply@` and needs no mailbox.
 - **Terms.** `/terms` is a plain-language draft that assumes the law of England and Wales and that you run the app yourself. Have it checked before Premium goes on sale; its Premium section must then set out price, renewal, cancellation and refunds.
+- **Workers Paid plan.** The hourly cron fits active learners' FSRS weights, about a second of CPU per learner, ten per run. The Free plan allows 10 ms of CPU per cron run, so the fit needs Workers Paid ($5 a month, 30 seconds per run). On Free, the run stops at the fit: the prune and the Sunday backup (which run first) still happen, and learners keep the default schedule.
 - **Year-long sessions.** A daily learner is never asked to sign in again, at the cost of a lost phone staying signed in for a year (end it from Settings, Devices).
+
+## Backups and restore
+
+Two layers, both on from the first deploy:
+
+- **D1 Time Travel** restores the whole database to any minute of the last 30 days. Use it for a bad migration, a bad seed load or a bulk mistake in `/admin`. Find the bookmark, then restore (this replaces the database, so everything after that minute is lost):
+
+  ```bash
+  npx wrangler d1 time-travel info rooted-ru-database-prod- --timestamp 2027-05-09T02:59:00Z
+  ```
+
+  ```bash
+  npx wrangler d1 time-travel restore rooted-ru-database-prod- --bookmark <bookmark>
+  ```
+
+- **Weekly copies in R2.** Every Sunday the cron writes learners' own data (accounts, study state, review and practice logs, reports, billing, and words or sentences an editor changed) to the stage's `backups` bucket, as `d1/<date>/<table>.ndjson.gz` with a `manifest.json` of row counts. Eight weeks are kept. Seeded content isn't copied: the seed rebuilds it. The bucket is kept if the stack is ever torn down.
+
+  To restore one learner or one table, download that week's file from the dashboard (R2, the stage's backups bucket), unzip it, and insert the rows you need with `wrangler d1 execute`. Each line is one row, keyed by column name, plus `_rowid`.
 
 ## Optional: GitHub Actions again
 

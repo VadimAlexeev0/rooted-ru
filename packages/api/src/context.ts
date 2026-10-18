@@ -42,6 +42,12 @@ export interface Billing {
   cancelStripe: (userId: string) => Promise<void>;
 }
 
+/** Product analytics the server can act on: deleting a learner's data. */
+export interface AnalyticsEraser {
+  /** Deletes the learner's analytics person and events. */
+  forget: (userId: string) => Promise<void>;
+}
+
 export interface Context {
   session: Session | null;
   db: Database;
@@ -57,4 +63,6 @@ export interface Context {
   audio?: AudioPipeline | null;
   /** Null (or absent) on stages without Stripe keys. */
   billing?: Billing | null;
+  /** Null (or absent) on stages without a PostHog personal key. */
+  analytics?: AnalyticsEraser | null;
 }

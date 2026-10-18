@@ -1,11 +1,25 @@
+import { pruneExpired } from "@rooted-ru/api/ops";
 import { tuneDue } from "@rooted-ru/api/study/tune";
 
+import { backup } from "./backup";
+import { ENV } from "./env.server";
 import { getDb } from "./services";
 
-// The daily cron (03:00 UTC). Each job is bounded so one fire stays well
-// inside the Worker's CPU limit, and a failing job doesn't stop the rest.
+// The hourly cron. Each job is bounded so one run stays well inside the
+// Worker's CPU limit, and a failing job doesn't stop the rest. The FSRS fit
+// is the costly one, so it runs last and a few learners at a time.
+
+const DAILY_HOUR = 3;
 
 const jobs: Record<string, (now: Date) => Promise<unknown>> = {
+  /** Learners' data to R2 on Sundays, eight weeks kept. */
+  backup: async (now) =>
+    now.getUTCDay() === 0 && now.getUTCHours() === DAILY_HOUR
+      ? await backup(ENV.DB, ENV.BACKUP_BUCKET, now)
+      : null,
+  /** Expired sessions, tokens and rate-limit windows, daily. */
+  prune: async (now) =>
+    now.getUTCHours() === DAILY_HOUR ? await pruneExpired(getDb(), now) : null,
   /** FSRS weights fitted to each learner's own reviews, weekly. */
   tune: (now) => tuneDue(getDb(), now),
 };

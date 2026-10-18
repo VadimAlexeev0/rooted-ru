@@ -9,7 +9,7 @@ import {
 } from "@rooted-ru/db/schema/study";
 import { deriveStage } from "@rooted-ru/study-engine";
 import type { Stage } from "@rooted-ru/study-engine";
-import { and, count, desc, eq, gte, like, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, or, sql } from "drizzle-orm";
 
 import { premiumStatus } from "../billing/entitlement";
 import { configFor, defaultProfile, toWordState } from "../study/state";
@@ -31,9 +31,15 @@ export async function listLearners(
   db: Database,
   filter: { query?: string; page: number; pageSize: number }
 ) {
-  const pattern = filter.query ? `%${filter.query.trim()}%` : null;
+  // "%" and "_" in a search are letters, not wildcards.
+  const pattern = filter.query
+    ? `%${filter.query.trim().replaceAll(/[\\%_]/gu, (c) => `\\${c}`)}%`
+    : null;
   const where = pattern
-    ? or(like(user.email, pattern), like(user.name, pattern))
+    ? or(
+        sql`${user.email} like ${pattern} escape '\\'`,
+        sql`${user.name} like ${pattern} escape '\\'`
+      )
     : undefined;
   const [items, totals] = await db.batch([
     db

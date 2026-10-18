@@ -1,5 +1,11 @@
 import type { Database } from "@rooted-ru/db";
-import { account, session, user } from "@rooted-ru/db/schema/auth";
+import {
+  account,
+  session,
+  subscription,
+  user,
+  verification,
+} from "@rooted-ru/db/schema/auth";
 import { entitlement } from "@rooted-ru/db/schema/billing";
 import { word } from "@rooted-ru/db/schema/content";
 import {
@@ -11,11 +17,12 @@ import {
   studySession,
   studySessionCard,
   userWordState,
+  wordPause,
   wordReport,
 } from "@rooted-ru/db/schema/study";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
 
-import type { Billing } from "./context";
+import type { AnalyticsEraser, Billing } from "./context";
 
 /**
  * Deletes the learner and, through the foreign keys, everything they own:
@@ -27,10 +34,34 @@ import type { Billing } from "./context";
 export async function deleteAccount(
   db: Database,
   userId: string,
-  billing?: Billing | null
+  billing?: Billing | null,
+  analytics?: AnalyticsEraser | null
 ): Promise<{ deleted: true }> {
   await billing?.cancelStripe(userId);
-  await db.delete(user).where(eq(user.id, userId));
+  const [found] = await db
+    .select({ email: user.email })
+    .from(user)
+    .where(eq(user.id, userId));
+  await db.batch([
+    // Rows that name the learner without a foreign key: Stripe's
+    // subscription record, and reset or verification tokens.
+    db.delete(subscription).where(eq(subscription.referenceId, userId)),
+    db
+      .delete(verification)
+      .where(
+        or(
+          eq(verification.value, userId),
+          eq(verification.identifier, found?.email ?? userId)
+        )
+      ),
+    db.delete(user).where(eq(user.id, userId)),
+  ]);
+  try {
+    await analytics?.forget(userId);
+  } catch (error) {
+    // The account is gone either way; PostHog's retention ages the rest out.
+    console.error({ analyticsErase: userId, error });
+  }
   return { deleted: true };
 }
 
@@ -59,6 +90,8 @@ export async function exportLearnerData(db: Database, userId: string) {
     practice,
     reports,
     entitlements,
+    subscriptions,
+    paused,
   ] = await db.batch([
     db
       .select({
@@ -97,6 +130,18 @@ export async function exportLearnerData(db: Database, userId: string) {
     db.select().from(practiceLog).where(eq(practiceLog.userId, userId)),
     db.select().from(wordReport).where(eq(wordReport.userId, userId)),
     db.select().from(entitlement).where(eq(entitlement.userId, userId)),
+    db
+      .select({
+        billingInterval: subscription.billingInterval,
+        canceledAt: subscription.canceledAt,
+        periodEnd: subscription.periodEnd,
+        periodStart: subscription.periodStart,
+        plan: subscription.plan,
+        status: subscription.status,
+      })
+      .from(subscription)
+      .where(eq(subscription.referenceId, userId)),
+    db.select().from(wordPause).where(eq(wordPause.userId, userId)),
   ]);
   const sessionCards = cards.map((row) => row.card);
   const ids = [
@@ -107,6 +152,7 @@ export async function exportLearnerData(db: Database, userId: string) {
       ...wordIdsOf(queue),
       ...wordIdsOf(saved),
       ...wordIdsOf(reports),
+      ...wordIdsOf(paused),
     ]),
   ];
   const words =
@@ -121,6 +167,7 @@ export async function exportLearnerData(db: Database, userId: string) {
     entitlements,
     exportedAt: new Date().toISOString(),
     learnerProfile: profile ?? null,
+    pausedWords: paused,
     practiceLog: practice,
     reviewLog: reviews,
     savedWords: saved,
@@ -128,6 +175,7 @@ export async function exportLearnerData(db: Database, userId: string) {
     studyQueue: queue,
     studySessionCards: sessionCards,
     studySessions,
+    subscriptions,
     wordReports: reports,
     wordStates,
     words: Object.fromEntries(words.map((row) => [row.id, row.lemma])),

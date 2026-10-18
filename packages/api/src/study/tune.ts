@@ -195,11 +195,15 @@ export async function learnersToTune(
   return rows.map((row) => row.userId);
 }
 
-/** The cron's share: fits the stalest few learners, one at a time. */
+/**
+ * The hourly cron's share: fits the stalest few learners, one at a time.
+ * About a second of CPU each, so ten stay well inside a run's 30 seconds
+ * and still reach 1,680 learners a week.
+ */
 export async function tuneDue(
   db: Database,
   now: Date,
-  limit = 20
+  limit = 10
 ): Promise<number> {
   const due = await learnersToTune(db, now, limit);
   for (const userId of due) {

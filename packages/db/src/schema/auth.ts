@@ -43,7 +43,11 @@ export const session = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
   },
-  (table) => [index("session_userId_idx").on(table.userId)]
+  (table) => [
+    index("session_userId_idx").on(table.userId),
+    // The daily prune (packages/api/src/ops.ts).
+    index("session_expiresAt_idx").on(table.expiresAt),
+  ]
 );
 
 export const account = sqliteTable(
@@ -91,7 +95,10 @@ export const verification = sqliteTable(
       .notNull(),
     value: text("value").notNull(),
   },
-  (table) => [index("verification_identifier_idx").on(table.identifier)]
+  (table) => [
+    index("verification_identifier_idx").on(table.identifier),
+    index("verification_expiresAt_idx").on(table.expiresAt),
+  ]
 );
 
 // Better Auth's Stripe plugin (plan M10): one row per Stripe subscription,

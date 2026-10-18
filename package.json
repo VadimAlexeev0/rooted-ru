@@ -16,6 +16,7 @@
     "check": "ultracite check",
     "fix": "ultracite fix",
     "test": "turbo run test",
+    "test:lifecycle": "pnpm --filter server test:lifecycle",
     "deploy:dev": "packages/infra/deploy.sh dev",
     "deploy:prod": "packages/infra/deploy.sh prod"
   },

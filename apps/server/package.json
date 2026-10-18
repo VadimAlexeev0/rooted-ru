@@ -6,7 +6,8 @@
     "build": "tsc -b ../../packages/api && tsdown",
     "check-types": "tsc -b ../../packages/api && tsc --noEmit",
     "env:generate": "varlock codegen",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:lifecycle": "vitest run --config vitest.lifecycle.config.ts"
   },
   "dependencies": {
     "@orpc/openapi": "catalog:",
@@ -27,7 +28,9 @@
     "@rooted-ru/content": "workspace:*",
     "@rooted-ru/infra": "workspace:*",
     "@rooted-ru/seed": "workspace:*",
+    "@rooted-ru/study-engine": "workspace:*",
     "@types/node": "catalog:",
+    "drizzle-orm": "catalog:",
     "tsdown": "^0.23.0",
     "typescript": "^6.0.3",
     "vitest": "catalog:"

@@ -74,7 +74,8 @@ async function claim(
   db: Database,
   wordId: number,
   text: { ru: string; en: string },
-  review: "approved" | "rejected"
+  review: "approved" | "rejected",
+  now: Date
 ) {
   const [target] = await db
     .select({ rank: word.frequencyRank })
@@ -88,7 +89,7 @@ async function claim(
   const [created] = await db
     .insert(sentence)
     .values({
-      editedAt: new Date(),
+      editedAt: now,
       en: text.en,
       maxRank: target.rank,
       review,
@@ -109,9 +110,10 @@ async function claim(
 export async function acceptDraft(
   db: Database,
   wordId: number,
-  text: { ru: string; en: string }
+  text: { ru: string; en: string },
+  now: Date
 ) {
-  const { sentenceId, words } = await claim(db, wordId, text, "approved");
+  const { sentenceId, words } = await claim(db, wordId, text, "approved", now);
   // Where the word sits in the sentence, from its forms; first if not found.
   const forms = await db
     .select({ bare: wordForm.bare })
@@ -135,7 +137,7 @@ export async function acceptDraft(
 }
 
 /** Takes the draft off the queue without showing it to anyone. */
-export async function dismissDraft(db: Database, wordId: number) {
+export async function dismissDraft(db: Database, wordId: number, now: Date) {
   const [found] = await db
     .select({ draft: wordEnrichment.draftSentence })
     .from(wordEnrichment)
@@ -146,6 +148,6 @@ export async function dismissDraft(db: Database, wordId: number) {
   if (!found?.draft) {
     throw new ORPCError("NOT_FOUND");
   }
-  await claim(db, wordId, found.draft, "rejected");
+  await claim(db, wordId, found.draft, "rejected", now);
   return { dismissed: true as const };
 }

@@ -55,9 +55,13 @@ export default defineConfig({
         compatibilityFlags: ["nodejs_compat"],
         d1Databases: ["DB"],
         email: { send_email: [{ name: "EMAIL" }] },
-        r2Buckets: ["AUDIO_BUCKET"],
+        r2Buckets: ["AUDIO_BUCKET", "BACKUP_BUCKET"],
         // Generous, so the suite's many sign-ins from one address pass.
         ratelimits: {
+          AI_LIMIT: {
+            namespace_id: "7103",
+            simple: { limit: 100_000, period: 60 },
+          },
           API_LIMIT: {
             namespace_id: "7102",
             simple: { limit: 100_000, period: 60 },

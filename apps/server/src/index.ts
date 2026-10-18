@@ -31,6 +31,9 @@ const logError = (error: unknown) => {
   console.error(error);
 };
 
+/** Admin procedures that start (or replay) a paid AI or audio run. */
+const PAID_RUN = /^\/rpc\/admin\/ai\/(?:.+\/)?(?:start|replay)$/u;
+
 export const apiHandler = new OpenAPIHandler(appRouter, {
   interceptors: [onError(logError)],
   plugins: [
@@ -103,6 +106,13 @@ app.use("/*", async (c, next) => {
   if (
     c.req.path.startsWith("/rpc/") &&
     !(await allowed(ENV.API_LIMIT, `api:${caller}`))
+  ) {
+    return tooMany(c);
+  }
+  // Paid runs get their own, much lower limit.
+  if (
+    PAID_RUN.test(c.req.path) &&
+    !(await allowed(ENV.AI_LIMIT, `ai:${caller}`))
   ) {
     return tooMany(c);
   }

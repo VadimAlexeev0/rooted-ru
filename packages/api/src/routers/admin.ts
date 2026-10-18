@@ -294,7 +294,9 @@ export const adminRouter = {
           starter: collectionFields.starter.default(false),
         })
       )
-      .handler(({ context, input }) => createCollection(context.db, input)),
+      .handler(({ context, input }) =>
+        createCollection(context.db, input, new Date())
+      ),
     get: adminProcedure
       .input(z.object({ id }))
       .handler(({ context, input }) =>
@@ -307,12 +309,12 @@ export const adminRouter = {
     reorder: adminProcedure
       .input(z.object({ ids: z.array(id).min(1).max(200) }))
       .handler(({ context, input }) =>
-        reorderCollections(context.db, input.ids)
+        reorderCollections(context.db, input.ids, new Date())
       ),
     setWords: adminProcedure
       .input(z.object({ id, wordIds: z.array(id).max(500) }))
       .handler(({ context, input }) =>
-        setCollectionWords(context.db, input.id, input.wordIds)
+        setCollectionWords(context.db, input.id, input.wordIds, new Date())
       ),
     update: adminProcedure
       .input(
@@ -322,7 +324,7 @@ export const adminRouter = {
         })
       )
       .handler(({ context, input }) =>
-        updateCollection(context.db, input.id, input.patch)
+        updateCollection(context.db, input.id, input.patch, new Date())
       ),
   },
   /** AI-drafted example sentences waiting for an editor (plan M9). */
@@ -336,11 +338,18 @@ export const adminRouter = {
         })
       )
       .handler(({ context, input }) =>
-        acceptDraft(context.db, input.wordId, { en: input.en, ru: input.ru })
+        acceptDraft(
+          context.db,
+          input.wordId,
+          { en: input.en, ru: input.ru },
+          new Date()
+        )
       ),
     dismiss: adminProcedure
       .input(z.object({ wordId: id }))
-      .handler(({ context, input }) => dismissDraft(context.db, input.wordId)),
+      .handler(({ context, input }) =>
+        dismissDraft(context.db, input.wordId, new Date())
+      ),
     list: adminProcedure
       .input(z.object(page))
       .handler(({ context, input }) => listDrafts(context.db, input)),
@@ -361,6 +370,11 @@ export const adminRouter = {
       )
       .handler(async ({ context, input }) => {
         const now = new Date();
+        if (input.expiresAt && input.expiresAt <= now) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: "The end date has to be in the future.",
+          });
+        }
         await getLearner(context.db, input.userId, now);
         await setEntitlement(
           context.db,
@@ -433,7 +447,12 @@ export const adminRouter = {
         })
       )
       .handler(({ context, input }) =>
-        updateSentence(context.db, input.id, { en: input.en, ru: input.ru })
+        updateSentence(
+          context.db,
+          input.id,
+          { en: input.en, ru: input.ru },
+          new Date()
+        )
       ),
   },
   words: {
@@ -469,7 +488,7 @@ export const adminRouter = {
         })
       )
       .handler(({ context, input }) =>
-        setSenses(context.db, input.wordId, input.senses)
+        setSenses(context.db, input.wordId, input.senses, new Date())
       ),
     update: adminProcedure
       .input(
@@ -490,7 +509,7 @@ export const adminRouter = {
         })
       )
       .handler(({ context, input }) =>
-        updateWord(context.db, input.id, input.patch)
+        updateWord(context.db, input.id, input.patch, new Date())
       ),
   },
 };

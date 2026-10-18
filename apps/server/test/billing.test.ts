@@ -136,6 +136,12 @@ describe("billing", () => {
       { Cookie: learner }
     );
     expect(denied.status).toBe(403);
+    const past = await post(
+      "/rpc/admin/learners/grantPremium",
+      { expiresAt: new Date(Date.now() - 1000), userId: learnerId },
+      { Cookie: admin }
+    );
+    expect(past.status).toBe(400);
 
     expect(
       await call<Status>(admin, "admin/learners/grantPremium", {

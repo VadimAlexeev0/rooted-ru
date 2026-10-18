@@ -6,8 +6,18 @@ import { waitUntil } from "cloudflare:workers";
 
 import { ENV } from "./env.server";
 
+// One Drizzle client and one Better Auth instance per D1 binding: building
+// them is the costly part of a request, and the binding outlives requests.
+const databases = new WeakMap<object, Database>();
+const auths = new WeakMap<Database, ReturnType<typeof buildAuth>>();
+
 export function getDb(): Database {
-  return createDb(ENV);
+  let database = databases.get(ENV.DB);
+  if (!database) {
+    database = createDb(ENV);
+    databases.set(ENV.DB, database);
+  }
+  return database;
 }
 
 /** Account email through Cloudflare Email Sending, or null when off. */
@@ -35,11 +45,20 @@ async function logFailure(promise: Promise<unknown>) {
   }
 }
 
-export function createAuth(database: Database = getDb()) {
+function buildAuth(database: Database) {
   return createConfiguredAuth(ENV, database, {
     background: (promise) => {
       waitUntil(logFailure(promise));
     },
     sendEmail: mailer() ?? undefined,
   });
+}
+
+export function createAuth(database: Database = getDb()) {
+  let auth = auths.get(database);
+  if (!auth) {
+    auth = buildAuth(database);
+    auths.set(database, auth);
+  }
+  return auth;
 }

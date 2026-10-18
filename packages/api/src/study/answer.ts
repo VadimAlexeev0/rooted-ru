@@ -482,7 +482,8 @@ function answerWrites(db: Database, plan: AnswerPlan): BatchItem<"sqlite">[] {
   if (added) {
     writes.push(db.insert(studySessionCard).values(added));
   }
-  const repeatsUsed = session.repeatsUsed + (added && !added.planned ? 1 : 0);
+  // Counted in SQL, so two answers landing together both count.
+  const repeatsUsed = sql`${studySession.repeatsUsed} + ${added && !added.planned ? 1 : 0}`;
   writes.push(
     db
       .update(studySession)
@@ -498,7 +499,15 @@ function answerWrites(db: Database, plan: AnswerPlan): BatchItem<"sqlite">[] {
       db
         .update(learnerProfile)
         .set({ levelSignals: levelAfter.signals, levelTheta: levelAfter.theta })
-        .where(eq(learnerProfile.userId, userId))
+        .where(
+          and(
+            eq(learnerProfile.userId, userId),
+            // Only over the estimate this answer started from: if another
+            // answer moved it meanwhile, this one signal is dropped, not
+            // the other's.
+            eq(learnerProfile.levelSignals, plan.levelBefore?.signals ?? 0)
+          )
+        )
     );
   }
   return writes;
@@ -805,7 +814,7 @@ function undoSessionWrites(
       .update(studySession)
       .set({
         completedAt: null,
-        repeatsUsed: session.repeatsUsed - (added && !added.planned ? 1 : 0),
+        repeatsUsed: sql`max(0, ${studySession.repeatsUsed} - ${added && !added.planned ? 1 : 0})`,
         status: "active",
       })
       .where(eq(studySession.id, session.id))

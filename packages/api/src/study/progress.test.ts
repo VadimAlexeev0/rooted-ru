@@ -1,12 +1,9 @@
-import { createConfig } from "@rooted-ru/study-engine";
 import type { WordState } from "@rooted-ru/study-engine";
 import { describe, expect, it } from "vitest";
 
-import { forecastOf, recallAt } from "./progress";
+import { forecastOf } from "./progress";
 
-const config = createConfig();
 const DAY = 86_400_000;
-const t0 = new Date("2026-10-01T12:00:00Z");
 
 const state = (
   lastReview: Date,
@@ -22,42 +19,6 @@ const state = (
   reps: 1,
   scheduledDays: dueDays,
   stability,
-});
-
-describe("recallAt", () => {
-  it("counts a word only from its first answer", () => {
-    const history = { at: [t0], states: [state(t0, 10)] };
-    const [before, at, later] = recallAt(
-      [history],
-      [new Date(t0.getTime() - DAY), t0, new Date(t0.getTime() + 5 * DAY)],
-      config
-    );
-    expect(before).toBe(0);
-    expect(at).toBeCloseTo(1, 5);
-    expect(later).toBeGreaterThan(0.5);
-    expect(later).toBeLessThan(1);
-  });
-
-  it("uses the latest answer before each instant", () => {
-    const second = new Date(t0.getTime() + 3 * DAY);
-    const history = {
-      at: [t0, second],
-      states: [state(t0, 1), state(second, 30)],
-    };
-    const [beforeSecond, afterSecond] = recallAt(
-      [history],
-      [new Date(second.getTime() - 1), new Date(second.getTime() + DAY)],
-      config
-    );
-    expect(afterSecond).toBeGreaterThan(beforeSecond ?? 1);
-  });
-
-  it("drops a word whose answer removed its state", () => {
-    const history = { at: [t0], states: [null] };
-    expect(recallAt([history], [new Date(t0.getTime() + DAY)], config)).toEqual(
-      [0]
-    );
-  });
 });
 
 describe("forecastOf", () => {

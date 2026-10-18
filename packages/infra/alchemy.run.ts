@@ -28,12 +28,24 @@ export const db = Cloudflare.D1.Database("database", {
 // server Worker on /audio/.
 export const audioBucket = Cloudflare.R2.Bucket("audio");
 
+// Weekly copies of learners' data (apps/server/src/backup.ts), kept when
+// the stack is torn down.
+export const backupBucket = Cloudflare.R2.Bucket("backups").pipe(
+  Alchemy.RemovalPolicy.retain()
+);
+
 const optionalSecret = (name: string) => {
   const value = process.env[name];
   return value ? { [name]: Redacted.make(value) } : {};
 };
 
 const serverEnv = {
+  // Starting a paid AI or audio run, per admin: a slip or a script can't
+  // start a run of runs.
+  AI_LIMIT: Cloudflare.RateLimit("AI_LIMIT", {
+    namespaceId: 7103,
+    simple: { limit: 6, period: 60 },
+  }),
   // The admin AI pipeline's text model (plan M9): Claude Haiku 5.5, which
   // the prompt is written for. "deepseek-flash" uses DeepSeek instead.
   AI_MODEL: Config.String("AI_MODEL").pipe(
@@ -57,6 +69,7 @@ const serverEnv = {
     namespaceId: 7101,
     simple: { limit: 20, period: 60 },
   }),
+  BACKUP_BUCKET: backupBucket,
   BETTER_AUTH_SECRET: Config.Redacted("BETTER_AUTH_SECRET"),
   // Resolves to the Worker's first custom domain, or its workers.dev URL.
   BETTER_AUTH_URL: Cloudflare.Worker.URL,
@@ -85,6 +98,12 @@ const serverEnv = {
   ...(process.env.DEEPSEEK_API_KEY
     ? { DEEPSEEK_API_KEY: Redacted.make(process.env.DEEPSEEK_API_KEY) }
     : {}),
+  // Account deletion also deletes the learner's PostHog person. Optional:
+  // without both, analytics data ages out on PostHog's own retention.
+  ...optionalSecret("POSTHOG_PERSONAL_API_KEY"),
+  POSTHOG_PROJECT_ID: Config.String("POSTHOG_PROJECT_ID").pipe(
+    Config.withDefault("")
+  ),
   // Word audio voice. Audio runs stay off until TTS_PROVIDER is "google" or
   // "replicate" and that provider's key is set: no clip is ever made by
   // default (plan §8).
@@ -147,8 +166,8 @@ export default Alchemy.Stack(
       compatibility: {
         flags: ["nodejs_compat"],
       },
-      // The daily jobs in apps/server/src/cron.ts.
-      crons: ["0 3 * * *"],
+      // The jobs in apps/server/src/cron.ts.
+      crons: ["0 * * * *"],
       dev: {
         port: 3000,
       },

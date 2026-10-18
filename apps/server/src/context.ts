@@ -12,6 +12,7 @@ import type { Database } from "@rooted-ru/db";
 import type { Context as HonoContext } from "hono";
 
 import { ENV } from "./env.server";
+import { posthogEraser } from "./posthog";
 import { createAuth, getDb } from "./services";
 import { textModel } from "./text-model";
 import { audioStore, voiceConfig } from "./voice";
@@ -102,6 +103,7 @@ export async function createContext({
   });
   return {
     ai: aiPipeline(),
+    analytics: posthogEraser(),
     audio: audioPipeline(),
     billing: billing(db),
     db,

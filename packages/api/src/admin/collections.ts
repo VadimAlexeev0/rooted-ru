@@ -80,7 +80,8 @@ export async function createCollection(
   db: Database,
   input: Required<Omit<CollectionPatch, "description">> & {
     description?: string | null;
-  }
+  },
+  now: Date
 ) {
   const [last] = await db
     .select({ position: max(collection.position) })
@@ -90,7 +91,7 @@ export async function createCollection(
       .insert(collection)
       .values({
         ...input,
-        editedAt: new Date(),
+        editedAt: now,
         position: (last?.position ?? -1) + 1,
         sourceId: EDITOR_SOURCE,
       })
@@ -104,12 +105,13 @@ export async function createCollection(
 export async function updateCollection(
   db: Database,
   id: number,
-  patch: CollectionPatch
+  patch: CollectionPatch,
+  now: Date
 ) {
   try {
     const updated = await db
       .update(collection)
-      .set({ ...patch, editedAt: new Date() })
+      .set({ ...patch, editedAt: now })
       .where(eq(collection.id, id))
       .returning({ id: collection.id });
     if (updated.length === 0) {
@@ -124,7 +126,8 @@ export async function updateCollection(
 export async function setCollectionWords(
   db: Database,
   id: number,
-  wordIds: number[]
+  wordIds: number[],
+  now: Date
 ) {
   const unique = [...new Set(wordIds)];
   const rows = unique.map((wordId, position) => ({
@@ -137,10 +140,7 @@ export async function setCollectionWords(
     ...chunks(rows, WORDS_PER_INSERT).map((part) =>
       db.insert(collectionWord).values(part)
     ),
-    db
-      .update(collection)
-      .set({ editedAt: new Date() })
-      .where(eq(collection.id, id)),
+    db.update(collection).set({ editedAt: now }).where(eq(collection.id, id)),
   ];
   const [first, ...rest] = statements;
   if (first) {
@@ -149,11 +149,15 @@ export async function setCollectionWords(
 }
 
 /** Sets the Explore order: the listed sets first, in the given order. */
-export async function reorderCollections(db: Database, ids: number[]) {
+export async function reorderCollections(
+  db: Database,
+  ids: number[],
+  now: Date
+) {
   const [first, ...rest] = ids.map((id, position) =>
     db
       .update(collection)
-      .set({ editedAt: new Date(), position })
+      .set({ editedAt: now, position })
       .where(eq(collection.id, id))
   );
   if (first) {

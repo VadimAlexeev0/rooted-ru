@@ -244,11 +244,16 @@ export interface WordPatch {
 }
 
 /** Edits a word's headword and grammar. */
-export async function updateWord(db: Database, id: number, patch: WordPatch) {
+export async function updateWord(
+  db: Database,
+  id: number,
+  patch: WordPatch,
+  now: Date
+) {
   const changes = {
     ...patch,
     ...(patch.lemma ? { bare: stripStress(patch.lemma) } : {}),
-    editedAt: new Date(),
+    editedAt: now,
   };
   const updated = await db
     .update(word)
@@ -330,7 +335,8 @@ async function remapEnrichment(
 export async function setSenses(
   db: Database,
   wordId: number,
-  senses: SenseInput[]
+  senses: SenseInput[],
+  now: Date
 ) {
   const existing = await db
     .select({ gloss: sense.gloss, id: sense.id, position: sense.position })
@@ -384,7 +390,7 @@ export async function setSenses(
     );
   }
   statements.push(
-    db.update(word).set({ editedAt: new Date() }).where(eq(word.id, wordId)),
+    db.update(word).set({ editedAt: now }).where(eq(word.id, wordId)),
     ...(await remapEnrichment(db, wordId, existing, senses))
   );
   await runBatch(db, statements);
@@ -441,11 +447,12 @@ export async function setRootLinkReview(
 export async function updateSentence(
   db: Database,
   id: number,
-  patch: { ru?: string; en?: string }
+  patch: { ru?: string; en?: string },
+  now: Date
 ) {
   const updated = await db
     .update(sentence)
-    .set({ ...patch, editedAt: new Date() })
+    .set({ ...patch, editedAt: now })
     .where(eq(sentence.id, id))
     .returning({ id: sentence.id });
   if (updated.length === 0) {

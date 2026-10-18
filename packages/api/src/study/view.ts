@@ -146,7 +146,7 @@ export function cardSenses(senses: { gloss: string; rank: number }[]) {
   );
 }
 
-async function cardWords(
+export async function cardWords(
   db: Database,
   userId: string,
   wordIds: number[]

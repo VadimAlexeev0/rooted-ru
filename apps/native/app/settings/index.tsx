@@ -16,6 +16,9 @@ import {
   premiumLocked,
 } from "@rooted-ru/client/billing/gate";
 import { premiumRow } from "@rooted-ru/client/billing/plans";
+import { clearPack, refreshPack } from "@rooted-ru/client/offline/store";
+import { useOfflineData } from "@rooted-ru/client/offline/use-offline";
+import { useOnline } from "@rooted-ru/client/online";
 import { roughRank } from "@rooted-ru/client/progress/charts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { File, Paths } from "expo-file-system";
@@ -38,6 +41,7 @@ import {
 } from "@/lib/analytics";
 import { setPalette as savePalette, useAppearance } from "@/lib/appearance";
 import { authClient } from "@/lib/auth-client";
+import { offlineStore } from "@/lib/offline";
 import {
   currentReminder,
   formatTime,
@@ -318,6 +322,59 @@ function EmailReminders() {
           value={formatHour(reminders.hour)}
         />
       ) : null}
+    </ListGroup>
+  );
+}
+
+const WEEKDAY = new Intl.DateTimeFormat("en-GB", { weekday: "long" });
+const OFFLINE_LABEL = "Study offline";
+
+/** Keeps a week of rounds on the phone, for studying without a connection. */
+function OfflineStudy() {
+  const data = useOfflineData(offlineStore);
+  const online = useOnline();
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const pack = data?.pack ?? null;
+  const set = async (on: boolean) => {
+    if (!on) {
+      await clearPack(offlineStore);
+      return;
+    }
+    setBusy(true);
+    try {
+      await refreshPack(client, offlineStore);
+    } catch {
+      toast.show({
+        description: "Check your connection and try again.",
+        label: "Couldn’t download your words",
+        variant: "danger",
+      });
+    }
+    setBusy(false);
+  };
+  let detail = "Keeps a week of words on this phone";
+  if (busy) {
+    detail = "Downloading…";
+  } else if (pack) {
+    detail = `${pack.words.length} words, ready until ${WEEKDAY.format(pack.until)}`;
+  }
+  const disabled = busy || !(pack || online);
+  return (
+    <ListGroup footer="Study rounds without a connection. They count toward your streak and schedule once you’re back online, and the words refresh by themselves.">
+      <ListRow
+        detail={detail}
+        label={OFFLINE_LABEL}
+        onPress={disabled ? undefined : () => set(!pack)}
+        value={
+          <Switch
+            accessibilityLabel={OFFLINE_LABEL}
+            isDisabled={disabled}
+            isSelected={pack !== null || busy}
+            onSelectedChange={set}
+          />
+        }
+      />
     </ListGroup>
   );
 }
@@ -626,6 +683,7 @@ export default function Settings() {
       <Study />
       <Schedule />
       <EmailReminders />
+      <OfflineStudy />
       <Cards />
       <More />
       <Privacy />

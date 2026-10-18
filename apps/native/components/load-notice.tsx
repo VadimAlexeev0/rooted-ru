@@ -99,7 +99,12 @@ export function LoadNotice({
 }
 
 /** A slim line while offline over data that's already on screen. */
-export function OfflineBanner() {
+export function OfflineBanner({
+  ready = false,
+}: {
+  /** Offline study is on and its pack is fresh. */
+  ready?: boolean;
+}) {
   const online = useOnline();
   if (online) {
     return null;
@@ -116,7 +121,9 @@ export function OfflineBanner() {
         size={18}
       />
       <Text className="text-muted-foreground flex-1 font-sans text-[14px] leading-[19px]">
-        You’re offline. Reviews need a connection for now.
+        {ready
+          ? "You’re offline. Rounds you study now sync when you’re back."
+          : "You’re offline. Turn on Offline study in Settings to keep studying without a connection."}
       </Text>
     </Animated.View>
   );

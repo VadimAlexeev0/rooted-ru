@@ -130,13 +130,16 @@ async function availableCards(
   );
 }
 
-/** Creates the round on the server, not running: it happened elsewhere. */
-async function createRound(
+/**
+ * Creates the round on the server, not running: it happened elsewhere. A
+ * round synced before, part way, only gains the cards added since.
+ */
+async function saveRound(
   db: Database,
   userId: string,
   round: OfflineRound,
   cards: OfflineCard[],
-  startedAt: Date
+  { exists, startedAt }: { exists: boolean; startedAt: Date }
 ) {
   const profile = (await loadProfile(db, userId)) ?? defaultProfile(userId);
   const repeats = cards.filter((card) => card.source === "repeat");
@@ -168,13 +171,18 @@ async function createRound(
     source: card.source,
     wordId: card.wordId,
   }));
+  const inserts = chunks(rows, Math.floor(90 / CARD_COLUMNS)).map((part) =>
+    db.insert(studySessionCard).values(part).onConflictDoNothing()
+  );
   try {
-    await db.batch([
-      db.insert(studySession).values(session),
-      ...chunks(rows, Math.floor(90 / CARD_COLUMNS)).map((part) =>
-        db.insert(studySessionCard).values(part)
-      ),
-    ]);
+    if (exists) {
+      const [first, ...rest] = inserts;
+      if (first) {
+        await db.batch([first, ...rest]);
+      }
+      return;
+    }
+    await db.batch([db.insert(studySession).values(session), ...inserts]);
   } catch (error) {
     // A sync retried while the first was still writing.
     if (!isUniqueViolation(error, "study_session")) {
@@ -292,9 +300,10 @@ async function syncRound(
   if (cards.length === 0) {
     return refused("nothing-to-study");
   }
-  if (!existing) {
-    await createRound(db, userId, round, cards, startedAt);
-  }
+  await saveRound(db, userId, round, cards, {
+    exists: existing !== undefined,
+    startedAt,
+  });
   return {
     sessionId: round.sessionId,
     ...(await replayAnswers(db, userId, round, cards, now)),

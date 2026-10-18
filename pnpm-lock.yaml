@@ -9,10 +9,25 @@ catalogs:
     '@better-auth/expo':
       specifier: 1.7.7
       version: 1.7.7
+    '@cloudflare/vitest-plugin':
+      specifier: ^1.4.0
+      version: 1.4.0
+    '@cloudflare/workers-types':
+      specifier: ^5.20260906.1
+      version: 5.20261010.1
     '@orpc/client':
       specifier: ^1.15.0
       version: 1.15.5
+    '@orpc/openapi':
+      specifier: ^1.15.0
+      version: 1.15.5
+    '@orpc/server':
+      specifier: ^1.15.0
+      version: 1.15.5
     '@orpc/tanstack-query':
+      specifier: ^1.15.0
+      version: 1.15.5
+    '@orpc/zod':
       specifier: ^1.15.0
       version: 1.15.5
     '@tanstack/react-form':
@@ -24,15 +39,33 @@ catalogs:
     '@types/node':
       specifier: ^26.4.1
       version: 26.6.5
+    '@types/react-dom':
+      specifier: ^19.2.7
+      version: 19.3.0
     better-auth:
       specifier: 1.7.7
       version: 1.7.7
+    drizzle-orm:
+      specifier: 1.0.0-rc.4
+      version: 1.0.0-rc.4
+    lucide-react:
+      specifier: ^1.41.0
+      version: 1.55.0
+    next-themes:
+      specifier: ^0.4.6
+      version: 0.4.6
+    sonner:
+      specifier: ^2.0.8
+      version: 2.0.8
     tailwindcss:
       specifier: ^4.3.3
       version: 4.3.3
     varlock:
       specifier: 1.18.0
       version: 1.18.0
+    vitest:
+      specifier: ^4.1.11
+      version: 4.1.11
     zod:
       specifier: ^4.5.4
       version: 4.6.5
@@ -305,6 +338,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: 'catalog:'
         version: 5.20261010.1
+      '@rooted-ru/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@rooted-ru/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -560,6 +596,9 @@ importers:
       '@rooted-ru/content':
         specifier: workspace:*
         version: link:../content
+      '@rooted-ru/study-engine':
+        specifier: workspace:*
+        version: link:../study-engine
     devDependencies:
       '@orpc/server':
         specifier: 'catalog:'

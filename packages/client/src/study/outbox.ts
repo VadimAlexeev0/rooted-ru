@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/client";
 import { useEffect } from "react";
 
-import type { AppRouterClient, CardAnswer } from "../api";
+import type { CardAnswer, StudyClient } from "../api";
 
 // Answers waiting to reach the server, kept on the device so closing the
 // tab or the app mid-save loses nothing. Each one carries the time it was
@@ -91,7 +91,7 @@ export function createOutbox(store: OutboxStore): Outbox {
  * for good, such as a round that closed before they were given.
  */
 export async function flushOutbox(
-  client: AppRouterClient,
+  client: StudyClient,
   outbox: Outbox
 ): Promise<void> {
   const items = await outbox.list();
@@ -120,7 +120,7 @@ export async function flushOutbox(
  * `onFlushed` so its numbers refresh with them counted.
  */
 export function useFlushOutbox(
-  client: AppRouterClient,
+  client: StudyClient,
   outbox: Outbox,
   onFlushed: () => void
 ) {

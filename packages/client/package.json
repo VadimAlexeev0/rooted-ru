@@ -12,7 +12,8 @@
   "dependencies": {
     "@orpc/client": "catalog:",
     "@orpc/tanstack-query": "catalog:",
-    "@rooted-ru/content": "workspace:*"
+    "@rooted-ru/content": "workspace:*",
+    "@rooted-ru/study-engine": "workspace:*"
   },
   "devDependencies": {
     "@orpc/server": "catalog:",

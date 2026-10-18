@@ -8,7 +8,7 @@ import {
   useRef,
 } from "react";
 
-import type { AppRouterClient, CardAnswer } from "../api";
+import type { AppRouterClient, CardAnswer, StudyClient } from "../api";
 import { loadProblem } from "../online";
 import { flushOutbox, isRetryable } from "./outbox";
 import type { Outbox, QueuedAnswer } from "./outbox";
@@ -21,7 +21,8 @@ const RETRY_BASE_MS = 1000;
 const RETRY_MAX_MS = 30_000;
 
 export interface UseStudySessionOptions {
-  client: AppRouterClient;
+  /** The API, or the device's offline client for a round without one. */
+  client: StudyClient;
   /** Client-generated session id; reuse it to resume. */
   sessionId: string;
   timeZone: string;
@@ -55,7 +56,7 @@ const conflictReason = (error: unknown): string | null =>
     ? error.message
     : null;
 
-type Started = ReturnType<AppRouterClient["study"]["start"]>;
+type Started = ReturnType<StudyClient["study"]["start"]>;
 
 const prestarted = new Map<string, Started>();
 
@@ -83,7 +84,7 @@ export function prestartSession(
 }
 
 function startOrResume(
-  client: AppRouterClient,
+  client: StudyClient,
   sessionId: string,
   timeZone: string
 ): Started {

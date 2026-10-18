@@ -1,9 +1,14 @@
 import { displayName } from "@rooted-ru/client/account/name";
-import { cannotLoad } from "@rooted-ru/client/online";
+import { offlineToday } from "@rooted-ru/client/offline/round";
+import {
+  useOfflineData,
+  useOfflineSync,
+} from "@rooted-ru/client/offline/use-offline";
+import { cannotLoad, useOnline } from "@rooted-ru/client/online";
 import { useFlushOutbox } from "@rooted-ru/client/study/outbox";
 import { backlogLine } from "@rooted-ru/client/study/pause";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, router, useLocalSearchParams } from "expo-router";
+import { Link, router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { PressableFeedback, Skeleton } from "heroui-native";
 import {
   ArrowRight,
@@ -27,6 +32,7 @@ import { Icon } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list";
 import { Screen } from "@/components/ui/screen";
 import { authClient } from "@/lib/auth-client";
+import { offlineRound, offlineStore } from "@/lib/offline";
 import { outbox } from "@/lib/outbox";
 import { refreshReminder } from "@/lib/reminders";
 import { startRound } from "@/lib/round";
@@ -217,6 +223,51 @@ function Round({ data, goalMet }: { data: TodayData; goalMet: boolean }) {
   );
 }
 
+type OfflineStatus = ReturnType<typeof offlineToday>;
+
+/** Without a connection: a round from the offline pack on this phone. */
+function OfflineRound({ status }: { status: OfflineStatus }) {
+  const { due, running, waiting } = status;
+  const waitingLine =
+    waiting > 0 ? ` ${plural(waiting, "round")} waiting to sync.` : "";
+  return (
+    <DeckStack>
+      <DeckHeader
+        detail={due > 0 ? `${plural(due, "word")} due` : "New words ready"}
+        title={running ? "Round in progress" : "Study offline"}
+      />
+      <Text className="text-muted-foreground font-sans text-[15px] leading-[22px]">
+        Rounds you study now are saved on this phone and count once you’re back
+        online.{waitingLine}
+      </Text>
+      <BigButton
+        label={running ? "Continue round" : "Start round"}
+        onPress={() => router.push(offlineRound(running?.id))}
+        trailingIcon={ArrowRight}
+      />
+    </DeckStack>
+  );
+}
+
+/** Offline study's state while the phone has no connection, else null. */
+function useOffline(refresh: () => void): OfflineStatus | null {
+  const online = useOnline();
+  const focused = useIsFocused();
+  const data = useOfflineData(offlineStore);
+  useOfflineSync({
+    active: online && focused,
+    client,
+    onSynced: refresh,
+    store: offlineStore,
+  });
+  if (online || !data) {
+    return null;
+  }
+  // oxlint-disable-next-line react/purity -- read fresh on every render; Today re-renders on focus and when the data changes
+  const status = offlineToday(data, new Date(), timeZone());
+  return status.ready ? status : null;
+}
+
 /** How much of what they've studied they'd recall right now. */
 function Recall({
   history,
@@ -341,10 +392,19 @@ export default function Today() {
     void queryClient.invalidateQueries({ queryKey: orpc.study.key() });
   }, [queryClient]);
   useFlushOutbox(client, outbox, refresh);
+  const offline = useOffline(refresh);
   const { data } = today;
   useReminders(data);
 
   if (cannotLoad(today)) {
+    if (offline) {
+      return (
+        <Screen inTabs title="Today">
+          <OfflineBanner ready />
+          <OfflineRound status={offline} />
+        </Screen>
+      );
+    }
     return (
       <Screen inTabs title="Today">
         <LoadNotice query={today} />
@@ -376,10 +436,14 @@ export default function Today() {
       }
       title="Today"
     >
-      <OfflineBanner />
+      <OfflineBanner ready={offline !== null} />
       <Animated.View className="gap-[22px]" entering={FadeInDown.duration(260)}>
         <Rhythm data={data} goalMet={goalMet} />
-        <Round data={data} goalMet={goalMet} />
+        {offline ? (
+          <OfflineRound status={offline} />
+        ) : (
+          <Round data={data} goalMet={goalMet} />
+        )}
       </Animated.View>
 
       {practice ? (

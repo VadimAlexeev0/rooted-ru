@@ -11,5 +11,9 @@
     "types": []
   },
   "include": ["src/**/*.ts"],
-  "references": [{ "path": "../api" }, { "path": "../content" }]
+  "references": [
+    { "path": "../api" },
+    { "path": "../content" },
+    { "path": "../study-engine" }
+  ]
 }

@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { analytics } from "@/lib/analytics";
 import { takeFirstRoundOffer } from "@/lib/billing";
 import { haptic } from "@/lib/haptics";
+import { offlineRound } from "@/lib/offline";
 import { startRound } from "@/lib/round";
 import { orpc, timeZone } from "@/utils/orpc";
 
@@ -177,11 +178,14 @@ function headline(
 
 /** The only place the app celebrates (product spec §7.4, deck redesign). */
 export function SessionEnd({
+  offline = false,
   recallBefore,
   state,
 }: {
   state: StudyState;
   recallBefore: number | null;
+  /** Studied from the offline pack: it counts once the phone syncs. */
+  offline?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const today = useQuery(
@@ -263,13 +267,23 @@ export function SessionEnd({
         </Animated.View>
 
         <Landed state={state} />
+        {offline ? (
+          <Text className="text-muted-foreground px-1 font-sans text-[15px] leading-[21px]">
+            Saved on this phone. It counts toward your streak and schedule once
+            you’re back online.
+          </Text>
+        ) : null}
       </ScrollView>
 
       <View className="flex-row gap-3 px-4 pt-4">
         <BigButton
           className="flex-1"
           label="Another round"
-          onPress={() => startRound({ replace: true })}
+          onPress={() =>
+            offline
+              ? router.replace(offlineRound())
+              : startRound({ replace: true })
+          }
           variant="light-primary"
         />
         <BigButton className="flex-1" label="Done" onPress={done} />

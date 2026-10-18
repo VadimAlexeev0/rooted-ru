@@ -9,6 +9,7 @@ import { hasExtras } from "../billing/entitlement";
 import { protectedProcedure } from "../index";
 import { answerCard, undoAnswer } from "../study/answer";
 import { listPaused } from "../study/library";
+import { offlinePack } from "../study/pack";
 import { pauseWord, unpauseWord } from "../study/pause";
 import { getSession, startSession } from "../study/session";
 import { syncRounds } from "../study/sync";
@@ -88,6 +89,20 @@ export const studyRouter = {
     .handler(({ context, input }) =>
       answerCard(context.db, context.session.user.id, input, new Date())
     ),
+  /**
+   * The offline pack: a week of due words, new words, cards and options,
+   * for building and grading rounds without a connection. Free.
+   */
+  pack: protectedProcedure.handler(async ({ context }) => {
+    const userId = context.session.user.id;
+    const now = new Date();
+    return offlinePack(
+      context.db,
+      userId,
+      now,
+      await hasExtras(context, userId, now)
+    );
+  }),
   /**
    * Takes a word out of rounds: paused, already known, or skipped for
    * today. From a round, its remaining cards for the word go too.

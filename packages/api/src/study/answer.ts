@@ -12,6 +12,8 @@ import {
 } from "@rooted-ru/db/schema/study";
 import {
   deriveStage,
+  isLate,
+  lateReview,
   levelSignalFor,
   reviewWord,
   shouldRepeat,
@@ -19,6 +21,7 @@ import {
 } from "@rooted-ru/study-engine";
 import type {
   Answer,
+  EngineConfig,
   LevelEstimate,
   Rating,
   RepeatInSession,
@@ -84,9 +87,10 @@ export const MAX_ANSWER_LAG_MS = 8 * 86_400_000;
 export function answerTime(
   requested: Date | undefined,
   now: Date,
-  floor: Date
+  floor: Date,
+  maxLagMs = MAX_ANSWER_LAG_MS
 ): Date {
-  if (!requested || requested.getTime() < now.getTime() - MAX_ANSWER_LAG_MS) {
+  if (!requested || requested.getTime() < now.getTime() - maxLagMs) {
     return now;
   }
   const at = Math.min(requested.getTime(), now.getTime());
@@ -391,6 +395,17 @@ async function planRepeat(
   };
 }
 
+/** How a caller other than the live round wants an answer applied. */
+export interface AnswerOptions {
+  /**
+   * The round's cards, repeats included, came with it (a synced offline
+   * round): no repeat is planned here.
+   */
+  givenRepeats?: boolean;
+  /** How old an answer's own time may be; MAX_ANSWER_LAG_MS by default. */
+  maxLagMs?: number;
+}
+
 interface AnswerPlan {
   userId: string;
   session: SessionRow;
@@ -400,6 +415,8 @@ interface AnswerPlan {
   stateRow: StateRow | undefined;
   before: WordState | null;
   result: ReviewResult;
+  /** Older than the word's last review: logged, schedule unchanged. */
+  late: boolean;
   levelBefore: LevelEstimate | null;
   levelAfter: LevelEstimate | null;
   added: NewCard | null;
@@ -409,7 +426,7 @@ interface AnswerPlan {
 /** The user_word_state write for a rated answer, and its applied check. */
 function stateWrite(db: Database, plan: AnswerPlan) {
   const { card, result, stateRow, userId } = plan;
-  if (!(result.rating && result.state)) {
+  if (!(result.rating && result.state) || plan.late) {
     return { applied: sql<number>`1`, writes: [] };
   }
   const key = writeKey(plan.session.id, card.seq, plan.input.attempt, "answer");
@@ -542,6 +559,52 @@ function latestIn(session: SessionRow, cards: CardRow[]): Date {
 }
 
 /**
+ * The engine's review of an answer. One older than the word's last review
+ * (another device moved on first) is rated but leaves the schedule alone.
+ */
+function review(
+  before: WordState | null,
+  answer: Answer,
+  now: Date,
+  config: EngineConfig
+): { late: boolean; result: ReviewResult } {
+  if (before && isLate(before, now)) {
+    return { late: true, result: lateReview(before, answer, config) };
+  }
+  return { late: false, result: reviewWord(before, answer, now, config) };
+}
+
+/** What the client hears back about an answer just saved. */
+async function answered(
+  db: Database,
+  plan: AnswerPlan,
+  engineAnswer: Answer,
+  typed: TypedResult | null,
+  config: EngineConfig
+): Promise<AnswerResult> {
+  const { added, before, card, input, result } = plan;
+  const glosses = await glossesFor(db, added?.options ?? []);
+  const correct =
+    engineAnswer.prompt === "check" || engineAnswer.prompt === "listen"
+      ? engineAnswer.correct
+      : null;
+  return {
+    addedCard: added ? cardView(newCardRow(added), glosses) : null,
+    attempt: input.attempt,
+    completed: plan.completed,
+    correct,
+    correctOption: correct === null ? null : correctIndex(card),
+    due: result.state?.due ?? null,
+    previousStage: deriveStage(before, config),
+    rating: result.rating,
+    replayed: false,
+    seq: card.seq,
+    stage: deriveStage(result.state, config),
+    typed,
+  };
+}
+
+/**
  * Applies one answer. Every write happens in one D1 batch (a transaction):
  * the review_log row, the user_word_state write guarded on the row version it
  * read, the card, any in-session repeat, the session and the level estimate.
@@ -551,9 +614,16 @@ export async function answerCard(
   db: Database,
   userId: string,
   input: AnswerInput,
-  serverNow: Date
+  serverNow: Date,
+  options: AnswerOptions = {}
 ): Promise<AnswerResult> {
-  const requested = answerTime(input.answeredAt, serverNow, new Date(0));
+  const { givenRepeats = false, maxLagMs = MAX_ANSWER_LAG_MS } = options;
+  const requested = answerTime(
+    input.answeredAt,
+    serverNow,
+    new Date(0),
+    maxLagMs
+  );
   const { card, cards, session } = await loadAnswerContext(
     db,
     userId,
@@ -561,7 +631,12 @@ export async function answerCard(
     input.seq,
     requested
   );
-  const now = answerTime(requested, serverNow, latestIn(session, cards));
+  const now = answerTime(
+    requested,
+    serverNow,
+    latestIn(session, cards),
+    maxLagMs
+  );
   const replay = await replayAnswer(db, session, card, input.attempt);
   if (replay) {
     return replay;
@@ -596,7 +671,7 @@ export async function answerCard(
       .limit(1),
   ]);
   const before = stateRow ? toWordState(stateRow) : null;
-  const result = reviewWord(before, engineAnswer, now, config);
+  const { late, result } = review(before, engineAnswer, now, config);
   // Level estimate: only first meetings with a word carry a signal.
   const signal = levelSignalFor(
     before,
@@ -604,19 +679,16 @@ export async function answerCard(
     target?.frequencyRank ?? 1
   );
   const levelBefore = levelOf(profile, config);
-  const added = await planRepeat(
-    db,
-    session,
-    card,
-    upcoming,
-    result.repeatInSession
-  );
+  const added = givenRepeats
+    ? null
+    : await planRepeat(db, session, card, upcoming, result.repeatInSession);
   const plan: AnswerPlan = {
     added,
     before,
     card,
     completed: upcoming.length === 0 && added === null,
     input,
+    late,
     levelAfter: signal
       ? updateLevelEstimate(levelBefore, signal, config)
       : null,
@@ -643,25 +715,7 @@ export async function answerCard(
     throw error;
   }
 
-  const glosses = await glossesFor(db, added?.options ?? []);
-  const correct =
-    engineAnswer.prompt === "check" || engineAnswer.prompt === "listen"
-      ? engineAnswer.correct
-      : null;
-  return {
-    addedCard: added ? cardView(newCardRow(added), glosses) : null,
-    attempt: input.attempt,
-    completed: plan.completed,
-    correct,
-    correctOption: correct === null ? null : correctIndex(card),
-    due: result.state?.due ?? null,
-    previousStage: deriveStage(before, config),
-    rating: result.rating,
-    replayed: false,
-    seq: card.seq,
-    stage: deriveStage(result.state, config),
-    typed,
-  };
+  return await answered(db, plan, engineAnswer, typed, config);
 }
 
 export interface UndoInput {

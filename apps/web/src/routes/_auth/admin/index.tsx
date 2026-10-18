@@ -46,7 +46,12 @@ function Overview() {
                   value={data.sentences.pending}
                 />
               </Link>
-              <Stat label="Root links pending" value={data.rootLinks.pending} />
+              <Link search={{ review: "pending" }} to="/admin/roots">
+                <Stat
+                  label="Root links pending"
+                  value={data.rootLinks.pending}
+                />
+              </Link>
               <Link to="/admin/reports">
                 <Stat label="Open reports" value={data.openReports} />
               </Link>

@@ -125,3 +125,45 @@ export function moveItem<T>(
 export const tableClass = "w-full text-left text-sm";
 export const thClass = "text-muted-foreground px-3 py-2 font-medium";
 export const tdClass = "px-3 py-2 align-top";
+
+/** The server's own wording for errors it names, keyed by message. */
+const NAMED: Record<string, string> = {
+  "already-handled": "Someone already handled this. Reload to see it.",
+  "not a sense of this word":
+    "That meaning belongs to another word now. Reload and try again.",
+  "slug-taken": "That slug is taken.",
+};
+
+/**
+ * What to tell an admin when a load or save fails, in place of the raw
+ * oRPC message ("Not Found", "Input validation failed", "Failed to fetch").
+ */
+export function adminErrorText(error: unknown): string {
+  const { code, data, message } = (error ?? {}) as {
+    code?: unknown;
+    data?: { issues?: { message?: string; path?: unknown[] }[] };
+    message?: unknown;
+  };
+  const text = typeof message === "string" ? message : "";
+  const named = NAMED[text];
+  if (named) {
+    return named;
+  }
+  if (code === "NOT_FOUND") {
+    return "Not found. It may have been deleted.";
+  }
+  const issues = data?.issues ?? [];
+  if (code === "BAD_REQUEST" && issues.length > 0) {
+    const fields = issues
+      .map((issue) => issue.path?.join(".") ?? "")
+      .filter(Boolean);
+    return fields.length > 0
+      ? `Check ${[...new Set(fields)].join(", ")}.`
+      : "Check the fields and try again.";
+  }
+  if (error instanceof TypeError || text === "Failed to fetch") {
+    return "Couldn’t reach the server. Check the connection and try again.";
+  }
+  // Messages the server writes for people end with a full stop.
+  return text.endsWith(".") ? text : "Something went wrong. Try again.";
+}

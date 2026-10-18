@@ -13,6 +13,7 @@ import { toast } from "sonner";
 
 import { AdminShell } from "@/components/admin/admin-shell";
 import {
+  adminErrorText,
   ReviewBadge,
   ReviewButtons,
   Select,
@@ -28,9 +29,7 @@ type AdminCollection = ApiOutputs["admin"]["collections"]["get"];
 type SetWord = AdminCollection["words"][number];
 
 const onError = (error: Error) => {
-  toast.error(
-    error.message === "slug-taken" ? "That slug is taken" : error.message
-  );
+  toast.error(adminErrorText(error));
 };
 
 function DetailsForm({ set }: { set: AdminCollection }) {
@@ -269,7 +268,7 @@ function WordsEditor({ set }: { set: AdminCollection }) {
 function CollectionEditor() {
   const { id } = Route.useParams();
   const queryClient = useQueryClient();
-  const { data: set } = useQuery(
+  const { data: set, error } = useQuery(
     orpc.admin.collections.get.queryOptions({ input: { id: Number(id) } })
   );
   const review = useMutation(
@@ -279,6 +278,13 @@ function CollectionEditor() {
         queryClient.invalidateQueries({ queryKey: orpc.admin.key() }),
     })
   );
+  if (error) {
+    return (
+      <AdminShell title="Set">
+        <p className="text-muted-foreground">{adminErrorText(error)}</p>
+      </AdminShell>
+    );
+  }
   if (!set) {
     return <AdminShell title="Set">{null}</AdminShell>;
   }

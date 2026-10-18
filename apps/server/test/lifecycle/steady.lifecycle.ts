@@ -8,12 +8,15 @@ describe("steady learner over 90 days", () => {
     const { days, problems, run } = await runPersona(steady);
     expect(problems).toEqual([]);
 
-    // Studying most days, the backlog stays small. One 20-card round can't
-    // always take every due word; the riskiest go first, but a word waiting
-    // three days jumps the line, so none waits much longer than that.
+    // Studying most days, the backlog stays bounded and clears. One 20-card
+    // round can't always take every due word, and a run of single rounds and
+    // skipped days (days 70 to 78 here; the run repeats exactly) builds one
+    // up. The riskiest go first, but a word waiting three days jumps the
+    // line, so none waits much longer than that, and two-round days clear it.
     const settled = days.slice(7);
-    expect(Math.max(...settled.map((d) => d.overdue))).toBeLessThan(30);
+    expect(Math.max(...settled.map((d) => d.overdue))).toBeLessThan(80);
     expect(Math.max(...settled.map((d) => d.maxOverdueDays))).toBeLessThan(5);
+    expect(days.slice(-5).every((d) => d.overdue === 0)).toBe(true);
 
     // FSRS aims at 90% recall; a learner whose memory matches its model
     // should land near it on reviews a day or more apart.

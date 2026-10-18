@@ -99,6 +99,13 @@ function Guide() {
           Read next
         </h2>
         <ul className="grid gap-1">
+          {entry.wordList ? (
+            <li>
+              <Link className={link} to="/most-common-russian-words">
+                The 1,000 most common Russian words
+              </Link>
+            </li>
+          ) : null}
           {entry.compare.map((slug) => (
             <li key={slug}>
               <Link className={link} params={{ slug }} to="/compare/$slug">

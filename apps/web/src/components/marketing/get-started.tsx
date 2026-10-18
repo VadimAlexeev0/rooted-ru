@@ -22,7 +22,7 @@ export function GetStarted() {
       <StoreBadges variant="default" />
       <p className="text-sm">
         <Link className="inline-block py-1 underline underline-offset-4" to="/">
-          Or start in your browser, no account needed
+          Or start in your browser
         </Link>
       </p>
     </section>

@@ -15,14 +15,27 @@ import {
   wordRoot,
 } from "@rooted-ru/db/schema/content";
 import { REPORT_REASONS } from "@rooted-ru/db/schema/study";
-import { and, asc, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
 import { isCardSentence, notHiddenSentence } from "../ai/applied";
 import { sentenceAudioKey, wordAudioKey } from "../ai/audio";
 import { glossOf } from "../gloss";
-import { protectedProcedure } from "../index";
+import { protectedProcedure, publicProcedure } from "../index";
 import { listSaved, setSaved, withMarks } from "../study/library";
 import { reportWord } from "../study/reports";
 
@@ -358,7 +371,57 @@ export async function searchWords(db: Database, query: string, limit: number) {
     .limit(limit);
 }
 
+/** Longest public list of common words. */
+export const COMMON_WORDS_MAX = 1000;
+/** Registers kept off public pages, though learners still meet the words. */
+const OFF_PUBLIC_PAGES = ["mat", "vulgar"];
+
+/**
+ * The commonest approved words, in frequency order, for the public page of
+ * common words: stressed lemma, romanisation, part of speech and the same
+ * main meaning the cards show.
+ */
+export async function commonWords(db: Database, limit: number) {
+  const rows = await db
+    .select({
+      gloss: firstGloss,
+      lemma: word.lemma,
+      pos: word.pos,
+      translit: word.translit,
+    })
+    .from(word)
+    .leftJoin(
+      wordEnrichment,
+      and(eq(wordEnrichment.wordId, word.id), eq(wordEnrichment.current, true))
+    )
+    .where(
+      and(
+        approved,
+        or(
+          isNull(wordEnrichment.register),
+          notInArray(wordEnrichment.register, OFF_PUBLIC_PAGES)
+        )
+      )
+    )
+    .orderBy(asc(word.frequencyRank), asc(word.id))
+    .limit(limit);
+  return rows.map((row, index) => ({ ...row, rank: index + 1 }));
+}
+
 export const wordsRouter = {
+  /** The commonest words, for the public page (no sign-in). */
+  common: publicProcedure
+    .input(
+      z.object({
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(COMMON_WORDS_MAX)
+          .default(COMMON_WORDS_MAX),
+      })
+    )
+    .handler(({ context, input }) => commonWords(context.db, input.limit)),
   /** Word detail: meanings, forms, aspect pair, related words, root family, examples. */
   get: protectedProcedure
     .input(z.object({ slug: z.string().min(1).max(100) }))

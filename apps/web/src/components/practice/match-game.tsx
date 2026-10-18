@@ -1,20 +1,36 @@
 import {
+  boardsMisses,
+  boardsReducer,
+  boardsTotal,
   clock,
-  firstTry,
-  practiceProps,
+  newBoards,
 } from "@rooted-ru/client/practice/match";
-import type { MatchSide, MatchState } from "@rooted-ru/client/practice/match";
-import { useMatchRound } from "@rooted-ru/client/practice/use-match-round";
-import { Button } from "@rooted-ru/ui/components/button";
+import type {
+  BoardsState,
+  MatchSide,
+  MatchState,
+} from "@rooted-ru/client/practice/match";
+import type {
+  MatchBoard,
+  PracticeMode,
+} from "@rooted-ru/client/practice/modes";
+import type { RoundResult } from "@rooted-ru/client/practice/use-practice-round";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { cn } from "@rooted-ru/ui/lib/utils";
-import { Link } from "@tanstack/react-router";
-import { Check, Loader2, Shuffle, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  useEffectEvent,
+} from "react";
 import type { ReactNode } from "react";
 
-import { analytics } from "@/lib/analytics";
-import { client } from "@/utils/orpc";
+import { Finished, ModeHeading, PracticeFrame } from "./practice-shell";
+
+// Match and Root families (docs/practice-modes.md): boards of words and
+// meanings, tap one of each to pair them, several boards a round.
 
 type Tone = "idle" | "selected" | "wrong" | "matched";
 
@@ -25,13 +41,18 @@ const TILE: Record<Tone, string> = {
   wrong: "bg-forgot/10 border-forgot",
 };
 
+// A shake that stays inside the tile's own box, so the board doesn't move.
 const SHAKE: Keyframe[] = [
   { transform: "translateX(0)" },
-  { transform: "translateX(-7px)" },
-  { transform: "translateX(7px)" },
-  { transform: "translateX(-4px)" },
+  { transform: "translateX(-5px)" },
+  { transform: "translateX(5px)" },
+  { transform: "translateX(-2px)" },
   { transform: "translateX(0)" },
 ];
+
+const LETTERS = "abcde";
+/** How long a finished board stays up before the next one. */
+const BOARD_BEAT_MS = 650;
 
 function toneOf(state: MatchState, side: MatchSide, id: number): Tone {
   if (state.matched.includes(id)) {
@@ -45,15 +66,16 @@ function toneOf(state: MatchState, side: MatchSide, id: number): Tone {
   return wrongId === id ? "wrong" : "idle";
 }
 
-/** One tile. It shakes when it was part of the latest wrong pair. */
 function Tile({
   children,
+  keyHint,
   label,
   onPick,
   shake,
   tone,
 }: {
   children: ReactNode;
+  keyHint: string;
   label: string;
   onPick: () => void;
   shake: number;
@@ -65,7 +87,7 @@ function Tile({
       "(prefers-reduced-motion: reduce)"
     ).matches;
     if (shake > 0 && !reduced) {
-      ref.current?.animate(SHAKE, { duration: 240, easing: "ease-out" });
+      ref.current?.animate(SHAKE, { duration: 220, easing: "ease-out" });
     }
   }, [shake]);
   return (
@@ -73,7 +95,7 @@ function Tile({
       aria-label={label}
       aria-pressed={tone === "selected"}
       className={cn(
-        "focus-visible:ring-ring flex min-h-20 items-center rounded-xl border-2 px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        "focus-visible:ring-ring relative flex min-h-20 items-center rounded-xl border-2 px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
         TILE[tone]
       )}
       disabled={tone === "matched"}
@@ -81,15 +103,18 @@ function Tile({
       ref={ref}
       type="button"
     >
+      <kbd className="text-muted-foreground absolute top-1.5 right-2 hidden font-sans text-[11px] uppercase lg:block">
+        {keyHint}
+      </kbd>
       {children}
     </button>
   );
 }
 
 /** Counts up from the deal; the round never times out. */
-function Timer({ state }: { state: MatchState }) {
+function Timer({ state }: { state: BoardsState }) {
   const [now, setNow] = useState(() => Date.now());
-  const running = state.finishedAt === null && state.words.length > 0;
+  const running = state.finishedAt === null;
   useEffect(() => {
     if (!running) {
       return;
@@ -97,11 +122,7 @@ function Timer({ state }: { state: MatchState }) {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [running]);
-  return (
-    <span className="text-muted-foreground text-sm font-medium tabular-nums">
-      {clock((state.finishedAt ?? now) - state.startedAt)}
-    </span>
-  );
+  return <>{clock((state.finishedAt ?? now) - state.startedAt)}</>;
 }
 
 function Board({
@@ -115,26 +136,28 @@ function Board({
   return (
     <div className="grid grid-cols-2 gap-3">
       {state.wordOrder.map((wordId, index) => {
-        const word = byId.get(wordId);
+        const found = byId.get(wordId);
         const meaningId = state.meaningOrder[index] ?? wordId;
         const meaning = byId.get(meaningId);
-        if (!word || !meaning) {
+        if (!found || !meaning) {
           return null;
         }
         return [
           <Tile
             key={`w${wordId}`}
-            label={word.lemma}
+            keyHint={String(index + 1)}
+            label={found.lemma}
             onPick={() => pick("word", wordId)}
             shake={
               state.wrong?.wordId === wordId ? (state.misses[wordId] ?? 0) : 0
             }
             tone={toneOf(state, "word", wordId)}
           >
-            <Stressed className="font-headword text-2xl/9" text={word.lemma} />
+            <Stressed className="font-headword text-2xl/9" text={found.lemma} />
           </Tile>,
           <Tile
             key={`m${meaningId}`}
+            keyHint={LETTERS[index] ?? ""}
             label={meaning.gloss}
             onPick={() => pick("meaning", meaningId)}
             shake={
@@ -152,147 +175,118 @@ function Board({
   );
 }
 
-function Notice({
-  body,
-  children,
-  title,
+export function MatchGame({
+  again,
+  boards,
+  finish,
+  mode,
 }: {
-  title: string;
-  body: string;
-  children: ReactNode;
+  mode: PracticeMode;
+  boards: MatchBoard[];
+  again: () => void;
+  finish: (results: RoundResult[], durationMs: number) => void;
 }) {
-  return (
-    <div className="grid flex-1 content-center gap-6 text-center">
-      <div className="grid gap-2">
-        <h1 className="font-headword text-3xl/[1.5]">{title}</h1>
-        <p className="text-muted-foreground">{body}</p>
-      </div>
-      <div className="flex justify-center">{children}</div>
-    </div>
+  const [state, dispatch] = useReducer(
+    (current: BoardsState, action: Parameters<typeof boardsReducer>[1]) =>
+      boardsReducer(current, action),
+    boards,
+    (initial) => newBoards(initial, Date.now())
   );
-}
+  const pick = useCallback(
+    (side: MatchSide, id: number) =>
+      dispatch({ at: Date.now(), id, side, type: "pick" }),
+    []
+  );
 
-/** Match (product spec §7.10): pair words with meanings, logged as practice. */
-export function MatchGame() {
-  const { again, game, load, pick } = useMatchRound({
-    client,
-    onFinished: (finished) =>
-      analytics().track("practice_round_finished", practiceProps(finished)),
-  });
-  const total = game.words.length;
-  const done = game.matched.length;
+  // A finished board stays up for a beat, then the next one deals.
+  const boardDone = state.game.finishedAt !== null && state.finishedAt === null;
+  useEffect(() => {
+    if (!boardDone) {
+      return;
+    }
+    const id = setTimeout(
+      () => dispatch({ at: Date.now(), type: "next-board" }),
+      BOARD_BEAT_MS
+    );
+    return () => clearTimeout(id);
+  }, [boardDone]);
 
+  const finished = state.finishedAt !== null;
+  // Once per round: the results are final when it finishes.
+  const onFinished = useEffectEvent(() =>
+    finish(state.results, (state.finishedAt ?? 0) - state.startedAt)
+  );
+  useEffect(() => {
+    if (finished) {
+      onFinished();
+    }
+  }, [finished]);
+
+  // Keys: 1–5 pick a word, A–E a meaning, by row.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      const row = Number(event.key) - 1;
+      if (row >= 0 && row < state.game.wordOrder.length) {
+        const id = state.game.wordOrder[row];
+        if (id !== undefined) {
+          pick("word", id);
+        }
+        return;
+      }
+      const letter = LETTERS.indexOf(event.key.toLowerCase());
+      const id = letter === -1 ? undefined : state.game.meaningOrder[letter];
+      if (id !== undefined) {
+        pick("meaning", id);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pick, state.game.meaningOrder, state.game.wordOrder]);
+
+  const total = boardsTotal(state);
+  const done =
+    state.results.length +
+    (state.game.finishedAt === null ? state.game.matched.length : 0);
+  const heading = state.boards[state.board]?.heading;
+
+  if (finished) {
+    const right = state.results.filter((result) => result.correct).length;
+    return (
+      <PracticeFrame
+        corner={<Timer state={state} />}
+        done={total}
+        total={total}
+      >
+        <Finished
+          again={again}
+          line={`${right} of ${total} right first time, in ${clock((state.finishedAt ?? 0) - state.startedAt)}.`}
+          recap={boardsMisses(state).map((pair) => ({
+            en: pair.gloss,
+            key: String(pair.wordId),
+            ru: pair.lemma,
+            slug: pair.slug,
+          }))}
+          title="All matched."
+        />
+      </PracticeFrame>
+    );
+  }
   return (
-    <div className="mx-auto flex min-h-svh max-w-xl flex-col gap-6 px-4 pt-3 pb-6 sm:px-6">
-      <div className="flex h-12 items-center gap-3">
-        <Button
-          aria-label="Close"
-          nativeButton={false}
-          render={<Link to="/today" />}
-          size="icon"
-          variant="ghost"
-        >
-          <X />
-        </Button>
-        <div aria-hidden className="flex flex-1 gap-1.5">
-          {game.words.map((w, index) => (
-            <span
-              className={cn(
-                "h-1.5 flex-1 rounded-full",
-                index < done ? "bg-primary" : "bg-muted"
-              )}
-              key={w.id}
-            />
-          ))}
-        </div>
-        <span className="sr-only" aria-live="polite">
-          {done} of {total} matched
-        </span>
-        <div className="min-w-12 text-right">
-          {load === "ready" ? <Timer state={game} /> : null}
-        </div>
-      </div>
-
-      {load === "loading" ? (
-        <div className="grid flex-1 place-items-center">
-          <Loader2 className="text-muted-foreground size-6 animate-spin" />
-        </div>
+    <PracticeFrame corner={<Timer state={state} />} done={done} total={total}>
+      <ModeHeading mode={mode} />
+      {heading ? (
+        <p className="-mt-3 flex items-baseline gap-2">
+          <span className="text-muted-foreground text-[15px]">Root</span>
+          <span className="font-headword text-stress text-2xl">{heading}</span>
+        </p>
       ) : null}
-      {load === "empty" ? (
-        <Notice
-          body="Match uses words you’ve studied. A round or two of study and it’s ready."
-          title="Study a few words first"
-        >
-          <Button nativeButton={false} render={<Link to="/today" />} size="lg">
-            Back to Today
-          </Button>
-        </Notice>
-      ) : null}
-      {load === "locked" ? (
-        <Notice
-          body="Match and the other practice games come with Rooted Premium. Your reviews and new words stay free."
-          title="Practice is part of Premium"
-        >
-          <Button
-            nativeButton={false}
-            render={<Link search={{ from: "practice" }} to="/premium" />}
-            size="lg"
-          >
-            See Premium
-          </Button>
-        </Notice>
-      ) : null}
-      {load === "error" ? (
-        <Notice
-          body="Check your connection and try again."
-          title="Couldn’t deal a round"
-        >
-          <Button onClick={again} size="lg">
-            Try again
-          </Button>
-        </Notice>
-      ) : null}
-      {load === "ready" && game.finishedAt === null ? (
-        <>
-          <header className="grid gap-1">
-            <h1 className="font-headword text-[32px]/[1.5]">Match</h1>
-            <p className="text-muted-foreground">
-              Pick a word, then its meaning.
-            </p>
-          </header>
-          <Board pick={pick} state={game} />
-        </>
-      ) : null}
-      {load === "ready" && game.finishedAt !== null ? (
-        <div className="grid flex-1 content-center gap-8 text-center">
-          <div aria-live="polite" className="grid justify-items-center gap-3">
-            <span className="bg-primary/12 text-primary grid size-16 place-items-center rounded-full">
-              <Check className="size-7" />
-            </span>
-            <h1 className="font-headword text-[40px]/[1.5]">All matched.</h1>
-            <p className="text-muted-foreground text-lg">
-              {firstTry(game)} of {total} right first time, in{" "}
-              {clock(game.finishedAt - game.startedAt)}.
-            </p>
-            <p className="text-muted-foreground text-sm">
-              Practice is just for fun. It doesn’t change when words come back.
-            </p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Button onClick={again} size="xl">
-              <Shuffle /> Play again
-            </Button>
-            <Button
-              nativeButton={false}
-              render={<Link to="/today" />}
-              size="xl"
-              variant="secondary"
-            >
-              Done
-            </Button>
-          </div>
-        </div>
-      ) : null}
-    </div>
+      <p className="text-muted-foreground -mt-3 text-sm">
+        Board {state.board + 1} of {state.boards.length}
+      </p>
+      <Board pick={pick} state={state.game} />
+    </PracticeFrame>
   );
 }

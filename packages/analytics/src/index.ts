@@ -31,8 +31,9 @@ export interface AnalyticsEvents {
     correct: number;
   };
   practice_round_finished: {
-    mode: "match";
-    pairs: number;
+    /** A practice mode (docs/practice-modes.md). */
+    mode: string;
+    questions: number;
     first_try: number;
     duration_ms: number;
   };

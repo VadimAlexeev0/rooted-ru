@@ -15,6 +15,7 @@ import { useFonts } from "expo-font";
 import {
   DarkTheme,
   DefaultTheme,
+  router,
   SplashScreen,
   Stack,
   ThemeProvider,
@@ -30,13 +31,19 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useCSSVariable, useUniwind } from "uniwind";
 
-import { analytics, trackScreen } from "@/lib/analytics";
+import {
+  analytics,
+  restoreAnalyticsChoice,
+  trackScreen,
+} from "@/lib/analytics";
 import { isDarkTheme, restoreAppearance } from "@/lib/appearance";
 import { authClient } from "@/lib/auth-client";
 import { useOnboardingActive } from "@/lib/onboarding-session";
+import { onReminderTap } from "@/lib/reminders";
 import { queryClient } from "@/utils/orpc";
 
 void SplashScreen.preventAutoHideAsync();
+void restoreAnalyticsChoice();
 
 /** Headers and screen backgrounds in the Forest palette, light or dark. */
 function useNavigationTheme() {
@@ -83,7 +90,10 @@ function Screens() {
   // checks (signing in or out) leave the navigator mounted, or every screen
   // would remount and lose its state.
   const [booted, setBooted] = useState(false);
-  const ready = booted || (fontsLoaded && !isPending);
+  // The saved light or dark mode applies before the splash lifts, or a
+  // dark-mode learner sees a flash of light first.
+  const [themed, setThemed] = useState(false);
+  const ready = booted || (fontsLoaded && !isPending && themed);
   if (ready && !booted) {
     setBooted(true);
   }
@@ -99,7 +109,12 @@ function Screens() {
   useEffect(() => {
     let stop: (() => void) | undefined;
     const restore = async () => {
-      stop = await restoreAppearance();
+      try {
+        stop = await restoreAppearance();
+      } catch {
+        // The system's light or dark mode stays.
+      }
+      setThemed(true);
     };
     void restore();
     return () => stop?.();
@@ -140,6 +155,25 @@ function Screens() {
       analytics.reset();
     }
   }, [isPending, userId]);
+
+  // A tapped reminder opens Today, which opens the round.
+  const ringing = ready && Boolean(userId);
+  useEffect(() => {
+    if (!ringing) {
+      return;
+    }
+    let stop: (() => void) | null = null;
+    const listen = async () => {
+      stop = await onReminderTap(() => {
+        router.navigate({
+          params: { round: String(Date.now()) },
+          pathname: "/today",
+        });
+      });
+    };
+    void listen();
+    return () => stop?.();
+  }, [ringing]);
 
   if (!ready) {
     return null;

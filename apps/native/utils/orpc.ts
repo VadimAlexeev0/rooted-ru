@@ -3,7 +3,6 @@ import { createApiClient } from "@rooted-ru/client/api";
 import {
   focusManager,
   onlineManager,
-  QueryCache,
   QueryClient,
 } from "@tanstack/react-query";
 import { AppState, Platform } from "react-native";
@@ -12,13 +11,7 @@ import { authClient } from "@/lib/auth-client";
 
 import { ENV } from "../src/env";
 
-export const queryClient = new QueryClient({
-  queryCache: new QueryCache({
-    onError: (error) => {
-      console.log(error);
-    },
-  }),
-});
+export const queryClient = new QueryClient();
 
 // React Query pauses and resumes on the phone's real connection, and
 // refetches when the app comes back to the foreground (a new day's Today).

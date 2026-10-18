@@ -64,10 +64,13 @@ export function useSpeak(text: string, audio?: string | null) {
   return { speak, speaking };
 }
 
+/** A long press's rate: clips play at 0.7, the phone's voice at 0.55. */
+const SLOW = 0.55;
+
 /**
  * Plays a word aloud: a bare speaker glyph that sits in the card's corner,
  * no chrome around it. It breathes while the voice is speaking, and a
- * second tap stops it.
+ * second tap stops it. A long press plays it slowly.
  */
 export function SpeakButton({
   audio,
@@ -108,10 +111,18 @@ export function SpeakButton({
   return (
     <Animated.View className={className} style={style}>
       <Pressable
+        accessibilityActions={[{ label: "Play slowly", name: "slow" }]}
+        accessibilityHint="Long press to hear it slowly"
         accessibilityLabel={speaking ? "Stop" : "Play pronunciation"}
         accessibilityRole="button"
         className="items-center justify-center rounded-full active:opacity-50"
         hitSlop={8}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === "slow") {
+            void speak(SLOW);
+          }
+        }}
+        onLongPress={() => speak(SLOW)}
         onPress={() => speak()}
         style={{ height: size, width: size }}
       >

@@ -43,7 +43,6 @@
           }
         }
       ],
-      "expo-localization",
       [
         "expo-audio",
         {
@@ -52,7 +51,13 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "color": "#1F5A42"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store";
+import { useSyncExternalStore } from "react";
 import { Appearance as SystemAppearance } from "react-native";
 import { Uniwind } from "uniwind";
 
@@ -58,6 +59,16 @@ let current: { appearance: Appearance; palette: Palette } = {
   appearance: "system",
   palette: "forest",
 };
+const listeners = new Set<() => void>();
+const changed = () => {
+  for (const listener of listeners) {
+    listener();
+  }
+};
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
 
 type Mode = "light" | "dark";
 type ThemeName = Mode | `${Exclude<Palette, "forest">}-${Mode}`;
@@ -102,15 +113,22 @@ export function currentAppearance() {
   return current;
 }
 
+/** The same, kept current: Settings shows a change made on another screen. */
+export function useAppearance() {
+  return useSyncExternalStore(subscribe, currentAppearance);
+}
+
 export async function setAppearance(appearance: Appearance) {
   current = { ...current, appearance };
   apply();
+  changed();
   await write(APPEARANCE_KEY, appearance);
 }
 
 export async function setPalette(palette: Palette) {
   current = { ...current, palette };
   apply();
+  changed();
   await write(PALETTE_KEY, palette);
 }
 
@@ -128,6 +146,7 @@ export async function restoreAppearance() {
     palette: isPalette(palette) ? palette : "forest",
   };
   apply();
+  changed();
   const subscription = SystemAppearance.addChangeListener(() => {
     if (current.appearance === "system") {
       apply();

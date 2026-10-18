@@ -1,7 +1,6 @@
 import { useAlphabetDrill } from "@rooted-ru/client/practice/use-alphabet-drill";
 import { ALPHABET } from "@rooted-ru/content";
 import type { DrillQuestion, HearQuestion } from "@rooted-ru/content";
-import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { cn, PressableFeedback } from "heroui-native";
 import { ArrowRight, Check, RotateCcw, Volume2, X } from "lucide-react-native";
@@ -17,6 +16,9 @@ import { BigButton } from "@/components/ui/big-button";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { analytics } from "@/lib/analytics";
+import { useAccentGlow } from "@/lib/glow";
+import { haptic } from "@/lib/haptics";
+import { startRound } from "@/lib/round";
 import { canSpeakRussian } from "@/lib/speech";
 import { client } from "@/utils/orpc";
 
@@ -118,6 +120,7 @@ function HearFace({
   voice: boolean | null;
   onPick: (index: number) => void;
 }) {
+  const glow = useAccentGlow();
   const { speak, speaking } = useSpeak(question.word.ru);
   const speakRef = useRef(speak);
   useLayoutEffect(() => {
@@ -158,11 +161,7 @@ function HearFace({
               showWord ? "size-11" : "bg-primary size-28"
             )}
             onPress={() => speak()}
-            style={
-              showWord
-                ? undefined
-                : { boxShadow: "0 10px 28px rgba(31,90,66,0.28)" }
-            }
+            style={showWord ? undefined : { boxShadow: glow }}
           >
             <Icon
               colorClassName={
@@ -225,6 +224,7 @@ function ReadFace({
 
 function Finished({
   again,
+  first,
   index,
   score,
   total,
@@ -232,6 +232,8 @@ function Finished({
   index: number;
   score: number;
   total: number;
+  /** The onboarding path, which ends in a first round. */
+  first: boolean;
   again: () => void;
 }) {
   const next = ALPHABET[index + 1];
@@ -266,8 +268,14 @@ function Finished({
           />
         ) : (
           <BigButton
-            label="All 33 letters. Done"
-            onPress={() => router.back()}
+            label={
+              first
+                ? "All 33 letters. Start my first round"
+                : "All 33 letters. Done"
+            }
+            onPress={() =>
+              first ? startRound({ replace: true }) : router.back()
+            }
           />
         )}
         <BigButton
@@ -284,7 +292,10 @@ function Finished({
 /** One alphabet lesson's listen-and-pick drill (product spec §7.1.1). */
 export default function AlphabetDrill() {
   const insets = useSafeAreaInsets();
-  const { lesson } = useLocalSearchParams<{ lesson: string }>();
+  const { first, lesson } = useLocalSearchParams<{
+    lesson: string;
+    first?: string;
+  }>();
   const parsed = Number(lesson) - 1;
   const index = Number.isInteger(parsed) && ALPHABET[parsed] ? parsed : 0;
   const voice = useVoice();
@@ -293,9 +304,7 @@ export default function AlphabetDrill() {
       client,
       lesson: index,
       onFinished: (finished) => {
-        void Haptics.notificationAsync(
-          Haptics.NotificationFeedbackType.Success
-        );
+        haptic.success();
         analytics.track("alphabet_lesson_finished", {
           correct: finished.results.filter((r) => r.correct).length,
           lesson: index + 1,
@@ -306,9 +315,11 @@ export default function AlphabetDrill() {
   const { picked } = state;
 
   const onPick = (option: number) => {
-    void (option === question?.answer
-      ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-      : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
+    if (option === question?.answer) {
+      haptic.tap();
+    } else {
+      haptic.warning();
+    }
     pick(option);
   };
 
@@ -354,6 +365,7 @@ export default function AlphabetDrill() {
         {done ? (
           <Finished
             again={again}
+            first={first === "1"}
             index={index}
             score={score}
             total={state.questions.length}

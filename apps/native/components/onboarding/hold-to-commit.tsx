@@ -22,6 +22,7 @@ import type { SharedValue } from "react-native-reanimated";
 import Svg, { Circle } from "react-native-svg";
 
 import { Icon } from "@/components/ui/icon";
+import { useAccentGlow } from "@/lib/glow";
 import { haptic } from "@/lib/haptics";
 
 const SIZE = 200;
@@ -137,6 +138,7 @@ export function HoldToCommit({
   colors: { track: string; fill: string };
   onCommit: () => void;
 }) {
+  const glow = useAccentGlow();
   const progress = useSharedValue(0);
   const press = useSharedValue(1);
   const burst = useSharedValue(0);
@@ -336,7 +338,7 @@ export function HoldToCommit({
           className="bg-primary absolute items-center justify-center rounded-full"
           style={[
             {
-              boxShadow: "0 10px 28px rgba(31,90,66,0.28)",
+              boxShadow: glow,
               height: DISC,
               left: (SIZE - DISC) / 2,
               top: (SIZE - DISC) / 2,

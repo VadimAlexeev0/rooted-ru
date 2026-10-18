@@ -13,7 +13,6 @@ import {
   quizScore,
 } from "@rooted-ru/client/practice/quiz";
 import type { RoundResult } from "@rooted-ru/client/practice/use-practice-round";
-import * as Haptics from "expo-haptics";
 import { cn, PressableFeedback } from "heroui-native";
 import { Check, X } from "lucide-react-native";
 import { useEffect, useReducer, useEffectEvent } from "react";
@@ -23,6 +22,7 @@ import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { Stressed } from "@/components/stressed";
 import { BigButton } from "@/components/ui/big-button";
 import { Icon } from "@/components/ui/icon";
+import { haptic } from "@/lib/haptics";
 
 import { Finished, ModeHeading, PracticeFrame } from "./practice-shell";
 
@@ -287,11 +287,11 @@ export function QuizGame({
     if (question.kind === "stress" && !question.vowels.includes(index)) {
       return;
     }
-    void Haptics.notificationAsync(
-      isRight(question, index)
-        ? Haptics.NotificationFeedbackType.Success
-        : Haptics.NotificationFeedbackType.Warning
-    );
+    if (isRight(question, index)) {
+      haptic.success();
+    } else {
+      haptic.warning();
+    }
     dispatch({ at: Date.now(), index, type: "pick" });
   };
 

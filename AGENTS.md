@@ -29,6 +29,7 @@ pnpm workspace orchestrated by Turborepo.
 - `pnpm check` / `pnpm fix`: Ultracite (oxlint + oxfmt) check or autofix.
 - `pnpm check-types`: TypeScript across every package, native included.
 - `pnpm test`: Vitest in each package. `apps/server` tests run inside workerd against a local D1 with the real migrations applied.
+- `pnpm test:lifecycle`: four simulated 90-day learner lives (steady, lapsed, struggling, messy) driven through the real study functions with a simulated clock, checked every day against the pure engine, the review log and the Today and Progress views. Six to eight minutes; writes a day-by-day report per learner to `.scratch/lifecycle/`. `pnpm test` runs a three-week version.
 - `pnpm build`: build all packages and apps.
 - `pnpm db:generate`: generate a Drizzle migration after a schema change.
 - `pnpm deploy:dev`, `pnpm deploy:prod`: deploy the Alchemy `dev` or `prod` stage from this machine, with keys from `packages/infra/.env.<stage>.local` (see `docs/setup.md`).

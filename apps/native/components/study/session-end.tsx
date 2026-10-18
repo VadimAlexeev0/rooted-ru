@@ -1,3 +1,4 @@
+import { offlineSavedLine } from "@rooted-ru/client/offline/copy";
 import { landings, summary } from "@rooted-ru/client/study/state";
 import type { Landing, StudyState } from "@rooted-ru/client/study/state";
 import { useQuery } from "@tanstack/react-query";
@@ -26,9 +27,12 @@ import { Icon } from "../ui/icon";
 const LANES: readonly Stage[] = ["learning", "growing", "solid", "rooted"];
 const STRESS = /́/gu;
 
-/** Back to Today; after the very first round, by way of Premium. */
-async function done() {
-  if (await takeFirstRoundOffer()) {
+/**
+ * Back to Today; after the very first round, by way of Premium. The offer
+ * needs a connection, so an offline round waits for an online one.
+ */
+async function done(offline: boolean) {
+  if (!offline && (await takeFirstRoundOffer())) {
     router.replace({ params: { from: "first_round" }, pathname: "/premium" });
     return;
   }
@@ -269,8 +273,7 @@ export function SessionEnd({
         <Landed state={state} />
         {offline ? (
           <Text className="text-muted-foreground px-1 font-sans text-[15px] leading-[21px]">
-            Saved on this phone. It counts toward your streak and schedule once
-            you’re back online.
+            {offlineSavedLine("this phone")}
           </Text>
         ) : null}
       </ScrollView>
@@ -286,7 +289,11 @@ export function SessionEnd({
           }
           variant="light-primary"
         />
-        <BigButton className="flex-1" label="Done" onPress={done} />
+        <BigButton
+          className="flex-1"
+          label="Done"
+          onPress={() => done(offline)}
+        />
       </View>
     </View>
   );

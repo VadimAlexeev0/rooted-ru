@@ -1,4 +1,5 @@
 import type { TodayView } from "@rooted-ru/client/api";
+import { offlineSavedLine } from "@rooted-ru/client/offline/copy";
 import { landings, summary } from "@rooted-ru/client/study/state";
 import type { Landing, StudyState } from "@rooted-ru/client/study/state";
 import { Button } from "@rooted-ru/ui/components/button";
@@ -11,6 +12,7 @@ import { useEffect } from "react";
 
 import { analytics } from "@/lib/analytics";
 import { takeFirstRoundOffer } from "@/lib/billing";
+import { offlineRound } from "@/lib/offline";
 import { newRound } from "@/lib/round";
 import { orpc, timeZone } from "@/utils/orpc";
 
@@ -124,11 +126,14 @@ function headline(remembered: number, rated: number, after?: TodayView) {
 
 /** The only place the app celebrates (product spec §7.4, deck redesign). */
 export function SessionEnd({
+  offline = false,
   recallBefore,
   state,
 }: {
   state: StudyState;
   recallBefore: number | null;
+  /** Studied from the offline pack: it counts once the browser syncs. */
+  offline?: boolean;
 }) {
   const navigate = useNavigate();
   const today = useQuery(
@@ -148,7 +153,8 @@ export function SessionEnd({
   }, [answered, newWords.length, rememberedShare]);
 
   const done = async () => {
-    if (takeFirstRoundOffer()) {
+    // The Premium offer needs a connection; it waits for an online round.
+    if (!offline && takeFirstRoundOffer()) {
       await navigate({ search: { from: "first_round" }, to: "/premium" });
       return;
     }
@@ -192,11 +198,21 @@ export function SessionEnd({
       </dl>
 
       <Landed state={state} />
+      {offline ? (
+        <p className="text-muted-foreground text-[15px]/[21px]">
+          {offlineSavedLine("this browser")}
+        </p>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 pt-2">
         <Button
           className="bg-primary/12 text-primary hover:bg-primary/18 h-14 rounded-2xl text-[17px] font-semibold"
-          onClick={() => navigate({ search: { id: newRound() }, to: "/study" })}
+          onClick={() =>
+            navigate({
+              search: offline ? offlineRound() : { id: newRound() },
+              to: "/study",
+            })
+          }
         >
           Another round
         </Button>

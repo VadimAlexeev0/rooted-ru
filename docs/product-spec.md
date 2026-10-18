@@ -228,7 +228,7 @@ Top to bottom:
 - **Words to watch:** up to three words the learner recently forgot, each tappable to word detail.
 - On web desktop, a right-hand column shows the stage distribution bar and saved words.
 
-Empty states: first day ("Your first round is ready"), offline (native: "You're offline. Reviews need a connection for now.").
+Empty states: first day ("Your first round is ready"), offline ("You're offline. Rounds you study now sync when you're back." with Study offline on, which keeps a week of rounds on the device; otherwise a nudge to turn it on in Settings).
 
 ### 7.3 Study session (MVP)
 

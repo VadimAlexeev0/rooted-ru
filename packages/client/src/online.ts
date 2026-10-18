@@ -41,7 +41,7 @@ export const PROBLEM_COPY: Record<
   },
   offline: {
     action: "Try again",
-    body: "Reviews need a connection for now. Your progress is safe.",
+    body: "This needs a connection. Your progress is safe.",
     title: "You’re offline",
   },
   signedOut: {

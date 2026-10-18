@@ -1,12 +1,23 @@
 import type { TodayView } from "@rooted-ru/client/api";
-import { cannotLoad } from "@rooted-ru/client/online";
+import { offlineRoundLine } from "@rooted-ru/client/offline/copy";
+import { offlineToday } from "@rooted-ru/client/offline/round";
+import {
+  useOfflineData,
+  useOfflineSync,
+} from "@rooted-ru/client/offline/use-offline";
+import { cannotLoad, useOnline } from "@rooted-ru/client/online";
 import { useFlushOutbox } from "@rooted-ru/client/study/outbox";
 import { backlogLine } from "@rooted-ru/client/study/pause";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  Link,
+  createFileRoute,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { ArrowRight, ChevronRight, CirclePlus, Shuffle } from "lucide-react";
 import { useCallback, useEffect } from "react";
 
@@ -18,6 +29,7 @@ import { PageHeader } from "@/components/page-header";
 import { Sparkline } from "@/components/progress/charts";
 import { StageGlyph } from "@/components/stage-glyph";
 import { StreakDots } from "@/components/streak-dots";
+import { offlineRound, offlineStore } from "@/lib/offline";
 import { outbox } from "@/lib/outbox";
 import { newRound } from "@/lib/round";
 import { client, orpc, timeZone } from "@/utils/orpc";
@@ -179,6 +191,59 @@ function Round({ data, goalMet }: { data: TodayView; goalMet: boolean }) {
   );
 }
 
+type OfflineStatus = ReturnType<typeof offlineToday>;
+
+/** Without a connection: a round from the offline pack in this browser. */
+function OfflineRound({ status }: { status: OfflineStatus }) {
+  const { due, running, waiting } = status;
+  return (
+    <DeckStack>
+      <DeckHeader
+        detail={due > 0 ? `${plural(due, "word")} due` : "New words ready"}
+        title={running ? "Round in progress" : "Study offline"}
+      />
+      <p className="text-muted-foreground text-[15px]/[22px]">
+        {offlineRoundLine("this browser", waiting)}
+      </p>
+      <Button
+        className={ROUND_BUTTON}
+        nativeButton={false}
+        render={<Link search={offlineRound(running?.id)} to="/study" />}
+      >
+        {running ? "Continue round" : "Start round"}
+        <ArrowRight />
+      </Button>
+    </DeckStack>
+  );
+}
+
+/** Offline study's state while the browser has no connection, else null. */
+function useOffline(refresh: () => void): OfflineStatus | null {
+  const online = useOnline();
+  const data = useOfflineData(offlineStore);
+  const router = useRouter();
+  const hasPack = Boolean(data?.pack);
+  // The study page's scripts load only when it opens; loading them now
+  // lets the service worker keep them for a round without a connection.
+  useEffect(() => {
+    if (online && hasPack) {
+      void router.preloadRoute({ search: offlineRound(), to: "/study" });
+    }
+  }, [hasPack, online, router]);
+  useOfflineSync({
+    active: online,
+    client,
+    onSynced: refresh,
+    store: offlineStore,
+  });
+  if (online || !data) {
+    return null;
+  }
+  // oxlint-disable-next-line react/purity -- read fresh on every render; Today re-renders when the data or the connection changes
+  const status = offlineToday(data, new Date(), timeZone());
+  return status.ready ? status : null;
+}
+
 /** Today: one primary action, then recall and words to watch (spec §7.2). */
 function Today() {
   const today = useQuery(
@@ -190,6 +255,7 @@ function Today() {
     void queryClient.invalidateQueries({ queryKey: orpc.study.key() });
   }, [queryClient]);
   useFlushOutbox(client, outbox, refresh);
+  const offline = useOffline(refresh);
   const { data } = today;
   const profile = useQuery(orpc.profile.get.queryOptions());
   const navigate = useNavigate();
@@ -207,6 +273,17 @@ function Today() {
   }, [needsOnboarding, navigate]);
 
   if (cannotLoad(today)) {
+    if (offline) {
+      return (
+        <AppShell>
+          <div className="grid gap-7">
+            <OfflineBanner ready />
+            <PageHeader title="Today" />
+            <OfflineRound status={offline} />
+          </div>
+        </AppShell>
+      );
+    }
     return (
       <AppShell>
         <LoadNotice query={today} />
@@ -235,7 +312,7 @@ function Today() {
     <AppShell wide>
       <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-14">
         <div className="grid content-start gap-7 lg:col-span-2">
-          <OfflineBanner />
+          <OfflineBanner ready={offline !== null} />
           <PageHeader
             eyebrow={DATE.format(new Date(`${data.date}T00:00:00Z`))}
             title="Today"
@@ -244,7 +321,11 @@ function Today() {
         <div className="contents lg:grid lg:content-start lg:gap-7">
           <div className="grid gap-[22px]">
             <Rhythm data={data} goalMet={goalMet} />
-            <Round data={data} goalMet={goalMet} />
+            {offline ? (
+              <OfflineRound status={offline} />
+            ) : (
+              <Round data={data} goalMet={goalMet} />
+            )}
           </div>
 
           {practiceOpen(data, goalMet) ? (

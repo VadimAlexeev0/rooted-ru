@@ -1,4 +1,5 @@
 import { displayName } from "@rooted-ru/client/account/name";
+import { offlineRoundLine } from "@rooted-ru/client/offline/copy";
 import { offlineToday } from "@rooted-ru/client/offline/round";
 import {
   useOfflineData,
@@ -228,8 +229,6 @@ type OfflineStatus = ReturnType<typeof offlineToday>;
 /** Without a connection: a round from the offline pack on this phone. */
 function OfflineRound({ status }: { status: OfflineStatus }) {
   const { due, running, waiting } = status;
-  const waitingLine =
-    waiting > 0 ? ` ${plural(waiting, "round")} waiting to sync.` : "";
   return (
     <DeckStack>
       <DeckHeader
@@ -237,8 +236,7 @@ function OfflineRound({ status }: { status: OfflineStatus }) {
         title={running ? "Round in progress" : "Study offline"}
       />
       <Text className="text-muted-foreground font-sans text-[15px] leading-[22px]">
-        Rounds you study now are saved on this phone and count once you’re back
-        online.{waitingLine}
+        {offlineRoundLine("this phone", waiting)}
       </Text>
       <BigButton
         label={running ? "Continue round" : "Start round"}

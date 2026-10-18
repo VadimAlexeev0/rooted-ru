@@ -17,6 +17,7 @@ node scripts/qa/round.mjs ~/.bun/install/cache/playwright-core@1.59.1@@@1 ~/.cac
 | `practice-rounds.mjs [studied] [mode...]` | Dev only. Makes a learner with studied words and Premium in the dev D1, then prints one round of each practice mode, to check the generators against real content. |
 | `practice-tour.mjs <pw> <chrome> <out> <email> [desk\|phone]` | Signs in as a learner (e.g. one from `practice-rounds.mjs`) and plays every practice mode to its finish screen, with screenshots. |
 | `contact-sheet.py <dir> [per row] [width]` | Tiles a folder of screenshots into sheets for review. Run with `uv run --no-project --with pillow python`. |
+| `offline.mjs <pw> <chrome> <out>` | Offline study on web: a new learner turns on Study offline, the browser goes offline, Today reloads from the service worker and a round runs from the pack; back online it syncs, and the learner's sessions are printed from the dev D1. |
 | `checkout.mjs <pw> <chrome> <cookie jar> <out>` | Opens Stripe Checkout from the paywall and fills the test card. Stripe's bot check stops headless runs at _Start trial_. |
 | `portal.mjs <pw> <chrome> <cookie jar> <out>` | Opens the Stripe billing portal from `/premium`. |
 | `gating.mjs <pw> <chrome> <out>` | As a free learner with `PREMIUM_ENFORCED=true`: locked set tiles and page, Match, and the Type answers toggle lead to the paywall, with no error toasts. |

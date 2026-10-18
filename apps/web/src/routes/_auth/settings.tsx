@@ -17,7 +17,19 @@ import {
   premiumLocked,
 } from "@rooted-ru/client/billing/gate";
 import { premiumRow } from "@rooted-ru/client/billing/plans";
-import { cannotLoad } from "@rooted-ru/client/online";
+import {
+  OFFLINE_STUDY_LABEL,
+  offlineStudyDetail,
+  offlineStudyFooter,
+} from "@rooted-ru/client/offline/copy";
+import {
+  clearPack,
+  forgetOffline,
+  leaveOffline,
+  refreshPack,
+} from "@rooted-ru/client/offline/store";
+import { useOfflineData } from "@rooted-ru/client/offline/use-offline";
+import { cannotLoad, useOnline } from "@rooted-ru/client/online";
 import { roughRank } from "@rooted-ru/client/progress/charts";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Input } from "@rooted-ru/ui/components/input";
@@ -45,6 +57,7 @@ import {
   subscribeConsent,
 } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
+import { offlineStore } from "@/lib/offline";
 import { currentPalette, setPalette as savePalette } from "@/lib/palette";
 import type { Palette } from "@/lib/palette";
 import { client, orpc } from "@/utils/orpc";
@@ -399,6 +412,40 @@ function Study() {
   );
 }
 
+/** Keeps a week of rounds in this browser, for studying without a connection. */
+function OfflineStudy() {
+  const data = useOfflineData(offlineStore);
+  const online = useOnline();
+  const [busy, setBusy] = useState(false);
+  const pack = data?.pack ?? null;
+  const set = async (on: boolean) => {
+    if (!on) {
+      await clearPack(offlineStore);
+      return;
+    }
+    setBusy(true);
+    try {
+      await refreshPack(client, offlineStore);
+    } catch {
+      toast.error("Couldn’t download your words", {
+        description: "Check your connection and try again.",
+      });
+    }
+    setBusy(false);
+  };
+  return (
+    <ListGroup footer={offlineStudyFooter("this browser")}>
+      <ToggleRow
+        checked={pack !== null || busy}
+        detail={offlineStudyDetail(pack, busy, "this browser")}
+        disabled={busy || !(pack || online)}
+        label={OFFLINE_STUDY_LABEL}
+        onChange={set}
+      />
+    </ListGroup>
+  );
+}
+
 /** Typing DELETE confirms; learning data is deleted too (§7.8). */
 function DeleteDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
@@ -409,6 +456,7 @@ function DeleteDialog({ onClose }: { onClose: () => void }) {
     orpc.profile.deleteAccount.mutationOptions({
       onError: (error) => toast.error(error.message),
       onSuccess: async () => {
+        await forgetOffline(offlineStore);
         await authClient.signOut().catch(() => null);
         analytics().reset();
         queryClient.clear();
@@ -506,6 +554,7 @@ function AccountActions() {
         <ListRow
           label="Sign out"
           onClick={async () => {
+            await leaveOffline(client, offlineStore);
             await authClient.signOut();
             analytics().reset();
             queryClient.clear();
@@ -560,6 +609,7 @@ function SettingsPage() {
           </ListGroup>
           <Appearance />
           <Study />
+          <OfflineStudy />
         </div>
         <div className="contents lg:grid lg:gap-[26px]">
           <ListGroup>

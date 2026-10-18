@@ -1,3 +1,4 @@
+import { offlineBannerLine } from "@rooted-ru/client/offline/copy";
 import { loadProblem, PROBLEM_COPY, useOnline } from "@rooted-ru/client/online";
 import { CloudOff, RefreshCw } from "lucide-react-native";
 import { useState } from "react";
@@ -121,9 +122,7 @@ export function OfflineBanner({
         size={18}
       />
       <Text className="text-muted-foreground flex-1 font-sans text-[14px] leading-[19px]">
-        {ready
-          ? "You’re offline. Rounds you study now sync when you’re back."
-          : "You’re offline. Turn on Offline study in Settings to keep studying without a connection."}
+        {offlineBannerLine(ready)}
       </Text>
     </Animated.View>
   );

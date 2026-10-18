@@ -13,6 +13,7 @@ import { ThemeProvider } from "next-themes";
 
 import { AnalyticsStart } from "@/components/analytics-start";
 import { LearnerCache } from "@/components/learner-cache";
+import { ServiceWorker } from "@/components/service-worker";
 import { PALETTE_SCRIPT } from "@/lib/palette";
 import { SITE_URL } from "@/lib/site";
 import { siteJsonLd } from "@/lib/structured-data";
@@ -74,6 +75,7 @@ function RootDocument() {
           <Toaster />
           <LearnerCache />
           <AnalyticsStart />
+          <ServiceWorker />
         </ThemeProvider>
         {import.meta.env.DEV ? (
           <>

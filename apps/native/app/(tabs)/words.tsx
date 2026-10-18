@@ -3,7 +3,7 @@ import { cannotLoad } from "@rooted-ru/client/online";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Skeleton } from "heroui-native";
-import { Search, X } from "lucide-react-native";
+import { Lock, Search, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useCSSVariable } from "uniwind";
@@ -140,7 +140,7 @@ function SetTile({ locked, set }: { locked: boolean; set: SetSummary }) {
   return (
     <Pressable
       accessibilityHint={`${set.started} of ${set.wordCount} words started`}
-      accessibilityLabel={set.title}
+      accessibilityLabel={locked ? `${set.title}, Premium` : set.title}
       accessibilityRole="link"
       className="bg-card h-[132px] justify-between rounded-[20px] p-4 active:opacity-75"
       onPress={() =>
@@ -157,16 +157,25 @@ function SetTile({ locked, set }: { locked: boolean; set: SetSummary }) {
         <View />
       )}
       <View className="gap-2">
-        <View className="flex-row items-baseline justify-between gap-2">
+        <View className="flex-row items-center justify-between gap-2">
           <Text
             className="text-foreground font-sans-semibold shrink text-[15px]"
             numberOfLines={1}
           >
             {set.title}
           </Text>
-          <Text className="text-muted-foreground font-sans text-[15px]">
-            {locked ? "Premium" : set.wordCount}
-          </Text>
+          {locked ? (
+            <Icon
+              colorClassName="accent-muted-foreground"
+              icon={Lock}
+              size={14}
+              strokeWidth={2}
+            />
+          ) : (
+            <Text className="text-muted-foreground font-sans text-[15px]">
+              {set.wordCount}
+            </Text>
+          )}
         </View>
         <View className="bg-foreground/8 h-1 overflow-hidden rounded-full">
           <View

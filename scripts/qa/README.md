@@ -13,6 +13,8 @@ node scripts/qa/round.mjs ~/.bun/install/cache/playwright-core@1.59.1@@@1 ~/.cac
 | `round.mjs <pw> <chrome> <out>` | Signs a new learner up on dev, skips onboarding and plays rounds, logging every card's text and buttons and any failed API call. |
 | `signup.mjs <pw> <chrome> <out>` | Welcome → sign-up → onboarding on web. |
 | `shots.mjs <pw> <chrome> <cookie jar> <out> <path>...` | Phone and desktop screenshots of signed-in pages, with console errors. |
+| `tour.mjs <pw> <chrome> <out> [desk\|phone]` | A design tour: signs a learner up, walks onboarding, the paywall and a first round, then every learner page, at 1440×900 and 390×844. |
+| `contact-sheet.py <dir> [per row] [width]` | Tiles a folder of screenshots into sheets for review. Run with `uv run --no-project --with pillow python`. |
 | `checkout.mjs <pw> <chrome> <cookie jar> <out>` | Opens Stripe Checkout from the paywall and fills the test card. Stripe's bot check stops headless runs at _Start trial_. |
 | `portal.mjs <pw> <chrome> <cookie jar> <out>` | Opens the Stripe billing portal from `/premium`. |
 | `gating.mjs <pw> <chrome> <out>` | As a free learner with `PREMIUM_ENFORCED=true`: locked set tiles and page, Match, and the Type answers toggle lead to the paywall, with no error toasts. |
@@ -20,5 +22,6 @@ node scripts/qa/round.mjs ~/.bun/install/cache/playwright-core@1.59.1@@@1 ~/.cac
 | `distractors.ts [sample]` | Check-option audit on dev content: the API's picker on a frequency-spread sample, with near-meaning and long-gloss patterns marked. Run with `pnpm dlx tsx@4.20.3`. |
 | `common-words.mjs <pw> <chrome> <out>` | The public list of common words: all 1,000 rows in the server-rendered HTML, no overflow or console errors on phone and desktop, screenshots. |
 | `adb.sh text \| tap <text> \| shot <file> \| open` | Drives the Android emulator in Expo Go for native checks: screen texts, tap by text or accessibility label, screenshot, open Metro (`PORT`, default 8081) through `adb reverse`. |
+| `native-signin.sh <email> <password>` | From native Today: signs out and back in, then prints the screen, to check that signing in lands on Today. Start Metro without `CI=1`, which turns off its file watching and leaves Expo Go on a stale bundle. |
 | `d1.sh "<sql>"` | One SQL statement on the dev D1. |
 | `tts-probe.py` | Gemini TTS free-tier probe: one word every 21 s until the daily limit, saving the clips. Run with the dev env loaded (`set -a && . packages/infra/.env.dev.local && set +a`). |

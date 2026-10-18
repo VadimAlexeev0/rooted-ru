@@ -168,12 +168,14 @@ function Choices<T extends string | number>({
 
 function Heading({ hint, title }: { title: string; hint?: string }) {
   return (
-    <div className="grid gap-2">
-      <h1 className="font-headword text-[30px]/[42px] font-semibold tracking-[-0.01em]">
+    <div className="grid content-start gap-2">
+      <h1 className="font-headword text-[30px]/[42px] font-semibold tracking-[-0.01em] lg:text-[44px]/[54px]">
         {title}
       </h1>
       {hint ? (
-        <p className="text-muted-foreground text-base/[23px]">{hint}</p>
+        <p className="text-muted-foreground text-base/[23px] lg:text-lg/[27px]">
+          {hint}
+        </p>
       ) : null}
     </div>
   );
@@ -769,7 +771,9 @@ function Onboarding() {
         });
 
   return (
-    <div className="mx-auto flex min-h-svh max-w-md flex-col px-5 pt-3 pb-6">
+    // On desktops the question sits on the left and the answers on the
+    // right, with the button right under them instead of at the window's foot.
+    <div className="mx-auto flex min-h-svh max-w-md flex-col px-5 pt-3 pb-6 lg:max-w-5xl lg:px-10">
       <TopBar
         index={index}
         onBack={back}
@@ -781,13 +785,16 @@ function Onboarding() {
       <main
         className={cn(
           "animate-in fade-in flex flex-1 flex-col gap-7 pt-6 pb-6 duration-300 ease-out",
+          "lg:mt-[12vh] lg:grid lg:flex-none lg:grid-cols-[minmax(0,1fr)_28rem] lg:content-start lg:gap-x-20 lg:gap-y-0 lg:pt-0 lg:[&>*+*+*]:mt-7 lg:[&>*:first-child]:row-span-6 lg:[&>*:not(:first-child)]:col-start-2",
           direction > 0 ? "slide-in-from-right-6" : "slide-in-from-left-6"
         )}
         key={step}
       >
         {view.body}
       </main>
-      {view.footer ? <div className="pt-2">{view.footer}</div> : null}
+      {view.footer ? (
+        <div className="pt-2 lg:ml-auto lg:w-[28rem]">{view.footer}</div>
+      ) : null}
     </div>
   );
 }

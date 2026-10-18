@@ -1,5 +1,4 @@
 import { useForm } from "@tanstack/react-form";
-import { router } from "expo-router";
 import { FieldError, Input, Label, TextField, useToast } from "heroui-native";
 import { useRef } from "react";
 import type { TextInput } from "react-native";
@@ -89,7 +88,6 @@ export function SignUp() {
             analytics.track("account_created", { from: "sign_up" });
             formApi.reset();
             void queryClient.invalidateQueries();
-            router.replace("/today");
           },
         }
       );

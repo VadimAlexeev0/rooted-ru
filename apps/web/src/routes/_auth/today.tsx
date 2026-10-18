@@ -200,7 +200,8 @@ function Today() {
       </AppShell>
     );
   }
-  if (!data) {
+  // Shows the loading state, not Today, while onboarding takes over.
+  if (!data || needsOnboarding) {
     return (
       <AppShell>
         <div className="grid gap-5 pt-6">
@@ -214,86 +215,93 @@ function Today() {
 
   const goalMet = data.goal.done >= data.goal.target;
 
+  // Desktops: the round on the left, how it's going on the right. Phones
+  // read the two columns one after the other.
   return (
-    <AppShell>
-      <div className="grid gap-7">
-        <OfflineBanner />
-        <PageHeader
-          eyebrow={DATE.format(new Date(`${data.date}T00:00:00Z`))}
-          title="Today"
-        />
-
-        <div className="grid gap-[22px]">
-          <Rhythm data={data} goalMet={goalMet} />
-          <Round data={data} goalMet={goalMet} />
+    <AppShell wide>
+      <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-14">
+        <div className="grid content-start gap-7 lg:col-span-2">
+          <OfflineBanner />
+          <PageHeader
+            eyebrow={DATE.format(new Date(`${data.date}T00:00:00Z`))}
+            title="Today"
+          />
         </div>
+        <div className="contents lg:grid lg:content-start lg:gap-7">
+          <div className="grid gap-[22px]">
+            <Rhythm data={data} goalMet={goalMet} />
+            <Round data={data} goalMet={goalMet} />
+          </div>
 
-        {practiceOpen(data, goalMet) ? (
-          <ListGroup>
-            <ListRow
-              chevron
-              detail="Pair words with their meanings. Your schedule stays as it is."
-              label="Practice: Match"
-              leading={
-                <span className="bg-primary/12 text-primary grid size-9 place-items-center rounded-full">
-                  <Shuffle aria-hidden className="size-[18px]" />
-                </span>
-              }
-              to="/practice"
-            />
-          </ListGroup>
-        ) : null}
-
-        {data.studiedWords > 0 ? (
-          <Link
-            className="focus-visible:ring-ring/50 flex items-center gap-3.5 rounded-xl px-0.5 outline-none focus-visible:ring-2"
-            to="/progress"
-          >
-            <span className="grid flex-1">
-              <span className="text-muted-foreground text-[13px] font-semibold">
-                Recall today
-              </span>
-              <span className="flex items-baseline gap-2">
-                <span className="font-headword text-[40px]/[56px] font-semibold tracking-[-0.01em]">
-                  {data.recallToday}
-                </span>
-                <span className="text-muted-foreground text-[15px]">
-                  of {plural(data.studiedWords, "word")} you’ve studied
-                </span>
-              </span>
-            </span>
-            <Sparkline values={data.recallHistory} />
-            <ChevronRight
-              aria-hidden
-              className="text-muted-foreground size-[18px]"
-            />
-          </Link>
-        ) : null}
-
-        {data.wordsToWatch.length > 0 ? (
-          <ListGroup header="Words to watch">
-            {data.wordsToWatch.map((word) => (
+          {practiceOpen(data, goalMet) ? (
+            <ListGroup>
               <ListRow
-                accessory={<StageGlyph stage={word.stage} />}
                 chevron
-                key={word.slug}
-                label={
-                  <span className="flex min-w-0 items-baseline gap-3">
-                    <Stressed
-                      className="font-headword text-[21px]/[30px]"
-                      text={word.lemma}
-                    />
-                    <span className="text-muted-foreground min-w-0 flex-1 truncate text-[15px]">
-                      {word.gloss}
-                    </span>
+                detail="Pair words with their meanings. Your schedule stays as it is."
+                label="Practice: Match"
+                leading={
+                  <span className="bg-primary/12 text-primary grid size-9 place-items-center rounded-full">
+                    <Shuffle aria-hidden className="size-[18px]" />
                   </span>
                 }
-                params={{ slug: word.slug }}
-                to="/words/$slug"
+                to="/practice"
               />
-            ))}
-          </ListGroup>
-        ) : null}
+            </ListGroup>
+          ) : null}
+        </div>
+
+        <div className="contents lg:grid lg:content-start lg:gap-7 lg:pt-1">
+          {data.studiedWords > 0 ? (
+            <Link
+              className="focus-visible:ring-ring/50 flex items-center gap-3.5 rounded-xl px-0.5 outline-none focus-visible:ring-2"
+              to="/progress"
+            >
+              <span className="grid flex-1">
+                <span className="text-muted-foreground text-[13px] font-semibold">
+                  Recall today
+                </span>
+                <span className="flex items-baseline gap-2">
+                  <span className="font-headword text-[40px]/[56px] font-semibold tracking-[-0.01em]">
+                    {data.recallToday}
+                  </span>
+                  <span className="text-muted-foreground text-[15px]">
+                    of {plural(data.studiedWords, "word")} you’ve studied
+                  </span>
+                </span>
+              </span>
+              <Sparkline values={data.recallHistory} />
+              <ChevronRight
+                aria-hidden
+                className="text-muted-foreground size-[18px]"
+              />
+            </Link>
+          ) : null}
+
+          {data.wordsToWatch.length > 0 ? (
+            <ListGroup header="Words to watch">
+              {data.wordsToWatch.map((word) => (
+                <ListRow
+                  accessory={<StageGlyph stage={word.stage} />}
+                  chevron
+                  key={word.slug}
+                  label={
+                    <span className="flex min-w-0 items-baseline gap-3">
+                      <Stressed
+                        className="font-headword text-[21px]/[30px]"
+                        text={word.lemma}
+                      />
+                      <span className="text-muted-foreground min-w-0 flex-1 truncate text-[15px]">
+                        {word.gloss}
+                      </span>
+                    </span>
+                  }
+                  params={{ slug: word.slug }}
+                  to="/words/$slug"
+                />
+              ))}
+            </ListGroup>
+          ) : null}
+        </div>
       </div>
     </AppShell>
   );

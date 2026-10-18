@@ -682,54 +682,61 @@ function WordRoute() {
     .join(" · ");
 
   return (
-    <AppShell>
-      <article className="grid gap-6">
-        <PageHeader actions={<SaveButton wordId={word.id} />} back />
-        <header className="grid gap-1">
-          <div className="flex items-center gap-4">
-            <h1 className="font-headword text-[60px]/[84px] font-medium tracking-[-0.015em]">
-              <Stressed text={word.lemma} />
-            </h1>
-            {word.enrichment?.emoji ? (
-              <span aria-hidden className="text-[44px] leading-none">
-                {word.enrichment.emoji}
-              </span>
-            ) : null}
-          </div>
-          <p className="text-muted-foreground text-base">{meta}</p>
-          <Badges enrichment={word.enrichment} />
-          <Listen audio={word.audio} lemma={word.lemma} />
-        </header>
+    <AppShell wide>
+      <article className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-x-16">
+        <div className="lg:col-span-2">
+          <PageHeader actions={<SaveButton wordId={word.id} />} back />
+        </div>
+        {/* Desktops: the headword and its progress stay in view beside the detail. */}
+        <div className="contents lg:sticky lg:top-24 lg:grid lg:gap-6">
+          <header className="grid gap-1">
+            <div className="flex items-center gap-4">
+              <h1 className="font-headword text-[60px]/[84px] font-medium tracking-[-0.015em]">
+                <Stressed text={word.lemma} />
+              </h1>
+              {word.enrichment?.emoji ? (
+                <span aria-hidden className="text-[44px] leading-none">
+                  {word.enrichment.emoji}
+                </span>
+              ) : null}
+            </div>
+            <p className="text-muted-foreground text-base">{meta}</p>
+            <Badges enrichment={word.enrichment} />
+            <Listen audio={word.audio} lemma={word.lemma} />
+          </header>
 
-        <Progress wordId={word.id} />
-        <Meanings senses={word.senses} />
-        <FalseFriend note={word.enrichment?.falseFriend ?? null} />
-        <Usage note={word.usageNote} />
-        <Government patterns={word.enrichment?.government ?? []} />
-        <Chips title="Aspect partner" words={word.aspectPartners} />
-        <Collocations phrases={word.enrichment?.collocations ?? []} />
-        <Examples examples={word.examples} />
-        <Confusables items={word.enrichment?.confusables ?? []} />
-        <Forms word={word} />
-        {word.roots.map((wordRoot) =>
-          wordRoot.family.length > 0 ? (
-            <Chips
-              key={wordRoot.id}
-              title={
-                <>
-                  Same root{" "}
-                  <span className="text-stress font-headword text-[15px]">
-                    {wordRoot.root}
-                  </span>
-                  {alternantsOf(wordRoot)}
-                </>
-              }
-              words={wordRoot.family}
-            />
-          ) : null
-        )}
-        <Chips title="Related" words={word.related} />
-        <ReportProblem lemma={word.lemma} wordId={word.id} />
+          <Progress wordId={word.id} />
+        </div>
+        <div className="contents lg:grid lg:gap-6">
+          <Meanings senses={word.senses} />
+          <FalseFriend note={word.enrichment?.falseFriend ?? null} />
+          <Usage note={word.usageNote} />
+          <Government patterns={word.enrichment?.government ?? []} />
+          <Chips title="Aspect partner" words={word.aspectPartners} />
+          <Collocations phrases={word.enrichment?.collocations ?? []} />
+          <Examples examples={word.examples} />
+          <Confusables items={word.enrichment?.confusables ?? []} />
+          <Forms word={word} />
+          {word.roots.map((wordRoot) =>
+            wordRoot.family.length > 0 ? (
+              <Chips
+                key={wordRoot.id}
+                title={
+                  <>
+                    Same root{" "}
+                    <span className="text-stress font-headword text-[15px]">
+                      {wordRoot.root}
+                    </span>
+                    {alternantsOf(wordRoot)}
+                  </>
+                }
+                words={wordRoot.family}
+              />
+            ) : null
+          )}
+          <Chips title="Related" words={word.related} />
+          <ReportProblem lemma={word.lemma} wordId={word.id} />
+        </div>
       </article>
     </AppShell>
   );

@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { signUp } from "./accounts";
 
-// Practice (M11): Match rounds from studied words, logged to practice_log
+// Practice (M11): rounds in every mode from studied words, logged to practice_log
 // without touching the schedule.
 
 const ORIGIN = "http://localhost:3001";
@@ -45,9 +45,37 @@ async function call<T>(cookie: string, path: string, json: unknown = {}) {
   return body as T;
 }
 
-interface Round {
-  words: { id: number; lemma: string; gloss: string }[];
+interface Pair {
+  wordId: number;
+  lemma: string;
+  gloss: string;
 }
+
+interface Round {
+  kind: "match" | "quiz";
+  boards?: { heading: string | null; pairs: Pair[] }[];
+  questions?: {
+    kind: "choice" | "stress";
+    wordId: number;
+    options?: string[];
+    answers: number[];
+    vowels?: number[];
+  }[];
+}
+
+const MODES = [
+  "match",
+  "stress",
+  "case",
+  "phrase",
+  "confusable",
+  "aspect",
+  "roots",
+  "gender",
+] as const;
+
+const pairsOf = (round: Round) =>
+  (round.boards ?? []).flatMap((board) => board.pairs);
 
 async function userIdOf(cookie: string) {
   const me = await call<{ id: string }>(cookie, "me");
@@ -84,16 +112,21 @@ beforeAll(async () => {
 describe("match", () => {
   it("has no round for a learner who hasn't studied", async () => {
     const cookie = await newLearner();
-    expect(await call<Round>(cookie, "practice/match")).toEqual({ words: [] });
+    expect(
+      await call<Round>(cookie, "practice/round", { mode: "match" })
+    ).toEqual({ boards: [], kind: "match" });
   });
 
   it("deals studied words with distinct meanings", async () => {
     const cookie = await newLearner();
     await study(await userIdOf(cookie), 12);
-    const round = await call<Round>(cookie, "practice/match");
-    expect(round.words.length).toBeGreaterThanOrEqual(3);
-    expect(round.words.length).toBeLessThanOrEqual(5);
-    const glosses = round.words.map((w) => w.gloss.toLowerCase());
+    const round = await call<Round>(cookie, "practice/round", {
+      mode: "match",
+    });
+    const pairs = pairsOf(round);
+    expect(pairs.length).toBeGreaterThanOrEqual(3);
+    expect(pairs.length).toBeLessThanOrEqual(15);
+    const glosses = pairs.map((w) => w.gloss.toLowerCase());
     expect(new Set(glosses).size).toBe(glosses.length);
   });
 
@@ -102,11 +135,13 @@ describe("match", () => {
     const userId = await userIdOf(cookie);
     await study(userId, 12);
     const before = await stateSnapshot(userId);
-    const round = await call<Round>(cookie, "practice/match");
-    const results = round.words.map((w, index) => ({
+    const round = await call<Round>(cookie, "practice/round", {
+      mode: "match",
+    });
+    const results = pairsOf(round).map((w, index) => ({
       correct: index > 0,
       durationMs: 1200,
-      wordId: w.id,
+      wordId: w.wordId,
     }));
     expect(
       await call(cookie, "practice/log", { mode: "match", results })
@@ -131,6 +166,56 @@ describe("match", () => {
         results: [{ correct: true, wordId: held?.id }],
       })
     ).toEqual({ logged: 0 });
+  });
+});
+
+describe("modes", () => {
+  it("lists every mode, open once enough is studied", async () => {
+    const cookie = await newLearner();
+    const fresh = await call<{ mode: string; available: boolean }[]>(
+      cookie,
+      "practice/modes"
+    );
+    expect(fresh.map((row) => row.mode)).toEqual([...MODES]);
+    expect(fresh.some((row) => row.available)).toBe(false);
+    await study(await userIdOf(cookie), 30);
+    const later = await call<{ mode: string; available: boolean }[]>(
+      cookie,
+      "practice/modes"
+    );
+    expect(later.find((row) => row.mode === "match")?.available).toBe(true);
+  });
+
+  it("deals a well-formed round in every mode", async () => {
+    const cookie = await newLearner();
+    const userId = await userIdOf(cookie);
+    await study(userId, 30);
+    const { results } = await env.DB.prepare(
+      "select word_id from user_word_state where user_id = ?"
+    )
+      .bind(userId)
+      .all<{ word_id: number }>();
+    const studied = new Set(results.map((row) => row.word_id));
+    for (const mode of MODES) {
+      // oxlint-disable-next-line no-await-in-loop -- one learner, in turn
+      const round = await call<Round>(cookie, "practice/round", { mode });
+      for (const question of round.questions ?? []) {
+        expect(studied.has(question.wordId), mode).toBe(true);
+        expect(question.answers.length, mode).toBeGreaterThan(0);
+        const valid =
+          question.kind === "stress"
+            ? question.answers.every((at) => question.vowels?.includes(at))
+            : question.answers.every(
+                (at) => at >= 0 && at < (question.options?.length ?? 0)
+              );
+        expect(valid, mode).toBe(true);
+      }
+      if (mode === "match") {
+        expect(pairsOf(round).every((pair) => studied.has(pair.wordId))).toBe(
+          true
+        );
+      }
+    }
   });
 });
 

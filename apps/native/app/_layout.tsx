@@ -165,7 +165,11 @@ function Screens() {
             }}
           />
           <Stack.Screen
-            name="practice"
+            name="practice/index"
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="practice/[mode]"
             options={{ headerShown: false, presentation: "fullScreenModal" }}
           />
           <Stack.Screen

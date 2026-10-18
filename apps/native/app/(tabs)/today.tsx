@@ -342,8 +342,8 @@ export default function Today() {
           <ListGroup>
             <ListRow
               chevron
-              detail="Pair words with their meanings. Your schedule stays as it is."
-              label="Practice: Match"
+              detail="Games for stress, cases, aspect and more. Your schedule stays as it is."
+              label="Practice"
               leading={
                 <View className="bg-primary/12 size-9 items-center justify-center rounded-full">
                   <Icon

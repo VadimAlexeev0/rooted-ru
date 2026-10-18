@@ -85,7 +85,7 @@ export function billedThrough(state?: PremiumState): string | null {
   }
   switch (state.source) {
     case "stripe": {
-      return "Billed through rootedrussian.com";
+      return "Billed by Stripe for rootedrussian.com";
     }
     case "revenuecat": {
       return "Billed through the App Store or Google Play";

@@ -104,9 +104,10 @@ function HowItWorks() {
           months.
         </p>
         <p>
-          Grading is two buttons, Forgot and Remembered, so there’s nothing to
-          second-guess. Every word shows where it stands: Learning, Growing,
-          Solid or Rooted.
+          You never rate yourself on a scale, so there’s nothing to
+          second-guess: you say whether you remembered, pick the meaning or type
+          the word. Every word shows where it stands: Learning, Growing, Solid
+          or Rooted.
         </p>
       </Section>
       <StageDepth />

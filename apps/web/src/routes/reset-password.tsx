@@ -34,21 +34,26 @@ function ResetPassword() {
       <SiteHeader signIn={false} />
       <div aria-hidden className="bg-primary/40 h-px w-full" />
       <main className="mx-auto max-w-md px-4 pt-10 pb-20 sm:px-6" id="main">
-        {token && !error ? <NewPasswordForm token={token} /> : <ExpiredLink />}
+        {token && !error ? (
+          <NewPasswordForm token={token} />
+        ) : (
+          <ExpiredLink missing={!(token || error)} />
+        )}
       </main>
     </>
   );
 }
 
-function ExpiredLink() {
+function ExpiredLink({ missing }: { missing: boolean }) {
   return (
     <div className="grid gap-4">
       <h1 className="font-headword text-3xl font-medium">
-        This link has expired
+        {missing ? "Open the link from your email" : "This link has expired"}
       </h1>
       <p className="text-muted-foreground text-[17px]/[26px]">
-        Reset links work once, for one hour. Ask for a new one and use the
-        latest email.
+        {missing
+          ? "This page sets a new password from the reset link we email you. Ask for a link if you don’t have one."
+          : "Reset links work once, for one hour. Ask for a new one and use the latest email."}
       </p>
       <Button
         className="justify-self-start"

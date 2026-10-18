@@ -166,8 +166,8 @@ export function Paywall({
     }
     if (result === "unavailable") {
       toast.show({
-        description: "We’ll let you know the moment it’s ready.",
-        label: "Premium opens soon",
+        description: "In-app purchases aren’t open yet.",
+        label: "Premium isn’t on sale in the app",
         variant: "default",
       });
       onClose();

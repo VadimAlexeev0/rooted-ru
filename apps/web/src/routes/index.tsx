@@ -9,6 +9,7 @@ import { StageDepth } from "@/components/welcome/stage-depth";
 import { StoreBadges } from "@/components/welcome/store-badges";
 import { authClient } from "@/lib/auth-client";
 import { SITE_URL } from "@/lib/site";
+import { APPS_LIVE } from "@/lib/store-links";
 import { appJsonLd } from "@/lib/structured-data";
 
 const TITLE = "Rooted Russian: Russian words that stay";
@@ -135,7 +136,11 @@ function Welcome() {
               </p>
             </div>
             <div className="grid gap-3">
-              <p className="text-sm">On iPhone and Android, too.</p>
+              <p className="text-sm">
+                {APPS_LIVE
+                  ? "On iPhone and Android, too."
+                  : "The iPhone and Android apps are on their way."}
+              </p>
               <StoreBadges />
             </div>
           </div>

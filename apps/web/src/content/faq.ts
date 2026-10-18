@@ -1,5 +1,6 @@
 import { PLANS, TRIAL_DAYS } from "@rooted-ru/client/billing/plans";
 
+import { APPS_LIVE } from "@/lib/store-links";
 import type { FaqItem } from "@/lib/structured-data";
 
 // The public FAQ (/faq). Written to be quoted: each answer opens with the
@@ -55,7 +56,9 @@ export const FAQ: readonly FaqItem[] = [
   },
   {
     answer: [
-      "The web, iPhone and Android. Sign in on each and your words and schedule stay in step.",
+      APPS_LIVE
+        ? "The web, iPhone and Android. Sign in on each and your words and schedule stay in step."
+        : "Any modern browser, on a phone or a computer. The iPhone and Android apps are on their way, and your words and schedule will carry over to them.",
     ],
     question: "Which devices does Rooted Russian work on?",
   },
@@ -80,13 +83,13 @@ export const FAQ: readonly FaqItem[] = [
   {
     answer: [
       "With FSRS, a modern spaced repetition algorithm. Each word comes back just before you’d likely forget it, and the gaps grow as the word gets stronger.",
-      "Grading is two buttons, Forgot and Remembered. Every word shows its stage: Learning, Growing, Solid or Rooted.",
+      "You never rate yourself on a scale. You say whether you remembered, pick the right meaning, or type the word, and the app turns that into the rating. Every word shows its stage: Learning, Growing, Solid or Rooted.",
     ],
     question: "How does Rooted Russian decide when to review a word?",
   },
   {
     answer: [
-      "No. Press Start learning and your first round begins. Create an account later to keep your progress across devices.",
+      "Yes, a free one. It takes an email and a password, and it keeps your words and schedule safe and in step on every device. Your first round starts straight after.",
     ],
     question: "Do I need an account to start?",
   },

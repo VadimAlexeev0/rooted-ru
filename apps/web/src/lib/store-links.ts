@@ -8,3 +8,8 @@ export const STORE_LINKS: {
   appStore: null,
   googlePlay: null,
 };
+
+/** True once either app is in its store, so copy can mention the apps. */
+export const APPS_LIVE = Boolean(
+  STORE_LINKS.appStore ?? STORE_LINKS.googlePlay
+);

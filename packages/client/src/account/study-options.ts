@@ -25,20 +25,21 @@ export interface StudyOption {
 export const STUDY_OPTIONS = {
   "daily-goal": {
     choices: [
-      { detail: "About 3 to 5 minutes", label: "1 round", value: "1" },
-      { detail: "About 8 minutes", label: "2 rounds", value: "2" },
-      { detail: "About 12 minutes", label: "3 rounds", value: "3" },
+      { detail: "About 5 minutes", label: "1 round", value: "1" },
+      { detail: "About 10 minutes", label: "2 rounds", value: "2" },
+      { detail: "About 15 minutes", label: "3 rounds", value: "3" },
     ],
-    footer: "Your streak and pledge count a day once its goal is met.",
+    footer:
+      "Minutes are for 20-card rounds. Any finished round keeps your streak going, and one missed day is forgiven once a week.",
     read: (profile) => String(profile.dailyGoal),
     title: "Daily goal",
     write: (value) => ({ dailyGoal: Number(value) }),
   },
   "round-length": {
     choices: [
-      { detail: "A quick top-up", label: "10 words", value: "short" },
-      { detail: "The usual round", label: "20 words", value: "standard" },
-      { detail: "For a long sitting", label: "40 words", value: "long" },
+      { detail: "A quick top-up", label: "10 cards", value: "short" },
+      { detail: "The usual round", label: "20 cards", value: "standard" },
+      { detail: "For a long sitting", label: "40 cards", value: "long" },
     ],
     footer:
       "A round never runs longer than this. Due reviews come first, then new words.",

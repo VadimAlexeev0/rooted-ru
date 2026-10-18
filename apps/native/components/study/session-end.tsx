@@ -170,7 +170,9 @@ function headline(
 ) {
   const parts: string[] = [];
   if (rated > 0) {
-    parts.push(`You remembered ${remembered} of ${rated}.`);
+    parts.push(
+      `${remembered} of ${rated} ${rated === 1 ? "answer" : "answers"} right.`
+    );
   }
   if (after?.commitment) {
     parts.push(`Day ${after.commitment.day} of ${after.commitment.days} kept.`);

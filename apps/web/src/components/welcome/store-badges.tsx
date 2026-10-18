@@ -10,7 +10,7 @@ const STORES = [
 
 /**
  * The two app store buttons. A store without a listing URL yet (see
- * lib/store-links.ts) shows its button disabled.
+ * lib/store-links.ts) shows its name marked "Soon", not a dead button.
  */
 export function StoreBadges({
   className,
@@ -40,9 +40,15 @@ export function StoreBadges({
             {store.label}
           </Button>
         ) : (
-          <Button disabled key={store.label} size="lg" variant={variant}>
+          <span
+            className="border-border text-muted-foreground inline-flex h-12 items-center gap-2 rounded-md border border-dashed px-5 text-base font-medium"
+            key={store.label}
+          >
             {store.label}
-          </Button>
+            <span className="bg-foreground/6 text-foreground/70 rounded-full px-2 py-0.5 text-xs">
+              Soon
+            </span>
+          </span>
         )
       )}
     </div>

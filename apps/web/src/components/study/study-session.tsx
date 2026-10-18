@@ -394,7 +394,7 @@ function CardBody({
 }
 
 const QUIET_ACTION =
-  "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-md px-1 py-1.5 text-sm font-medium outline-none focus-visible:ring-2 disabled:opacity-50";
+  "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 relative rounded-md px-1 py-1.5 text-sm font-medium outline-none after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] focus-visible:ring-2 disabled:opacity-50";
 
 /**
  * Under the card: "Skip today", and for a word that keeps slipping, once

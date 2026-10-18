@@ -34,7 +34,8 @@ export function DeckStack({
   );
 }
 
-const FADE = [1, 1, 0.72, 0.58, 0.44] as const;
+// The last one still reads at 3:1 on the card, as large text should.
+const FADE = [1, 1, 0.76, 0.62, 0.5] as const;
 
 /**
  * The round's Russian headwords, fading as they go: what's in the deck,

@@ -756,7 +756,7 @@ function TopBar({
       />
       {index < STEPS.indexOf("plan") ? (
         <button
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 h-9 rounded-md px-1 text-[15px] font-medium outline-none focus-visible:ring-2"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 relative h-9 rounded-md px-1 text-[15px] font-medium outline-none after:absolute after:-inset-x-2.5 after:-inset-y-1 after:content-[''] focus-visible:ring-2"
           onClick={onSkip}
           type="button"
         >

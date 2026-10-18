@@ -17,11 +17,6 @@ const signUpSchema = z.object({
     .trim()
     .min(1, "Email is required")
     .email("Enter a valid email address"),
-  name: z
-    .string()
-    .trim()
-    .min(1, "Name is required")
-    .min(2, "Name must be at least 2 characters"),
   password: z
     .string()
     .min(1, "Password is required")
@@ -58,14 +53,12 @@ function getErrorMessage(error: unknown): string | null {
 }
 
 export function SignUp() {
-  const emailInputRef = useRef<TextInput>(null);
   const passwordInputRef = useRef<TextInput>(null);
   const { toast } = useToast();
 
   const form = useForm({
     defaultValues: {
       email: "",
-      name: "",
       password: "",
     },
     onSubmit: async ({ value, formApi }) => {
@@ -74,7 +67,8 @@ export function SignUp() {
           // The emailed confirmation link opens the website.
           callbackURL: `${ENV.EXPO_PUBLIC_SITE_URL}/today`,
           email: value.email.trim(),
-          name: value.name.trim(),
+          // Onboarding asks what to call them.
+          name: "",
           password: value.password,
         },
         {
@@ -115,35 +109,12 @@ export function SignUp() {
               </FieldError>
 
               <View className="gap-3">
-                <form.Field name="name">
-                  {(field) => (
-                    <TextField>
-                      <Label>Name</Label>
-                      <Input
-                        className="h-12 rounded-[14px]"
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChangeText={field.handleChange}
-                        placeholder="Your name"
-                        autoComplete="name"
-                        textContentType="name"
-                        returnKeyType="next"
-                        blurOnSubmit={false}
-                        onSubmitEditing={() => {
-                          emailInputRef.current?.focus();
-                        }}
-                      />
-                    </TextField>
-                  )}
-                </form.Field>
-
                 <form.Field name="email">
                   {(field) => (
                     <TextField>
                       <Label>Email</Label>
                       <Input
                         className="h-12 rounded-[14px]"
-                        ref={emailInputRef}
                         value={field.state.value}
                         onBlur={field.handleBlur}
                         onChangeText={field.handleChange}

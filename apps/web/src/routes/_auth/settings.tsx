@@ -1,4 +1,10 @@
 import { displayName } from "@rooted-ru/client/account/name";
+import {
+  EMAIL_REMINDER_FOOTER,
+  EMAIL_REMINDER_LABEL,
+  emailReminderDetail,
+  reminderHours,
+} from "@rooted-ru/client/account/reminders";
 import { STUDY_OPTIONS } from "@rooted-ru/client/account/study-options";
 import type { StudyOptionKey } from "@rooted-ru/client/account/study-options";
 import {
@@ -237,6 +243,7 @@ function Study() {
   const profileQuery = useQuery(orpc.profile.get.queryOptions());
   const { data: profile } = profileQuery;
   const { data: billing } = useQuery(orpc.billing.status.queryOptions());
+  const { data: session } = authClient.useSession();
   // Type and Listen cards are Premium extras: locked, a toggle opens the
   // paywall, and the server leaves them out of rounds either way.
   const locked = premiumLocked(billing);
@@ -274,6 +281,10 @@ function Study() {
     ? {
         ...profile,
         ...update.variables,
+        reminders: {
+          email: update.variables.emailReminders ?? profile.reminders.email,
+          hour: update.variables.reminderHour ?? profile.reminders.hour,
+        },
         tuning: {
           ...profile.tuning,
           on: update.variables.fsrsTuned ?? profile.tuning.on,
@@ -323,6 +334,32 @@ function Study() {
           label={TUNING_LABEL}
           onChange={(fsrsTuned) => update.mutate({ fsrsTuned })}
         />
+      </ListGroup>
+      <ListGroup footer={EMAIL_REMINDER_FOOTER} header="Reminders">
+        <ToggleRow
+          checked={shown.reminders.email}
+          detail={emailReminderDetail(
+            shown.reminders,
+            session?.user.emailVerified ?? true
+          )}
+          label={EMAIL_REMINDER_LABEL}
+          onChange={(emailReminders) => update.mutate({ emailReminders })}
+        />
+        {shown.reminders.email ? (
+          <ListRow
+            label="Time"
+            value={
+              <SelectValue
+                choices={reminderHours(shown.reminders.hour)}
+                label="Reminder time"
+                onChange={(value) =>
+                  update.mutate({ reminderHour: Number(value) })
+                }
+                value={String(shown.reminders.hour)}
+              />
+            }
+          />
+        ) : null}
       </ListGroup>
       <ListGroup
         footer="Type and Listen cards mix into reviews of words you know well. Typing takes Latin letters too."

@@ -218,6 +218,35 @@ describe("onboarding and settings", () => {
     expect(profile).toMatchObject({ dailyGoal: 1, onboarded: true });
   });
 
+  it("keep reminder emails off unless the learner picks a time", async () => {
+    const quiet = await newLearner();
+    const off = await call<{ reminders: unknown }>(quiet, "profile/onboard", {
+      cyrillic: "yes",
+      dailyGoal: 1,
+      startingPoint: "none",
+      timeZone: TIME_ZONE,
+    });
+    expect(off.reminders).toEqual({ email: false, hour: 18 });
+
+    const keen = await newLearner();
+    const on = await call<{ reminders: unknown }>(keen, "profile/onboard", {
+      cyrillic: "yes",
+      dailyGoal: 1,
+      emailReminders: true,
+      reminderHour: 8,
+      startingPoint: "none",
+      timeZone: TIME_ZONE,
+    });
+    expect(on.reminders).toEqual({ email: true, hour: 8 });
+    const moved = await call<{ reminders: unknown }>(keen, "profile/update", {
+      reminderHour: 21,
+    });
+    expect(moved.reminders).toEqual({ email: true, hour: 21 });
+    expect(await statusOf(keen, "profile/update", { reminderHour: 24 })).toBe(
+      400
+    );
+  });
+
   it("change settings and refuse values out of range", async () => {
     const cookie = await newLearner();
     const profile = await call<Profile>(cookie, "profile/update", {

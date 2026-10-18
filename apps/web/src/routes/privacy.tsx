@@ -36,6 +36,7 @@ const SECTIONS: LegalSection[] = [
       "To run the app: schedule your reviews, show your progress and keep your study in step across devices. We don’t sell your data or use it for advertising.",
       "IP addresses are also used briefly to limit repeated sign-in attempts.",
       "Daily reminders on the phone app are set on your device and never sent to us.",
+      "Reminder emails are off unless you turn them on, in onboarding or Settings. We then email you at the hour you chose on days you have words to review and haven’t studied. Every one has a link to turn them off.",
     ],
     title: "Why",
   },
@@ -55,7 +56,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     body: [
-      "Cloudflare hosts the app and its database, and sends account emails such as password resets. PostHog processes analytics. RevenueCat, Apple, Google and Stripe process payments. Each acts on our instructions under its own data protection terms.",
+      "Cloudflare hosts the app and its database, and sends account emails such as password resets, and the reminder emails you turn on. PostHog processes analytics. RevenueCat, Apple, Google and Stripe process payments. Each acts on our instructions under its own data protection terms.",
     ],
     title: "Who processes it",
   },
@@ -79,7 +80,7 @@ const SECTIONS: LegalSection[] = [
 function Privacy() {
   return (
     <LegalPage
-      intro="What Rooted Russian keeps about you, and why. Last updated 17 October 2026."
+      intro="What Rooted Russian keeps about you, and why. Last updated 18 October 2026."
       sections={SECTIONS}
       title="Privacy"
     />

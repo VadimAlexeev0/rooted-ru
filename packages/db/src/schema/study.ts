@@ -88,6 +88,13 @@ export const learnerProfile = sqliteTable("learner_profile", {
   cyrillic: text("cyrillic", { enum: CYRILLIC_LEVELS }),
   /** Finished sessions per day that count as meeting the goal. */
   dailyGoal: integer("daily_goal").notNull().default(1),
+  /**
+   * The daily email reminder (opt-in): sent at `reminderHour`, the
+   * learner's local time, on days with words due and no round yet.
+   */
+  emailReminders: integer("email_reminders", { mode: "boolean" })
+    .notNull()
+    .default(false),
   /** When the weights were last fitted (or a fit last kept the defaults). */
   fsrsFittedAt: integer("fsrs_fitted_at", { mode: "timestamp_ms" }),
   /** Reviews the last fit scored. */
@@ -109,6 +116,10 @@ export const learnerProfile = sqliteTable("learner_profile", {
   motivation: text("motivation", { enum: MOTIVATIONS }),
   /** Set when the learner finishes (or skips) onboarding. */
   onboardedAt: integer("onboarded_at", { mode: "timestamp_ms" }),
+  /** Local date (YYYY-MM-DD) of the last email reminder, so a day gets one. */
+  remindedOn: text("reminded_on"),
+  /** The email reminder's hour, 0 to 23, in the learner's time zone. */
+  reminderHour: integer("reminder_hour").notNull().default(18),
   sessionLength: text("session_length", { enum: SESSION_LENGTHS })
     .notNull()
     .default("standard"),

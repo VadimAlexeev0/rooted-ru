@@ -1,7 +1,9 @@
+import { displayName } from "@rooted-ru/client/account/name";
+import { formatHour } from "@rooted-ru/client/account/reminders";
 import { MOTIVATION, MOTIVATIONS, projectedWords } from "@rooted-ru/content";
 import type { Motivation } from "@rooted-ru/content";
 import { router } from "expo-router";
-import { cn, useToast } from "heroui-native";
+import { cn, Switch, useToast } from "heroui-native";
 import {
   Briefcase,
   ChevronLeft,
@@ -109,12 +111,18 @@ interface Answers {
   rounds: number;
   pledged: boolean;
   reminder: ReminderTime | null;
+  /** The learner typed a name, rather than keeping the account's. */
+  nameEdited: boolean;
+  /** Also a reminder email, at the reminder's hour (18:00 without one). */
+  emailReminder: boolean;
   /** Skipped the questions: keep the defaults. */
   skipped: boolean;
   /** The new account's sign-in, held only until it's created. */
   email: string;
   password: string;
 }
+
+const emailHour = (answers: Answers) => answers.reminder?.hour ?? 18;
 
 interface Choice<T extends string | number> {
   value: T;
@@ -315,6 +323,9 @@ async function finish(answers: Answers): Promise<Built> {
         cyrillic: answers.cyrillic ?? "yes",
         dailyGoal: answers.rounds,
         motivation: answers.motivation ?? undefined,
+        ...(answers.emailReminder
+          ? { emailReminders: true, reminderHour: emailHour(answers) }
+          : {}),
         startingPoint: answers.starting ?? "none",
         timeZone: zone,
       });
@@ -331,7 +342,7 @@ async function finish(answers: Answers): Promise<Built> {
       daily_goal: answers.rounds,
       motivation: answers.motivation,
       pledged: answers.pledged,
-      reminder: answers.reminder !== null,
+      reminder: answers.reminder !== null || answers.emailReminder,
       starting_point: answers.starting ?? "none",
     });
   }
@@ -423,7 +434,7 @@ function nameStep({ answers, name, next, update }: StepProps): StepView {
           autoFocus
           className="bg-card text-foreground h-[60px] rounded-[18px] px-5 font-sans text-[20px]"
           maxLength={40}
-          onChangeText={(value) => update({ name: value })}
+          onChangeText={(value) => update({ name: value, nameEdited: true })}
           onSubmitEditing={() => name && next()}
           placeholder="Your first name"
           placeholderTextColorClassName="accent-muted-foreground"
@@ -682,6 +693,36 @@ function ReminderContinue({ answers, name, next, update }: StepProps) {
   return <BigButton isLoading={busy} label="Continue" onPress={onPress} />;
 }
 
+/** The opt-in email, for days the notification goes unseen. */
+function EmailToo({ answers, update }: StepProps) {
+  const on = answers.emailReminder;
+  const label = "Email me too";
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on }}
+      className="bg-card min-h-[60px] flex-row items-center gap-3.5 rounded-[18px] px-4 py-3"
+      onPress={() => update({ emailReminder: !on })}
+    >
+      <View className="flex-1 gap-0.5">
+        <Text className="text-foreground font-sans-semibold text-[17px]">
+          {label}
+        </Text>
+        <Text className="text-muted-foreground font-sans text-sm">
+          At {formatHour(emailHour(answers))} on days you haven’t studied
+        </Text>
+      </View>
+      <Switch
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        isSelected={on}
+        onSelectedChange={(emailReminder) => update({ emailReminder })}
+      />
+    </Pressable>
+  );
+}
+
 function reminderStep(props: StepProps): StepView {
   const { answers, update } = props;
   return {
@@ -707,6 +748,7 @@ function reminderStep(props: StepProps): StepView {
           ]}
           value={reminderIndex(answers.reminder)}
         />
+        <EmailToo {...props} />
       </>
     ),
     footer: <ReminderContinue {...props} />,
@@ -923,8 +965,10 @@ function buildStep(
 const EMPTY: Answers = {
   cyrillic: null,
   email: "",
+  emailReminder: false,
   motivation: null,
   name: "",
+  nameEdited: false,
   password: "",
   pledged: false,
   // Evening is when most people have a spare five minutes.
@@ -1043,11 +1087,16 @@ function TopBar({
 export default function Onboarding() {
   const insets = useSafeAreaInsets();
   const { back, direction, go, index, later, next: forward } = useSteps();
-  const [answers, setAnswers] = useState<Answers>(EMPTY);
+  const [typed, setTyped] = useState<Answers>(EMPTY);
   const [built, setBuilt] = useState<Built>({ status: "working" });
   const step: Step = STEPS[index] ?? "name";
   const { data: session } = authClient.useSession();
   const signedIn = Boolean(session);
+  const accountName = session ? displayName(session.user) : null;
+  // A name the account already has (a sign-in provider's) is the default
+  // until the learner types their own.
+  const answers =
+    typed.nameEdited || !accountName ? typed : { ...typed, name: accountName };
 
   // A learner who already has an account (signed in, then onboarding)
   // skips making one.
@@ -1059,7 +1108,7 @@ export default function Onboarding() {
 
   const update = useCallback(
     (patch: Partial<Answers>) =>
-      setAnswers((current) => ({ ...current, ...patch })),
+      setTyped((current) => ({ ...current, ...patch })),
     []
   );
 

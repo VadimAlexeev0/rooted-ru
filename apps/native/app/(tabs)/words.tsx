@@ -162,8 +162,8 @@ function SetTile({ locked, set }: { locked: boolean; set: SetSummary }) {
       <View className="gap-2">
         <View className="flex-row items-center justify-between gap-2">
           <Text
-            className="text-foreground font-sans-semibold shrink text-[15px]"
-            numberOfLines={1}
+            className="text-foreground font-sans-semibold shrink text-[15px] leading-[19px]"
+            numberOfLines={2}
           >
             {set.title}
           </Text>

@@ -21,6 +21,12 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
+  /* Headings break into even lines, never one word left alone. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
 }
 
 @layer utilities {

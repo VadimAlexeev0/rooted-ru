@@ -183,7 +183,7 @@ function ExplorePanel() {
                 )}
                 <span className="grid grid-cols-1 gap-2">
                   <span className="flex items-baseline justify-between gap-2 text-[15px]">
-                    <span className="min-w-0 truncate font-semibold">
+                    <span className="line-clamp-2 min-w-0 leading-[19px] font-semibold">
                       {set.title}
                     </span>
                     {locked && !set.starter ? (

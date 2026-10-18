@@ -28,6 +28,8 @@ export function ChoiceList({
         const isRight = answered && index === correctOption;
         const isWrongPick =
           answered && index === picked && index !== correctOption;
+        // The others step back but stay readable (AA contrast).
+        const faded = answered && !isRight && !isWrongPick;
         let state = "";
         if (isRight) {
           state = ", correct";
@@ -43,7 +45,7 @@ export function ChoiceList({
               "bg-card min-h-[54px] flex-row items-center gap-3 rounded-[16px] border-2 border-transparent px-4 py-3 active:scale-[0.99]",
               isRight && "border-primary bg-primary/8",
               isWrongPick && "border-forgot bg-forgot/8",
-              answered && !isRight && !isWrongPick && "opacity-50"
+              faded && "bg-card/60"
             )}
             disabled={disabled || answered}
             key={index}
@@ -52,7 +54,8 @@ export function ChoiceList({
             <Text
               className={cn(
                 "text-foreground font-sans-medium flex-1 text-base",
-                isWrongPick && "text-muted-foreground line-through"
+                isWrongPick && "text-muted-foreground line-through",
+                faded && "text-muted-foreground"
               )}
               numberOfLines={2}
             >

@@ -1,4 +1,5 @@
 import { cannotLoad } from "@rooted-ru/client/online";
+import { dueLabel } from "@rooted-ru/client/progress/due";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
@@ -11,7 +12,7 @@ import { LoadNotice } from "@/components/load-notice";
 import { PageHeader } from "@/components/page-header";
 import { STAGE_LABELS } from "@/components/stage-dot";
 import { StageGlyph } from "@/components/stage-glyph";
-import { orpc } from "@/utils/orpc";
+import { orpc, timeZone } from "@/utils/orpc";
 
 const STAGES = ["learning", "growing", "solid", "rooted"] as const;
 type StudiedStage = (typeof STAGES)[number];
@@ -31,13 +32,8 @@ export const Route = createFileRoute("/_auth/progress/$stage")({
 
 const PAGE_SIZE = 50;
 
-const DUE = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-});
-
-const dueLabel = (due: Date) =>
-  due.getTime() <= Date.now() ? "Due now" : DUE.format(due);
+/** When the word comes back, from the learner's clock and zone. */
+const dueWhen = (due: Date) => dueLabel(due, new Date(), timeZone());
 
 const ABOUT: Record<StudiedStage, string> = {
   growing: "Recalled a few times; the gaps between reviews are widening.",
@@ -112,7 +108,7 @@ function StageWords() {
                 to="/words/$slug"
                 value={
                   <span className="text-muted-foreground text-sm">
-                    {dueLabel(word.due)}
+                    {dueWhen(word.due)}
                   </span>
                 }
               />

@@ -734,7 +734,8 @@ function TopBar({
     return <div className="h-12" />;
   }
   return (
-    <div className="flex h-12 items-center gap-3">
+    // The chevron and Skip line up optically with the column's edges.
+    <div className="-mr-1 -ml-3 flex h-12 items-center gap-3">
       {index > 0 ? (
         <button
           aria-label="Back"

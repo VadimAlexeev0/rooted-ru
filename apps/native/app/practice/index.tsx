@@ -58,12 +58,17 @@ export default function PracticeHub() {
                   {copy.title}
                 </Text>
                 {locked ? (
-                  <Icon
-                    colorClassName="accent-muted-foreground"
-                    icon={Lock}
-                    size={14}
-                    strokeWidth={2}
-                  />
+                  <View className="bg-foreground/6 flex-row items-center gap-1 rounded-full px-2 py-0.5">
+                    <Icon
+                      colorClassName="accent-muted-foreground"
+                      icon={Lock}
+                      size={12}
+                      strokeWidth={2.25}
+                    />
+                    <Text className="text-muted-foreground font-sans-semibold text-[12px]">
+                      Premium
+                    </Text>
+                  </View>
                 ) : null}
               </View>
               <Text className="text-muted-foreground font-sans text-[15px] leading-[20px]">

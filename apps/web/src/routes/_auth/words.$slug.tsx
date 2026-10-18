@@ -134,8 +134,9 @@ function Listen({ audio, lemma }: { audio: string | null; lemma: string }) {
   };
   return (
     <div className="flex gap-2 pt-3">
+      {/* Tinted, so "Study this word" stays the page's one filled button. */}
       <Button
-        className="h-9 rounded-full pr-3.5 pl-2.5 text-[15px] font-semibold"
+        className="bg-primary/12 text-primary hover:bg-primary/18 h-9 rounded-full pr-3.5 pl-2.5 text-[15px] font-semibold"
         onClick={() => play(0.85)}
       >
         {speaking && !slow ? (

@@ -6,9 +6,17 @@ export {
   type StartingPoint,
 } from "./config";
 export {
+  type FitResult,
+  type FitReview,
+  fitWeights,
+  MIN_FIT_REVIEWS,
+  replayMemory,
+} from "./fit";
+export {
   type MemoryPhase,
   predictRecall,
   recallToday,
+  withMemory,
   type WordState,
 } from "./fsrs";
 export {

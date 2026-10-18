@@ -14,6 +14,7 @@ import { and, asc, eq, max, sql } from "drizzle-orm";
 
 import { approvedWord } from "./plan";
 import { configFor, defaultProfile, levelOf, loadProfile } from "./state";
+import { applyWeights } from "./tune";
 
 // The learner's onboarding answers and study settings (product spec §7.1,
 // §7.8). The profile row is created by whichever comes first: onboarding,
@@ -41,6 +42,11 @@ export interface ProfileView {
   autoplay: boolean;
   /** "You know roughly the top 1,500 words"; null before any signal. */
   level: { frontier: number; signals: number } | null;
+  /**
+   * The schedule tuned to the learner's memory: `on` is their switch,
+   * `reviews` and `fittedAt` describe the fit, null until there is one.
+   */
+  tuning: { on: boolean; reviews: number | null; fittedAt: Date | null };
 }
 
 export interface Settings {
@@ -52,6 +58,8 @@ export interface Settings {
   typeAnswers?: boolean;
   listenCards?: boolean;
   autoplay?: boolean;
+  /** Schedule with weights fitted to the learner's own reviews. */
+  fsrsTuned?: boolean;
 }
 
 export async function getProfile(
@@ -77,6 +85,11 @@ export async function getProfile(
     sessionLength: profile.sessionLength,
     startingPoint: profile.startingPoint,
     targetRecall: profile.targetRecall,
+    tuning: {
+      fittedAt: profile.fsrsWeights ? profile.fsrsFittedAt : null,
+      on: profile.fsrsTuned,
+      reviews: profile.fsrsWeights ? profile.fsrsReviews : null,
+    },
     typeAnswers: profile.typeAnswers,
   };
 }
@@ -195,6 +208,10 @@ export async function updateSettings(
 ): Promise<ProfileView> {
   if (Object.keys(settings).length > 0) {
     await upsert(db, userId, settings);
+  }
+  if (settings.fsrsTuned !== undefined) {
+    // Switching tuning on or off recomputes every word under the new weights.
+    await applyWeights(db, userId, new Date());
   }
   return getProfile(db, userId);
 }

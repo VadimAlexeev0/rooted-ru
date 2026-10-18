@@ -17,7 +17,7 @@ import { asc, eq } from "drizzle-orm";
 
 import { DAY_MS, dateIn, shiftDate } from "./clock";
 import type { DayContext } from "./learner";
-import { describeState, sameState } from "./learner";
+import { describeState, sameHistory, sameState } from "./learner";
 
 // What must hold at the end of every simulated day, read back from the
 // database and the learner-facing views (Today, Progress).
@@ -88,13 +88,18 @@ function stateProblems(wordId: number, state: WordState, at: Date): string[] {
 
 /**
  * The log replays to the stored state: each entry starts from the state the
- * one before left, undos included, and the last one is what's stored.
+ * one before left, undos included, and the last one is what's stored. Once
+ * weights have been fitted, a refit may have recomputed a word's memory in
+ * between, so only its history has to match.
  */
 async function logProblems(
   db: Database,
   userId: string,
-  stored: Map<number, WordState>
+  stored: Map<number, WordState>,
+  refitted: boolean
 ): Promise<string[]> {
+  const same = (a: WordState, b: WordState) =>
+    sameState(a, b) || (refitted && sameHistory(a, b));
   const rows = await db
     .select({
       before: reviewLog.before,
@@ -114,7 +119,7 @@ async function logProblems(
     const before = asState(row.before);
     const after = asState(row.state);
     const linked =
-      before && previous ? sameState(before, previous) : before === previous;
+      before && previous ? same(before, previous) : before === previous;
     if (!linked && out.length < 20) {
       out.push(
         `log ${row.id} for word ${row.wordId} starts from ${describeState(before)}, but the word was ${describeState(previous)}`
@@ -128,7 +133,7 @@ async function logProblems(
   }
   for (const [wordId, state] of last) {
     const now = stored.get(wordId) ?? null;
-    if (!(state && now ? sameState(state, now) : state === now)) {
+    if (!(state && now ? same(state, now) : state === now)) {
       out.push(
         `word ${wordId}: the log ends at ${describeState(state)}, stored ${describeState(now)}`
       );
@@ -319,7 +324,12 @@ export async function checkDay(
     }
   }
   problems.push(
-    ...(await logProblems(db, run.userId, stored)),
+    ...(await logProblems(
+      db,
+      run.userId,
+      stored,
+      run.fits.some((f) => f.fit)
+    )),
     ...(await sessionProblems(db, run.userId, at))
   );
 

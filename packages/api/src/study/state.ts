@@ -23,6 +23,10 @@ export const defaultProfile = (userId: string): ProfileRow => ({
   createdAt: new Date(0),
   cyrillic: null,
   dailyGoal: 1,
+  fsrsFittedAt: null,
+  fsrsReviews: null,
+  fsrsTuned: true,
+  fsrsWeights: null,
   levelSignals: 0,
   levelTheta: null,
   listenCards: false,
@@ -49,14 +53,33 @@ export async function loadProfile(
   return row ?? null;
 }
 
-const configs = new Map<number, EngineConfig>();
+const configs = new Map<string, EngineConfig>();
+/** Configs kept per isolate; fitted weights make one per tuned learner. */
+const MAX_CONFIGS = 500;
 
-/** The engine config for a learner: the defaults plus their target recall. */
+/** The weights a learner's rounds use: their fitted ones, if switched on. */
+export const weightsOf = (profile: ProfileRow): number[] | null =>
+  profile.fsrsTuned && profile.fsrsWeights?.length ? profile.fsrsWeights : null;
+
+/**
+ * The engine config for a learner: the defaults plus their target recall
+ * and, once fitted and switched on, their own FSRS weights.
+ */
 export function configFor(profile: ProfileRow): EngineConfig {
-  let config = configs.get(profile.targetRecall);
+  const weights = weightsOf(profile);
+  const key = `${profile.targetRecall}|${weights?.join(",") ?? ""}`;
+  let config = configs.get(key);
   if (!config) {
-    config = createConfig({ fsrs: { targetRecall: profile.targetRecall } });
-    configs.set(profile.targetRecall, config);
+    config = createConfig({
+      fsrs: { targetRecall: profile.targetRecall, weights },
+    });
+    if (configs.size >= MAX_CONFIGS) {
+      const oldest = configs.keys().next().value;
+      if (oldest !== undefined) {
+        configs.delete(oldest);
+      }
+    }
+    configs.set(key, config);
   }
   return config;
 }

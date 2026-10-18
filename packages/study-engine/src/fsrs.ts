@@ -136,3 +136,29 @@ export const intervalForStability = (
 
 export const addDays = (date: Date, days: number): Date =>
   new Date(date.getTime() + days * DAY_MS);
+
+/**
+ * A word's state with its memory recomputed under new weights. A review is
+ * brought forward if the new memory says it's due sooner (to `now` at the
+ * earliest: it was waiting only from here), never pushed back.
+ */
+export const withMemory = (
+  state: WordState,
+  memory: { stability: number; difficulty: number },
+  config: EngineConfig,
+  now: Date
+): WordState => {
+  const next = {
+    ...state,
+    difficulty: memory.difficulty,
+    stability: memory.stability,
+  };
+  if (state.phase !== "review") {
+    return next;
+  }
+  const days = schedulerFor(config).next_interval(memory.stability, 0);
+  const due = new Date(
+    Math.max(state.lastReview.getTime() + days * DAY_MS, now.getTime())
+  );
+  return due < state.due ? { ...next, due, scheduledDays: days } : next;
+};

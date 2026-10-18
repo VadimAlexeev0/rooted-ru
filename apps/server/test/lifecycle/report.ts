@@ -19,6 +19,15 @@ const average = (values: number[]) =>
 
 const dash = (value: number) => (value ? String(value) : "–");
 
+function fitLine(run: PersonaResult["run"]): string {
+  const fitted = run.fits.filter((f) => f.fit);
+  const last = fitted.at(-1)?.fit;
+  if (!last) {
+    return `- FSRS fits: none kept (${run.fits.length} tried)`;
+  }
+  return `- FSRS fits: ${fitted.length} of ${run.fits.length} kept, first on day ${fitted[0]?.day}; the last scored ${last.reviews} reviews, predicting ${percent(last.predictedRecall)} recall against ${percent(last.actualRecall)} recalled`;
+}
+
 function summary({ days, persona, problems, run }: PersonaResult): string[] {
   const studyDays = days.filter((d) => d.sessions > 0);
   const last = days.at(-1);
@@ -42,6 +51,7 @@ function summary({ days, persona, problems, run }: PersonaResult): string[] {
     `- New words a studied day: ${average(studyDays.slice(0, 30).map((d) => d.newWords)).toFixed(1)} in the first 30, ${average(studyDays.slice(-30).map((d) => d.newWords)).toFixed(1)} in the last 30`,
     `- Level frontier at the end: ${last?.frontier ?? "none"} (the learner really knows about rank ${persona.knownFrontier})`,
     `- Streak at the end: ${last?.streak ?? 0}; longest wait for an overdue word: ${Math.max(0, ...days.map((d) => d.maxOverdueDays)).toFixed(1)} days`,
+    fitLine(run),
     `- Problems: ${problems.length}`,
   ];
 }

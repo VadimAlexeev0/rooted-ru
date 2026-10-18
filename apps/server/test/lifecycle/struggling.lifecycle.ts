@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import type { AnswerRecord } from "./learner";
 import { struggling } from "./personas";
 import { runPersona } from "./run";
+
+/** Share recalled of reviews a day or more apart, from `day` on. */
+function laterRecall(answers: readonly AnswerRecord[], day: number): number {
+  const reviews = answers.filter(
+    (a) => a.day >= day && a.elapsedDays !== null && a.elapsedDays >= 1
+  );
+  return reviews.filter((a) => a.recalled).length / reviews.length;
+}
 
 const average = (values: number[]) =>
   values.reduce((sum, v) => sum + v, 0) / values.length;
@@ -21,9 +30,25 @@ describe("struggling learner over 90 days", () => {
     expect(again.length).toBeGreaterThan(50);
     const last = days.at(-1);
     expect(last?.studiedWords).toBeGreaterThan(60);
-    expect(Math.max(...days.map((d) => d.overdue))).toBeLessThan(30);
+    // A refit brings at-risk reviews forward all at once, so the pile can
+    // briefly pass a round's worth.
+    expect(Math.max(...days.map((d) => d.overdue))).toBeLessThan(60);
     expect(
       Math.max(...days.slice(7).map((d) => d.maxOverdueDays))
     ).toBeLessThan(5);
+
+    // Once there are enough reviews, the weekly fit learns how fast they
+    // forget, and the same learner with the defaults recalls less.
+    const fitted = run.fits.filter((f) => f.fit);
+    expect(fitted.length).toBeGreaterThan(3);
+    const control = await runPersona({
+      ...struggling,
+      name: "struggling-untuned",
+      tune: false,
+    });
+    const from = (fitted[0]?.day ?? 0) + 7;
+    const tuned = laterRecall(run.answers, from);
+    const untuned = laterRecall(control.run.answers, from);
+    expect(tuned).toBeGreaterThan(untuned + 0.02);
   });
 });

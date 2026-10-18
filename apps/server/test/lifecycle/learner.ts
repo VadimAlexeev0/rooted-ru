@@ -296,9 +296,11 @@ export async function runLearner(
     const knew = knewBefore(card.wordId, info.rank);
     if (card.prompt === "intro") {
       const choice = knew === flip ? "learn" : "know";
+      // A reopened intro only offers "Learn it"; a stale tap still counts so.
+      const engineChoice = card.source === "repeat" ? "learn" : choice;
       return {
         answer: { choice, prompt: "intro" },
-        engine: { choice, prompt: "intro" },
+        engine: { choice: engineChoice, prompt: "intro" },
         recalled: null,
       };
     }

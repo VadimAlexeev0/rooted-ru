@@ -35,5 +35,6 @@ export {
   studySession,
   studySessionCard,
   userWordState,
+  wordPause,
   wordReport,
 } from "./study";

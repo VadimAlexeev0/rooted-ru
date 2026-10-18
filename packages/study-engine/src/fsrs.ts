@@ -36,7 +36,8 @@ export const schedulerFor = (config: EngineConfig): FSRS => {
   let scheduler = schedulers.get(config);
   if (!scheduler) {
     scheduler = fsrs({
-      enable_fuzz: false,
+      // Spreads words learned together over nearby days instead of one.
+      enable_fuzz: true,
       enable_short_term: true,
       learning_steps: [...config.fsrs.learningSteps],
       maximum_interval: config.fsrs.maximumIntervalDays,

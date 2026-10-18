@@ -216,7 +216,7 @@ async function sessionProblems(
     for (const [wordId, list] of perWord) {
       if (list.length > 6) {
         out.push(
-          `round ${session.id}: word ${wordId} shown ${list.length} times`
+          `round ${session.id}: word ${wordId} shown ${list.length} times (${list.map((c) => `${c.prompt}/${c.source}${c.planned ? "" : "+"}`).join(", ")})`
         );
       }
     }

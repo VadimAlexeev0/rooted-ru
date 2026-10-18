@@ -3,7 +3,10 @@ import { word, wordRoot } from "@rooted-ru/db/schema/content";
 import {
   reviewLog,
   studyQueue,
+  studySession,
+  studySessionCard,
   userWordState,
+  wordPause,
 } from "@rooted-ru/db/schema/study";
 import { buildSession, frontierRank } from "@rooted-ru/study-engine";
 import type {
@@ -13,7 +16,20 @@ import type {
   LevelEstimate,
   NewCandidate,
 } from "@rooted-ru/study-engine";
-import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  sql,
+} from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { glossOf } from "../gloss";
 import { OPTION_COUNT, pickOptions } from "./options";
@@ -31,6 +47,8 @@ const MAX_DUE = 1000;
 const CANDIDATES_ABOVE = 80;
 const CANDIDATES_BELOW = 40;
 const MAX_QUEUED = 20;
+/** A word met but never rated comes back first for this long. */
+const MET_DAYS = 60;
 /** Recent recall needs this many rated answers, from this many days. */
 const RECENT_ANSWERS = 50;
 const RECENT_MIN = 10;
@@ -43,6 +61,10 @@ export const approvedWord = and(
   eq(word.review, "approved"),
   isNull(word.heldReason)
 );
+
+/** SQL: the word in `column` isn't paused for this learner at `now`. */
+export const notPaused = (userId: string, now: Date, column: SQL | unknown) =>
+  sql`not exists (select 1 from ${wordPause} p where p.user_id = ${userId} and p.word_id = ${column} and (p.until is null or p.until > ${now.getTime()}))`;
 
 /** Splits ids into chunks that fit D1's bound-parameter limit. */
 export function chunks<T>(items: readonly T[], size = MAX_PARAMS): T[][] {
@@ -140,13 +162,16 @@ export async function planSession(
   const unstudied = sql`not exists (select 1 from ${userWordState} s where s.user_id = ${userId} and s.word_id = ${word.id})`;
   const candidate = { frequencyRank: word.frequencyRank, id: word.id };
 
-  const [dueRows, above, below, queued] = await db.batch([
+  const [dueRows, above, below, queued, met] = await db.batch([
     db
-      .select()
+      .select(getTableColumns(userWordState))
       .from(userWordState)
+      // A word an editor held or rejected is out of rounds, reviews too.
+      .innerJoin(word, and(eq(word.id, userWordState.wordId), approvedWord))
       .where(
         and(
           eq(userWordState.userId, userId),
+          notPaused(userId, now, userWordState.wordId),
           lt(
             userWordState.due,
             new Date(
@@ -160,21 +185,68 @@ export async function planSession(
     db
       .select(candidate)
       .from(word)
-      .where(and(approvedWord, gte(word.frequencyRank, frontier), unstudied))
+      .where(
+        and(
+          approvedWord,
+          gte(word.frequencyRank, frontier),
+          unstudied,
+          notPaused(userId, now, word.id)
+        )
+      )
       .orderBy(asc(word.frequencyRank), asc(word.id))
       .limit(CANDIDATES_ABOVE),
     db
       .select(candidate)
       .from(word)
-      .where(and(approvedWord, lt(word.frequencyRank, frontier), unstudied))
+      .where(
+        and(
+          approvedWord,
+          lt(word.frequencyRank, frontier),
+          unstudied,
+          notPaused(userId, now, word.id)
+        )
+      )
       .orderBy(desc(word.frequencyRank), asc(word.id))
       .limit(CANDIDATES_BELOW),
     db
       .select(candidate)
       .from(studyQueue)
       .innerJoin(word, and(eq(word.id, studyQueue.wordId), approvedWord))
-      .where(and(eq(studyQueue.userId, userId), unstudied))
+      .where(
+        and(
+          eq(studyQueue.userId, userId),
+          unstudied,
+          notPaused(userId, now, word.id)
+        )
+      )
       .orderBy(asc(studyQueue.position))
+      .limit(MAX_QUEUED),
+    // Met in a round the learner left before rating it: it comes back
+    // first, wherever the level estimate has moved since.
+    db
+      .selectDistinct(candidate)
+      .from(studySessionCard)
+      .innerJoin(
+        studySession,
+        and(
+          eq(studySession.id, studySessionCard.sessionId),
+          eq(studySession.userId, userId),
+          gte(
+            studySession.createdAt,
+            new Date(now.getTime() - MET_DAYS * DAY_MS)
+          )
+        )
+      )
+      .innerJoin(word, and(eq(word.id, studySessionCard.wordId), approvedWord))
+      .where(
+        and(
+          eq(studySessionCard.prompt, "intro"),
+          isNotNull(studySessionCard.answeredAt),
+          unstudied,
+          notPaused(userId, now, word.id)
+        )
+      )
+      .orderBy(asc(word.frequencyRank), asc(word.id))
       .limit(MAX_QUEUED),
   ]);
   const recall = await recentRecall(db, userId, now);
@@ -182,7 +254,7 @@ export async function planSession(
   const ids = [
     ...new Set([
       ...dueRows.map((row) => row.wordId),
-      ...[...queued, ...above, ...below].map((row) => row.id),
+      ...[...met, ...queued, ...above, ...below].map((row) => row.id),
     ]),
   ];
   const keys = await rootKeys(db, ids);
@@ -193,6 +265,7 @@ export async function planSession(
     wordId: String(row.wordId),
   }));
   const candidates: NewCandidate[] = [
+    ...met.map((row) => ({ ...row, queued: true })),
     ...queued.map((row) => ({ ...row, queued: true })),
     ...above,
     ...below,

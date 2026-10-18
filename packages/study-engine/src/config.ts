@@ -53,7 +53,14 @@ export interface EngineConfig {
     confusableGap: number;
     /** Used only for the "about N min" estimate. */
     secondsPerCard: number;
+    /**
+     * A word left due this many days goes to the front, oldest first, so a
+     * stable word can't keep losing its place to riskier ones.
+     */
+    maxWaitDays: number;
   };
+  /** A word forgotten this many times is a leech: it gets extra help. */
+  leechLapses: number;
   level: {
     /** Logistic slope of P(knows word) against log frequency rank. */
     slope: number;
@@ -83,6 +90,7 @@ export const defaultConfig: EngineConfig = {
     targetRecall: 0.9,
     weights: null,
   },
+  leechLapses: 5,
   level: {
     belowFrontierPenalty: 2,
     initialRate: 0.6,
@@ -99,12 +107,13 @@ export const defaultConfig: EngineConfig = {
     confusableGap: 3,
     learnAheadMinutes: 20,
     lengths: { long: 40, short: 10, standard: 20 },
+    maxWaitDays: 3,
     newWordCap: { base: 6, highRecall: 0.92, lowRecall: 0.8, max: 10, min: 2 },
     repeatAllowance: 0.25,
     secondsPerCard: 15,
   },
   stages: { rootedAboveDays: 60, solidFromDays: 7 },
-  version: "2026-10-10.1",
+  version: "2026-10-18.1",
 };
 
 type DeepPartial<T> = {

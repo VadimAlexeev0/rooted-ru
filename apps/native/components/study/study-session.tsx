@@ -1,6 +1,7 @@
 import type { CardWord, StudyCard } from "@rooted-ru/client/api";
 import { PROBLEM_COPY } from "@rooted-ru/client/online";
 import type { LoadProblem } from "@rooted-ru/client/online";
+import { LEECH_HINT } from "@rooted-ru/client/study/pause";
 import { currentCard, progress } from "@rooted-ru/client/study/state";
 import type { StudyState } from "@rooted-ru/client/study/state";
 import {
@@ -46,6 +47,7 @@ import { SpeakButton } from "@/components/speak-button";
 import { BigButton } from "@/components/ui/big-button";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
+import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { haptic } from "@/lib/haptics";
 import { outbox } from "@/lib/outbox";
@@ -289,16 +291,19 @@ function AnswerBar({
   if (card.prompt === "intro") {
     return (
       <View className="flex-row gap-3">
-        <BigButton
-          className="flex-1"
-          isDisabled={busy}
-          label="I know this"
-          onPress={() => {
-            tap();
-            actions.answer({ choice: "know", prompt: "intro" });
-          }}
-          variant="outline"
-        />
+        {/* Back after a missed "I know this" check: this time it's for learning. */}
+        {card.source === "repeat" ? null : (
+          <BigButton
+            className="flex-1"
+            isDisabled={busy}
+            label="I know this"
+            onPress={() => {
+              tap();
+              actions.answer({ choice: "know", prompt: "intro" });
+            }}
+            variant="outline"
+          />
+        )}
         <BigButton
           className="flex-1"
           isDisabled={busy}
@@ -506,6 +511,85 @@ function LeaveDialog({
   );
 }
 
+function QuietAction({
+  disabled,
+  label,
+  onPress,
+}: {
+  disabled: boolean;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      className="min-h-11 justify-center px-1.5 active:opacity-60"
+      disabled={disabled}
+      onPress={onPress}
+    >
+      <Text className="text-muted-foreground font-sans-medium text-[14px]">
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Under the card: "Skip today", and for a word that keeps slipping, once
+ * it's answered or shown, the offer to pause it.
+ */
+function SetAside({
+  actions,
+  card,
+  state,
+  word,
+}: {
+  actions: Actions;
+  card: StudyCard;
+  state: StudyState;
+  word: CardWord;
+}) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const shown = state.revealed || state.feedback?.seq === card.seq;
+  const leech = word.leech && shown;
+  const setAside = async (reason: "paused" | "today") => {
+    setBusy(true);
+    const done = await actions.setAside(reason);
+    setBusy(false);
+    if (done) {
+      analytics.track("word_paused", { reason });
+    } else {
+      toast.show({
+        description: "Check your connection and try again.",
+        label: "Couldn’t skip that word",
+        variant: "danger",
+      });
+    }
+  };
+  const disabled = busy || state.pending !== null;
+  return (
+    <View className="flex-row items-center gap-2 px-5">
+      <Text className="text-muted-foreground flex-1 font-sans text-[14px]">
+        {leech ? LEECH_HINT : ""}
+      </Text>
+      {leech ? (
+        <QuietAction
+          disabled={disabled}
+          label="Pause it"
+          onPress={() => setAside("paused")}
+        />
+      ) : null}
+      <QuietAction
+        disabled={disabled}
+        label="Skip today"
+        onPress={() => setAside("today")}
+      />
+    </View>
+  );
+}
+
 /** A full-screen study session: no tab bar, one close button. */
 export function StudySession({ sessionId }: { sessionId: string }) {
   const queryClient = useQueryClient();
@@ -708,7 +792,8 @@ export function StudySession({ sessionId }: { sessionId: string }) {
                 </SwipeCard>
               </Animated.View>
             </View>
-            <View className="px-4 pt-4">
+            <SetAside actions={actions} card={card} state={state} word={word} />
+            <View className="px-4 pt-2">
               <AnswerBar actions={actions} card={card} state={state} />
             </View>
           </>

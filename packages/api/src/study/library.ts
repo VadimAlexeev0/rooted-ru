@@ -4,10 +4,22 @@ import {
   savedWord,
   studyQueue,
   userWordState,
+  wordPause,
 } from "@rooted-ru/db/schema/study";
 import { deriveStage } from "@rooted-ru/study-engine";
 import type { Stage } from "@rooted-ru/study-engine";
-import { and, asc, desc, eq, inArray, max, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  max,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import { wordCefr } from "../ai/applied";
 import { glossOf } from "../gloss";
@@ -161,6 +173,31 @@ export async function listSaved(
   return sort === "stage"
     ? items.toSorted((a, b) => STAGE_ORDER[a.stage] - STAGE_ORDER[b.stage])
     : items;
+}
+
+/** Words the learner took out of rounds, newest first, with why. */
+export async function listPaused(db: Database, userId: string, now: Date) {
+  const rows = await db
+    .select({
+      gloss: glossOf(word),
+      id: word.id,
+      lemma: word.lemma,
+      pausedAt: wordPause.createdAt,
+      pos: word.pos,
+      reason: wordPause.reason,
+      slug: word.slug,
+      until: wordPause.until,
+    })
+    .from(wordPause)
+    .innerJoin(word, and(eq(word.id, wordPause.wordId), approvedWord))
+    .where(
+      and(
+        eq(wordPause.userId, userId),
+        or(isNull(wordPause.until), gt(wordPause.until, now))
+      )
+    )
+    .orderBy(desc(wordPause.createdAt), asc(word.id));
+  return withMarks(db, userId, rows);
 }
 
 /**

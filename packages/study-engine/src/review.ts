@@ -203,3 +203,25 @@ export const reviewWord = (
     state: next,
   };
 };
+
+/**
+ * An answer given before the word's last review: an offline round on a
+ * second device, synced after the first had moved on. It is rated and
+ * logged, but the schedule stays where the later review left it.
+ */
+export const lateReview = (
+  state: WordState,
+  answer: Answer,
+  config: EngineConfig
+): ReviewResult => ({
+  before: state,
+  elapsedDays: null,
+  engineVersion: config.version,
+  rating: mapAnswer(answer, true, config).rating,
+  repeatInSession: null,
+  state,
+});
+
+/** Whether an answer at `at` predates the word's last review. */
+export const isLate = (state: WordState | null, at: Date): boolean =>
+  state !== null && at.getTime() < state.lastReview.getTime();

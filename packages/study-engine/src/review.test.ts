@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createConfig, defaultConfig } from "./config";
 import type { WordState } from "./fsrs";
-import { mapAnswer, reviewWord } from "./review";
+import { isLate, lateReview, mapAnswer, reviewWord } from "./review";
 import type { Answer } from "./review";
 import { deriveStage } from "./stage";
 
@@ -252,5 +252,22 @@ describe("reviewWord", () => {
       reviewWord(null, { correct: true, prompt: "check" }, now, custom)
         .engineVersion
     ).toBe("test-1");
+  });
+});
+
+describe("lateReview", () => {
+  it("rates an answer older than the last review but keeps the schedule", () => {
+    const state = reviewState({ lastReview: days(-1) });
+    expect(isLate(state, days(-2))).toBe(true);
+    expect(isLate(state, now)).toBe(false);
+    expect(isLate(null, days(-2))).toBe(false);
+    const late = lateReview(
+      state,
+      { prompt: "recall", remembered: false },
+      config
+    );
+    expect(late.rating).toBe("again");
+    expect(late.state).toBe(state);
+    expect(late.repeatInSession).toBeNull();
   });
 });

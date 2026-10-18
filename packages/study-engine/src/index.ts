@@ -31,6 +31,8 @@ export {
 export {
   type Answer,
   type CardPrompt,
+  isLate,
+  lateReview,
   mapAnswer,
   type Rating,
   type RepeatInSession,

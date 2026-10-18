@@ -1,4 +1,8 @@
-import { WORD_PAUSE_REASONS } from "@rooted-ru/db/schema/study";
+import {
+  CARD_PROMPTS,
+  CARD_SOURCES,
+  WORD_PAUSE_REASONS,
+} from "@rooted-ru/db/schema/study";
 import { z } from "zod";
 
 import { hasExtras } from "../billing/entitlement";
@@ -7,6 +11,7 @@ import { answerCard, undoAnswer } from "../study/answer";
 import { listPaused } from "../study/library";
 import { pauseWord, unpauseWord } from "../study/pause";
 import { getSession, startSession } from "../study/session";
+import { syncRounds } from "../study/sync";
 import { isTimeZone } from "../study/time";
 import { queueWord, today, unqueueWord } from "../study/today";
 import { wordProgress } from "../study/word";
@@ -34,6 +39,38 @@ const answer = z.discriminatedUnion("prompt", [
     prompt: z.literal("listen"),
   }),
 ]);
+
+const offlineRound = z.object({
+  answers: z
+    .array(
+      z.object({
+        answer,
+        answeredAt: z.coerce.date(),
+        durationMs: z.number().int().min(0).max(3_600_000).optional(),
+        seq,
+      })
+    )
+    .max(200),
+  cards: z
+    .array(
+      z.object({
+        addedBy: seq.nullish(),
+        claimedKnown: z.boolean().optional(),
+        options: z.array(z.number().int().min(1)).max(9).nullish(),
+        planned: z.boolean().optional(),
+        prompt: z.enum(CARD_PROMPTS),
+        seq: seq.max(500),
+        sortKey: z.number().finite(),
+        source: z.enum(CARD_SOURCES),
+        wordId: z.number().int().min(1),
+      })
+    )
+    .min(1)
+    .max(200),
+  sessionId,
+  startedAt: z.coerce.date(),
+  timeZone,
+});
 
 export const studyRouter = {
   /** Records one answer. Safe to retry with the same (session, seq, attempt). */
@@ -104,6 +141,20 @@ export const studyRouter = {
         await hasExtras(context, userId, now)
       );
     }),
+  /**
+   * Rounds studied offline, replayed at the times they were answered. Safe
+   * to retry. Needs no Premium: what was studied counts.
+   */
+  sync: protectedProcedure
+    .input(
+      z.object({
+        deviceNow: z.coerce.date().optional(),
+        rounds: z.array(offlineRound).min(1).max(20),
+      })
+    )
+    .handler(({ context, input }) =>
+      syncRounds(context.db, context.session.user.id, input, new Date())
+    ),
   /** The Today screen: running session or next mix, goal, streak, recall. */
   today: protectedProcedure
     .input(z.object({ timeZone }))

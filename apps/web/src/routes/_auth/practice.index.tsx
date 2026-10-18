@@ -48,10 +48,14 @@ function PracticeHub() {
                   <span className="flex items-center gap-2 text-[17px] font-semibold">
                     {copy.title}
                     {locked ? (
-                      <Lock
-                        aria-label="Premium"
-                        className="text-muted-foreground size-4"
-                      />
+                      <span className="bg-foreground/6 text-muted-foreground inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold">
+                        <Lock
+                          aria-hidden
+                          className="size-3"
+                          strokeWidth={2.25}
+                        />
+                        Premium
+                      </span>
                     ) : null}
                   </span>
                   <span className="text-muted-foreground text-[15px]/5">

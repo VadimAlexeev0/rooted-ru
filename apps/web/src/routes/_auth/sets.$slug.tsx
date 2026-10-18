@@ -39,6 +39,56 @@ function SetProblem({
   return <LoadNotice compact query={query} />;
 }
 
+/** The set's kind, size, title and description. */
+function SetHeading({
+  summary,
+}: {
+  summary:
+    | { count: number; description: string | null; kind: string; title: string }
+    | undefined;
+}) {
+  if (!summary) {
+    return <PageHeader back />;
+  }
+  return (
+    <>
+      <PageHeader
+        back
+        eyebrow={`${summary.kind === "situation" ? "Situation" : "Theme"} · ${summary.count} words`}
+        title={summary.title}
+      />
+      {summary.description ? (
+        <p className="text-muted-foreground -mt-2 text-[17px]/6">
+          {summary.description}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function LockedSet() {
+  return (
+    <div className="bg-card grid justify-items-start gap-4 rounded-2xl p-6">
+      <span className="bg-primary/12 text-primary grid size-12 place-items-center rounded-full">
+        <Lock aria-hidden className="size-5" />
+      </span>
+      <div className="grid gap-1">
+        <h2 className="text-xl font-semibold">This set is part of Premium</h2>
+        <p className="text-muted-foreground text-[17px]/6">
+          Free includes six starter sets. Premium opens all the rest.
+        </p>
+      </div>
+      <Button
+        className="h-12 rounded-2xl px-6 text-[16px] font-semibold"
+        nativeButton={false}
+        render={<Link search={{ from: "sets" }} to="/premium" />}
+      >
+        See Premium
+      </Button>
+    </div>
+  );
+}
+
 /** An Explore set: its words with stage dots and "Add set to study". */
 function SetPage() {
   const { slug } = Route.useParams();
@@ -49,6 +99,14 @@ function SetPage() {
     retry: (count, error) => !isPremiumRequired(error) && count < 3,
   });
   const locked = isPremiumRequired(query.error);
+  // A locked set isn't sent; the list of sets still names and counts it.
+  const list = useQuery({
+    ...orpc.collections.list.queryOptions(),
+    enabled: locked,
+  });
+  const preview = locked
+    ? list.data?.find((entry) => entry.slug === slug)
+    : undefined;
   const study = useMutation(
     orpc.collections.study.mutationOptions({
       onError: (error) => toast.error(error.message),
@@ -70,6 +128,9 @@ function SetPage() {
   const words =
     set?.words.filter((w) => level === "all" || w.cefr === level) ?? [];
   const fresh = words.filter((w) => w.stage === "new" && !w.queued);
+  const summary = set
+    ? { ...set, count: set.words.length }
+    : preview && { ...preview, count: preview.wordCount };
 
   return (
     <AppShell wide>
@@ -81,48 +142,14 @@ function SetPage() {
       >
         {/* Desktops: the set and its actions stay beside the word list. */}
         <div className="contents lg:sticky lg:top-24 lg:grid lg:gap-6">
-          {set ? (
-            <PageHeader
-              back
-              eyebrow={`${set.kind === "situation" ? "Situation" : "Theme"} · ${set.words.length} words`}
-              title={set.title}
-            />
-          ) : (
-            <PageHeader back />
-          )}
+          <SetHeading summary={summary} />
           {query.isPending ? (
             <Skeleton className="h-64 w-full rounded-2xl" />
           ) : null}
-          {locked ? (
-            <div className="bg-card grid justify-items-start gap-4 rounded-2xl p-6">
-              <span className="bg-primary/12 text-primary grid size-12 place-items-center rounded-full">
-                <Lock aria-hidden className="size-5" />
-              </span>
-              <div className="grid gap-1">
-                <h2 className="text-xl font-semibold">
-                  This set is part of Premium
-                </h2>
-                <p className="text-muted-foreground text-[17px]/6">
-                  Free includes six starter sets. Premium opens all the rest.
-                </p>
-              </div>
-              <Button
-                className="h-12 rounded-2xl px-6 text-[16px] font-semibold"
-                nativeButton={false}
-                render={<Link search={{ from: "sets" }} to="/premium" />}
-              >
-                See Premium
-              </Button>
-            </div>
-          ) : null}
+          {locked ? <LockedSet /> : null}
           {query.isError && !locked ? <SetProblem query={query} /> : null}
           {set ? (
             <>
-              {set.description ? (
-                <p className="text-muted-foreground -mt-2 text-[17px]/6">
-                  {set.description}
-                </p>
-              ) : null}
               <div className="grid gap-2">
                 <Button
                   className="h-14 rounded-2xl text-[17px] font-semibold"

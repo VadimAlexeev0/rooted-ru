@@ -1,4 +1,5 @@
 import { cannotLoad } from "@rooted-ru/client/online";
+import { dueLabel } from "@rooted-ru/client/progress/due";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { Skeleton } from "heroui-native";
@@ -11,18 +12,13 @@ import { Stressed } from "@/components/stressed";
 import { BigButton } from "@/components/ui/big-button";
 import { ListGroup, ListRow } from "@/components/ui/list";
 import { Screen } from "@/components/ui/screen";
-import { orpc } from "@/utils/orpc";
+import { orpc, timeZone } from "@/utils/orpc";
 
 const STAGES = ["learning", "growing", "solid", "rooted"] as const;
 type StudiedStage = (typeof STAGES)[number];
 
-const DUE = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-});
-
-const dueLabel = (due: Date) =>
-  due.getTime() <= Date.now() ? "Due now" : DUE.format(due);
+/** When the word comes back, from the learner's clock and zone. */
+const dueWhen = (due: Date) => dueLabel(due, new Date(), timeZone());
 
 const ABOUT: Record<StudiedStage, string> = {
   growing: "Recalled a few times; the gaps between reviews are widening.",
@@ -110,7 +106,7 @@ export default function StageWords() {
               }
               value={
                 <Text className="text-muted-foreground font-sans text-[14px]">
-                  {dueLabel(word.due)}
+                  {dueWhen(word.due)}
                 </Text>
               }
             />

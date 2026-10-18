@@ -32,7 +32,11 @@ export function ChoiceList({
                 "bg-background hover:bg-foreground/[0.04] focus-visible:ring-ring/50 flex min-h-[54px] w-full items-center gap-3 rounded-2xl border-2 border-transparent px-4 py-3 text-left text-[17px] transition-colors outline-none focus-visible:ring-2 disabled:cursor-default",
                 isRight && "border-primary bg-primary/8",
                 isWrongPick && "border-forgot bg-forgot/8",
-                answered && !isRight && !isWrongPick && "opacity-50"
+                // The others step back but stay readable (AA contrast).
+                answered &&
+                  !isRight &&
+                  !isWrongPick &&
+                  "bg-background/60 text-muted-foreground"
               )}
               disabled={disabled || answered}
               onClick={() => onPick(index)}

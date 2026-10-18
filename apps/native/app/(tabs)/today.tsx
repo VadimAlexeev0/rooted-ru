@@ -97,12 +97,14 @@ function rhythmCopy(data: TodayData, goalMet: boolean) {
     };
   }
   if (streak > 0) {
-    return {
-      hint: goalMet
-        ? "Today is in. See you tomorrow"
-        : "One round today keeps it",
-      title: `${streak}-day streak`,
-    };
+    const left = data.goal.target - data.goal.done;
+    let hint = "One round today keeps it";
+    if (goalMet) {
+      hint = "Today is in. See you tomorrow";
+    } else if (studiedToday) {
+      hint = `Today is in. ${plural(left, "more round")} for your goal`;
+    }
+    return { hint, title: `${streak}-day streak` };
   }
   return { hint: "A round a day starts one", title: "No streak yet" };
 }

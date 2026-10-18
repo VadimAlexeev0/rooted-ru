@@ -39,7 +39,7 @@ function QueueAction({ word }: { word: MarkedWord }) {
   return (
     <button
       aria-label={`Study ${word.lemma.replaceAll("́", "")} next`}
-      className="bg-primary/10 text-primary hover:bg-primary/15 focus-visible:ring-ring/50 inline-flex h-8 items-center gap-1 rounded-full px-3 text-[13px] font-semibold outline-none focus-visible:ring-2 disabled:opacity-50"
+      className="bg-primary/10 text-primary hover:bg-primary/15 focus-visible:ring-ring/50 relative inline-flex h-8 items-center gap-1 rounded-full px-3 text-[13px] font-semibold outline-none after:absolute after:-inset-1.5 after:content-[''] focus-visible:ring-2 disabled:opacity-50"
       disabled={queue.isPending}
       onClick={() => queue.mutate({ wordId: word.id })}
       type="button"

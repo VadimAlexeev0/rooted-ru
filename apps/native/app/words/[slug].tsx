@@ -131,15 +131,16 @@ function Listen({ audio, lemma }: { audio: string | null; lemma: string }) {
       <PressableFeedback
         accessibilityLabel={speaking && !slow ? "Stop" : "Listen"}
         accessibilityRole="button"
-        className="bg-primary h-9 flex-row items-center gap-1.5 rounded-full pr-3.5 pl-2.5"
+        // Tinted, so "Study this word" stays the screen's one filled button.
+        className="bg-primary/12 h-9 flex-row items-center gap-1.5 rounded-full pr-3.5 pl-2.5"
         onPress={() => play(0.85)}
       >
         <Icon
-          colorClassName="accent-primary-foreground"
+          colorClassName="accent-primary"
           icon={speaking && !slow ? Pause : Play}
           size={15}
         />
-        <Text className="text-primary-foreground font-sans-semibold text-[15px]">
+        <Text className="text-primary font-sans-semibold text-[15px]">
           Listen
         </Text>
       </PressableFeedback>

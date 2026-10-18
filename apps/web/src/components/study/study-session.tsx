@@ -1,6 +1,7 @@
 import type { CardWord, StudyCard } from "@rooted-ru/client/api";
 import { PROBLEM_COPY } from "@rooted-ru/client/online";
 import type { LoadProblem } from "@rooted-ru/client/online";
+import { feedbackLine } from "@rooted-ru/client/study/announce";
 import { LEECH_HINT } from "@rooted-ru/client/study/pause";
 import { currentCard, progress } from "@rooted-ru/client/study/state";
 import type { StudyState } from "@rooted-ru/client/study/state";
@@ -533,16 +534,45 @@ function LeaveDialog({ onCancel }: { onCancel: () => void }) {
 function CardStack({
   actions,
   card,
+  hold,
   remaining,
   state,
   word,
 }: {
   actions: Actions;
   card: StudyCard;
+  hold: () => void;
   remaining: number;
   state: StudyState;
   word: CardWord;
 }) {
+  const held = useRef(hold);
+  useLayoutEffect(() => {
+    held.current = hold;
+  });
+  // Each new card (the section is keyed on it) takes focus, so a screen
+  // reader starts there and the keyboard isn't left on the card that just
+  // went; a typing field that focused itself keeps it. Tabbing into the
+  // card holds its feedback.
+  const mountCard = useCallback((node: HTMLElement | null) => {
+    if (!node) {
+      return;
+    }
+    if (!node.contains(document.activeElement)) {
+      node.focus({ preventScroll: true });
+    }
+    const onFocusIn = (event: FocusEvent) => {
+      if (
+        event.target !== node &&
+        event.target instanceof Element &&
+        event.target.matches(":focus-visible")
+      ) {
+        held.current();
+      }
+    };
+    node.addEventListener("focusin", onFocusIn);
+    return () => node.removeEventListener("focusin", onFocusIn);
+  }, []);
   return (
     <>
       <div className="relative mt-4 flex flex-1 flex-col pb-3">
@@ -560,7 +590,9 @@ function CardStack({
         ) : null}
         <section
           aria-label="Card"
-          className="bg-card animate-in fade-in zoom-in-95 slide-in-from-bottom-4 relative flex flex-1 flex-col gap-8 rounded-[30px] px-5 pt-6 pb-5 shadow-[0_1px_2px_rgba(28,33,29,0.06),0_12px_32px_rgba(28,33,29,0.08)] duration-300 sm:px-8"
+          ref={mountCard}
+          tabIndex={-1}
+          className="bg-card animate-in fade-in zoom-in-95 slide-in-from-bottom-4 relative flex flex-1 flex-col gap-8 rounded-[30px] px-5 pt-6 pb-5 shadow-[0_1px_2px_rgba(28,33,29,0.06),0_12px_32px_rgba(28,33,29,0.08)] duration-300 outline-none sm:px-8"
           key={card.seq}
         >
           <div className="flex items-start justify-between">
@@ -579,6 +611,56 @@ function CardStack({
       <SetAside actions={actions} card={card} state={state} word={word} />
     </>
   );
+}
+
+/** The answer's result in words, for the live region. */
+function FeedbackLine({
+  card,
+  state,
+  word,
+}: {
+  card: StudyCard | null;
+  state: StudyState;
+  word: CardWord | undefined;
+}) {
+  if (!(state.feedback && card && word)) {
+    return null;
+  }
+  return (
+    <span className="sr-only">
+      {feedbackLine(state.feedback.result, card.options ?? [], word.lemma)}
+    </span>
+  );
+}
+
+/**
+ * Check feedback moves on by itself; a wrong pick stays up longer, and a
+ * typed answer that wasn't exact waits for the learner. Tabbing into the
+ * card holds it there until Continue (WCAG 2.2.1).
+ */
+function useAutoAdvance(state: StudyState, advance: () => void) {
+  const [heldSeq, setHeldSeq] = useState<number | null>(null);
+  const { feedback } = state;
+  useEffect(() => {
+    if (!feedback || heldSeq === feedback.seq) {
+      return;
+    }
+    const { typed } = feedback.result;
+    if (typed && typed !== "exact") {
+      return;
+    }
+    const wrong = feedback.result.correct === false;
+    const timer = setTimeout(
+      advance,
+      wrong ? FEEDBACK_WRONG_MS : FEEDBACK_RIGHT_MS
+    );
+    return () => clearTimeout(timer);
+  }, [feedback, heldSeq, advance]);
+  return useCallback(() => {
+    if (feedback) {
+      setHeldSeq(feedback.seq);
+    }
+  }, [feedback]);
 }
 
 /** A full-screen study session: no rail, no tab bar, one close button. */
@@ -642,23 +724,7 @@ export function StudySession({ sessionId }: { sessionId: string }) {
     }
   }, [sound, autoplay]);
 
-  // Check feedback moves on by itself; a wrong pick stays up longer, and a
-  // typed answer that wasn't exact waits for the learner.
-  useEffect(() => {
-    if (!state.feedback) {
-      return;
-    }
-    const { typed } = state.feedback.result;
-    if (typed && typed !== "exact") {
-      return;
-    }
-    const wrong = state.feedback.result.correct === false;
-    const timer = setTimeout(
-      advance,
-      wrong ? FEEDBACK_WRONG_MS : FEEDBACK_RIGHT_MS
-    );
-    return () => clearTimeout(timer);
-  }, [state.feedback, advance]);
+  const hold = useAutoAdvance(state, advance);
 
   if (state.status === "complete") {
     return <SessionEnd recallBefore={recallBefore} state={state} />;
@@ -701,6 +767,7 @@ export function StudySession({ sessionId }: { sessionId: string }) {
         className="text-muted-foreground min-h-6 text-center text-sm"
       >
         {state.save === "retrying" ? "Couldn't save, retrying…" : null}
+        <FeedbackLine card={card} state={state} word={word} />
       </div>
       {state.status === "loading" ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3">
@@ -731,6 +798,7 @@ export function StudySession({ sessionId }: { sessionId: string }) {
         <CardStack
           actions={actions}
           card={card}
+          hold={hold}
           remaining={total - done}
           state={state}
           word={word}

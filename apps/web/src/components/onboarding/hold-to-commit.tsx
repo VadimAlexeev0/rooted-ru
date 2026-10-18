@@ -20,7 +20,8 @@ const rotation = (day: number) =>
 
 /**
  * The pledge: press and hold (pointer, or Space/Enter) while seven arcs
- * fill one day at a time. Letting go early runs the ring back down.
+ * fill one day at a time. Letting go early runs the ring back down. A
+ * screen reader's activation can't be held, so it commits at once.
  */
 export function HoldToCommit({
   label,
@@ -64,6 +65,15 @@ export function HoldToCommit({
       }
     };
     frame.current = requestAnimationFrame(step);
+  };
+
+  const finish = () => {
+    cancelAnimationFrame(frame.current);
+    value.current = 1;
+    setProgress(1);
+    setDone(true);
+    setHolding(false);
+    commit.current();
   };
 
   const start = () => {
@@ -115,9 +125,15 @@ export function HoldToCommit({
 
   return (
     <button
-      aria-label={label}
-      aria-pressed={done}
+      aria-label={done ? `${label}: done` : label}
       className="group focus-visible:ring-ring/60 relative grid touch-none rounded-full outline-none select-none focus-visible:ring-4"
+      onClick={(event) => {
+        // detail 0: a click with no pointer and no key held here, as a
+        // screen reader or switch sends. A key hold leaves the ring moving.
+        if (event.detail === 0 && !done && value.current === 0) {
+          finish();
+        }
+      }}
       onContextMenu={(event) => event.preventDefault()}
       onKeyDown={(event) => {
         if ((event.key === " " || event.key === "Enter") && !event.repeat) {

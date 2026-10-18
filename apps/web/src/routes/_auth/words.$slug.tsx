@@ -614,9 +614,9 @@ function FormsRows({ limit, table }: { table: FormsTable; limit: number }) {
       {table.columns.length > 0 ? (
         <thead>
           <tr>
-            <td>
+            <th scope="col">
               <span className="sr-only">Form</span>
-            </td>
+            </th>
             {table.columns.map((column) => (
               <th
                 className="text-muted-foreground pb-1.5 text-left text-[13px] font-medium"

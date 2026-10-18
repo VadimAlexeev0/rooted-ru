@@ -6,6 +6,7 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { errorProps, FieldErrors } from "@/components/field-errors";
 import { SiteHeader } from "@/components/welcome/site-header";
 import { authClient } from "@/lib/auth-client";
 
@@ -123,6 +124,7 @@ function NewPasswordForm({ token }: { token: string }) {
                 </Label>
                 <Input
                   autoComplete="new-password"
+                  {...errorProps(field)}
                   id={field.name}
                   name={field.name}
                   type="password"
@@ -130,11 +132,7 @@ function NewPasswordForm({ token }: { token: string }) {
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
-                {field.state.meta.errors.map((failure) => (
-                  <p key={failure?.message} className="text-forgot text-sm">
-                    {failure?.message}
-                  </p>
-                ))}
+                <FieldErrors field={field} />
               </div>
             )}
           </form.Field>

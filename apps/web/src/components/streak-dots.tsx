@@ -10,6 +10,13 @@ const LONG_DAY = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",
 });
 
+const status = (studied: boolean, isToday: boolean) => {
+  if (studied) {
+    return "studied";
+  }
+  return isToday ? "not yet" : "not studied";
+};
+
 /**
  * Seven day dots, filled for days studied; no flames (product spec §7.2).
  * Today waits as a dashed ring until its round is in.
@@ -51,7 +58,7 @@ export function StreakDots({
               {WEEKDAY.format(date)}
             </span>
             <span className="sr-only">
-              {LONG_DAY.format(date)}: {day.studied ? "studied" : "not studied"}
+              {LONG_DAY.format(date)}: {status(day.studied, isToday)}
             </span>
           </li>
         );

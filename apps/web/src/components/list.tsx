@@ -80,31 +80,30 @@ export function ListRow({
   params?: LinkProps["params"];
   search?: LinkProps["search"];
 }) {
-  const body = (
+  const text = (
+    <span className="grid min-w-0 flex-1 grid-cols-1 gap-0.5">
+      {typeof label === "string" ? (
+        <span className={cn("truncate text-[17px] leading-[22px]", TONE[tone])}>
+          {label}
+        </span>
+      ) : (
+        label
+      )}
+      {detail ? (
+        <span className="text-muted-foreground text-sm leading-[19px]">
+          {detail}
+        </span>
+      ) : null}
+    </span>
+  );
+  const trailing = (
     <>
-      {leading}
-      <span className="grid min-w-0 flex-1 grid-cols-1 gap-0.5">
-        {typeof label === "string" ? (
-          <span
-            className={cn("truncate text-[17px] leading-[22px]", TONE[tone])}
-          >
-            {label}
-          </span>
-        ) : (
-          label
-        )}
-        {detail ? (
-          <span className="text-muted-foreground text-sm leading-[19px]">
-            {detail}
-          </span>
-        ) : null}
-      </span>
       {typeof value === "string" ? (
         <span className="text-muted-foreground text-[17px]">{value}</span>
       ) : (
         value
       )}
-      {accessory}
+      {accessory ? <span className="relative z-10">{accessory}</span> : null}
       {chevron ? (
         <ChevronRight
           aria-hidden
@@ -114,17 +113,33 @@ export function ListRow({
       ) : null}
     </>
   );
+  const body = (
+    <>
+      {leading}
+      {text}
+      {trailing}
+    </>
+  );
   if (to) {
+    // The link stretches over the row, so a button beside it (Study) is
+    // its sibling, not nested inside it.
     return (
-      <li>
+      <li
+        className={cn(
+          ROW,
+          "has-[a:focus-visible]:bg-foreground/5 has-[a:focus-visible]:ring-ring/50 hover:bg-foreground/[0.03] has-[a:active]:bg-foreground/5 transition-colors has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset"
+        )}
+      >
+        {leading}
         <Link
-          className={cn(ROW, PRESSABLE)}
+          className="flex min-w-0 flex-1 outline-none after:absolute after:inset-0"
           params={params}
           search={search}
           to={to}
         >
-          {body}
+          {text}
         </Link>
+        {trailing}
       </li>
     );
   }

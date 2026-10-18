@@ -6,6 +6,7 @@ import {
   premiumLocked,
 } from "@rooted-ru/client/billing/gate";
 import { premiumRow } from "@rooted-ru/client/billing/plans";
+import { cannotLoad } from "@rooted-ru/client/online";
 import { roughRank } from "@rooted-ru/client/progress/charts";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Input } from "@rooted-ru/ui/components/input";
@@ -21,6 +22,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { Devices } from "@/components/devices";
 import { ListGroup, ListRow } from "@/components/list";
+import { LoadNotice } from "@/components/load-notice";
 import { PageHeader } from "@/components/page-header";
 import { PalettePicker } from "@/components/palette-picker";
 import { ToggleRow } from "@/components/toggle-row";
@@ -227,7 +229,8 @@ const STUDY_ROWS: readonly StudyOptionKey[] = [
 function Study() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { data: profile } = useQuery(orpc.profile.get.queryOptions());
+  const profileQuery = useQuery(orpc.profile.get.queryOptions());
+  const { data: profile } = profileQuery;
   const { data: billing } = useQuery(orpc.billing.status.queryOptions());
   // Type and Listen cards are Premium extras: locked, a toggle opens the
   // paywall, and the server leaves them out of rounds either way.
@@ -255,6 +258,9 @@ function Study() {
       },
     })
   );
+  if (cannotLoad(profileQuery)) {
+    return <LoadNotice compact query={profileQuery} />;
+  }
   if (!profile) {
     return <Skeleton className="h-[200px] w-full rounded-2xl" />;
   }

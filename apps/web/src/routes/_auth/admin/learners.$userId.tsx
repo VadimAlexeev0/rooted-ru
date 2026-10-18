@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { AdminShell } from "@/components/admin/admin-shell";
 import { tableClass, tdClass, thClass } from "@/components/admin/bits";
+import { LoadNotice } from "@/components/load-notice";
 import { STAGE_LABELS, StageDot } from "@/components/stage-dot";
 import type { Stage } from "@/components/stage-dot";
 import { authClient } from "@/lib/auth-client";
@@ -122,11 +123,16 @@ function Actions({
 
 function Learner() {
   const { userId } = Route.useParams();
-  const { data } = useQuery(
+  const learner = useQuery(
     orpc.admin.learners.get.queryOptions({ input: { userId } })
   );
+  const { data } = learner;
   if (!data) {
-    return <AdminShell title="Learner">{null}</AdminShell>;
+    return (
+      <AdminShell title="Learner">
+        {learner.isError ? <LoadNotice compact query={learner} /> : null}
+      </AdminShell>
+    );
   }
   const { user } = data;
   const { recall } = data.last30Days;

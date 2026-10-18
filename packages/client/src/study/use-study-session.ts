@@ -10,6 +10,8 @@ import {
 
 import type { AppRouterClient, CardAnswer } from "../api";
 import { loadProblem } from "../online";
+import { flushOutbox, isRetryable } from "./outbox";
+import type { Outbox, QueuedAnswer } from "./outbox";
 import { initialStudyState, studyReducer } from "./state";
 import type { StudyState } from "./state";
 
@@ -25,6 +27,14 @@ export interface UseStudySessionOptions {
   timeZone: string;
   /** Called after each saved answer, e.g. to send an analytics event. */
   onSaved?: () => void;
+  /**
+   * Keeps each answer on the device until the server has it, so closing
+   * the tab or app mid-save loses nothing. Leftovers go first on the next
+   * start.
+   */
+  outbox?: Outbox;
+  /** Called when an undo couldn't reach the server, to tell the learner. */
+  onUndoFailed?: () => void;
 }
 
 const sleep = (ms: number) =>
@@ -32,10 +42,6 @@ const sleep = (ms: number) =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, ms);
   });
-
-/** Network failures and 5xx are worth retrying; a 4xx answer is final. */
-const isRetryable = (error: unknown) =>
-  !(error instanceof ORPCError) || error.status >= 500 || error.status === 429;
 
 const failure = (error: unknown) =>
   ({
@@ -95,6 +101,8 @@ function startOrResume(
 export function useStudySession({
   client,
   onSaved,
+  onUndoFailed,
+  outbox,
   sessionId,
   timeZone,
 }: UseStudySessionOptions) {
@@ -113,6 +121,11 @@ export function useStudySession({
   const liveId = useRef(sessionId);
   const start = useCallback(async () => {
     try {
+      if (outbox) {
+        // Answers left from last time land first, so the round resumes
+        // with them in place.
+        await flushOutbox(client, outbox);
+      }
       const session = await startOrResume(client, sessionId, timeZone);
       liveId.current = session.id;
       if (alive.current) {
@@ -120,10 +133,14 @@ export function useStudySession({
       }
     } catch (error) {
       if (alive.current) {
-        dispatch(failure(error));
+        dispatch(
+          conflictReason(error) === "nothing-to-study"
+            ? { ...failure(error), problem: "empty" }
+            : failure(error)
+        );
       }
     }
-  }, [client, sessionId, timeZone]);
+  }, [client, outbox, sessionId, timeZone]);
 
   useEffect(() => {
     alive.current = true;
@@ -142,31 +159,46 @@ export function useStudySession({
 
   const save = useCallback(
     async (seq: number, attempt: number, answer: CardAnswer) => {
+      const queued: QueuedAnswer = {
+        answer,
+        answeredAt: new Date().toISOString(),
+        attempt,
+        seq,
+        sessionId: liveId.current,
+      };
+      await outbox?.add(queued);
+      const settle = () => outbox?.remove(queued);
       for (let tries = 0; alive.current; tries += 1) {
         try {
           // oxlint-disable-next-line no-await-in-loop -- retries are sequential
           const result = await client.study.answer({
-            answer,
-            attempt,
-            seq,
-            sessionId: liveId.current,
+            ...queued,
+            answeredAt: new Date(queued.answeredAt),
           });
+          // oxlint-disable-next-line no-await-in-loop
+          await settle();
           dispatch({ answer, at: Date.now(), result, seq, type: "saved" });
           onSaved?.();
           return;
         } catch (error) {
           const reason = conflictReason(error);
           if (reason === "session-expired") {
+            // oxlint-disable-next-line no-await-in-loop
+            await settle();
             dispatch({ type: "expired" });
             return;
           }
           if (reason) {
             // The server knows better (another tab, a lost response): reload.
             // oxlint-disable-next-line no-await-in-loop
+            await settle();
+            // oxlint-disable-next-line no-await-in-loop
             await resync();
             return;
           }
           if (!isRetryable(error)) {
+            // oxlint-disable-next-line no-await-in-loop
+            await settle();
             dispatch(failure(error));
             return;
           }
@@ -176,7 +208,7 @@ export function useStudySession({
         }
       }
     },
-    [client, onSaved, resync]
+    [client, onSaved, outbox, resync]
   );
 
   const answer = useCallback(
@@ -192,10 +224,11 @@ export function useStudySession({
     [save]
   );
 
-  const undo = useCallback(async () => {
+  /** Undoes the latest answer; false when the server couldn't be reached. */
+  const undo = useCallback(async (): Promise<boolean> => {
     const target = stateRef.current.undo;
     if (!target || stateRef.current.pending) {
-      return;
+      return true;
     }
     try {
       const session = await client.study.undo({
@@ -205,14 +238,20 @@ export function useStudySession({
       if (alive.current) {
         dispatch({ seq: target.seq, session, type: "undone" });
       }
+      return true;
     } catch (error) {
       if (conflictReason(error)) {
-        await resync();
-        return;
+        try {
+          await resync();
+          return true;
+        } catch {
+          // Falls through to the failure below.
+        }
       }
-      throw error;
+      onUndoFailed?.();
+      return false;
     }
-  }, [client, resync]);
+  }, [client, onUndoFailed, resync]);
 
   return {
     advance: useCallback(() => dispatch({ type: "advance" }), []),

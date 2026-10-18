@@ -9,7 +9,7 @@ import {
 } from "@rooted-ru/client/study/use-study-session";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Dialog, PressableFeedback, Spinner } from "heroui-native";
+import { Dialog, PressableFeedback, Spinner, useToast } from "heroui-native";
 import {
   Check,
   CirclePlus,
@@ -48,6 +48,7 @@ import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { authClient } from "@/lib/auth-client";
 import { haptic } from "@/lib/haptics";
+import { outbox } from "@/lib/outbox";
 import { say } from "@/lib/speech";
 import { client, orpc, timeZone } from "@/utils/orpc";
 
@@ -384,19 +385,21 @@ function Failed({
       <Text className="text-muted-foreground mb-4 text-center font-sans text-[15px]">
         {copy.body}
       </Text>
-      <BigButton
-        label={copy.action}
-        onPress={() => {
-          if (problem === "signedOut") {
-            authClient.$store.notify("$sessionSignal");
-          }
-          retry();
-        }}
-      />
+      {problem === "empty" ? null : (
+        <BigButton
+          label={copy.action}
+          onPress={() => {
+            if (problem === "signedOut") {
+              authClient.$store.notify("$sessionSignal");
+            }
+            retry();
+          }}
+        />
+      )}
       <BigButton
         label="Back to Today"
         onPress={() => router.dismissTo("/today")}
-        variant="secondary"
+        variant={problem === "empty" ? "primary" : "secondary"}
       />
     </View>
   );
@@ -521,9 +524,19 @@ export function StudySession({ sessionId }: { sessionId: string }) {
   const onSaved = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: orpc.study.key() });
   }, [queryClient]);
+  const { toast } = useToast();
+  const onUndoFailed = useCallback(() => {
+    toast.show({
+      description: "Check your connection and try again.",
+      label: "Couldn’t undo",
+      variant: "danger",
+    });
+  }, [toast]);
   const actions = useStudySession({
     client,
     onSaved,
+    onUndoFailed,
+    outbox,
     sessionId,
     timeZone: zone,
   });

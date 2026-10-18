@@ -11,8 +11,11 @@ import { authClient } from "@/lib/auth-client";
  * Nothing here signs the learner out; Reconnect only re-checks the session.
  */
 export function LoadNotice({
+  compact = false,
   query,
 }: {
+  /** A section of a page rather than the whole page: smaller, no h1. */
+  compact?: boolean;
   query: { error: unknown; refetch: () => Promise<unknown> };
 }) {
   const online = useOnline();
@@ -34,6 +37,23 @@ export function LoadNotice({
   };
 
   const Glyph = problem === "offline" ? CloudOff : RefreshCw;
+  if (compact) {
+    return (
+      <div
+        className="bg-card grid justify-items-start gap-3 rounded-2xl p-5"
+        role="alert"
+      >
+        <div className="grid gap-1">
+          <p className="text-[17px] font-semibold">{copy.title}</p>
+          <p className="text-muted-foreground text-[15px]">{copy.body}</p>
+        </div>
+        <Button disabled={busy} onClick={retry} size="sm" variant="secondary">
+          {busy ? <Loader2 className="animate-spin" /> : <Glyph aria-hidden />}
+          {copy.action}
+        </Button>
+      </div>
+    );
+  }
   return (
     <div
       className="grid justify-items-center gap-6 py-20 text-center"

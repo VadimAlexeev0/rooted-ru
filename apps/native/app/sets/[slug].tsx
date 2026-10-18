@@ -1,4 +1,5 @@
 import { isPremiumRequired } from "@rooted-ru/client/billing/gate";
+import { isNotFound } from "@rooted-ru/client/online";
 import { levelsIn } from "@rooted-ru/client/words/enrichment";
 import type { CefrLevel } from "@rooted-ru/client/words/enrichment";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,6 +9,7 @@ import { Plus } from "lucide-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
 
+import { LoadNotice } from "@/components/load-notice";
 import { BigButton } from "@/components/ui/big-button";
 import { Screen } from "@/components/ui/screen";
 import { Segmented } from "@/components/ui/segmented";
@@ -67,6 +69,13 @@ export default function SetScreen() {
             }
           />
         </View>
+      </Screen>
+    );
+  }
+  if (query.isError && !isNotFound(query.error)) {
+    return (
+      <Screen back>
+        <LoadNotice query={query} />
       </Screen>
     );
   }

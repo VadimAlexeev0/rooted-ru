@@ -29,9 +29,11 @@ import {
   useState,
 } from "react";
 import type { ReactNode } from "react";
+import { toast } from "sonner";
 
 import { SpeakButton } from "@/components/speak-button";
 import { authClient } from "@/lib/auth-client";
+import { outbox } from "@/lib/outbox";
 import { say } from "@/lib/speech";
 import { client, orpc, timeZone } from "@/utils/orpc";
 
@@ -60,22 +62,24 @@ function Failed({
         {copy.body}
       </p>
       <div className="grid gap-2">
-        <Button
-          onClick={() => {
-            if (problem === "signedOut") {
-              authClient.$store.notify("$sessionSignal");
-            }
-            retry();
-          }}
-          size="lg"
-        >
-          {copy.action}
-        </Button>
+        {problem === "empty" ? null : (
+          <Button
+            onClick={() => {
+              if (problem === "signedOut") {
+                authClient.$store.notify("$sessionSignal");
+              }
+              retry();
+            }}
+            size="lg"
+          >
+            {copy.action}
+          </Button>
+        )}
         <Button
           nativeButton={false}
           render={<Link to="/today" />}
           size="lg"
-          variant="ghost"
+          variant={problem === "empty" ? "default" : "ghost"}
         >
           Back to Today
         </Button>
@@ -474,9 +478,16 @@ export function StudySession({ sessionId }: { sessionId: string }) {
   const onSaved = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: orpc.study.key() });
   }, [queryClient]);
+  const onUndoFailed = useCallback(() => {
+    toast("Couldn’t undo", {
+      description: "Check your connection and try again.",
+    });
+  }, []);
   const actions = useStudySession({
     client,
     onSaved,
+    onUndoFailed,
+    outbox,
     sessionId,
     timeZone: zone,
   });

@@ -1,6 +1,7 @@
 import { displayName } from "@rooted-ru/client/account/name";
 import { cannotLoad } from "@rooted-ru/client/online";
-import { useQuery } from "@tanstack/react-query";
+import { useFlushOutbox } from "@rooted-ru/client/study/outbox";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, router } from "expo-router";
 import { PressableFeedback, Skeleton } from "heroui-native";
 import {
@@ -10,6 +11,7 @@ import {
   Shuffle,
   User,
 } from "lucide-react-native";
+import { useCallback } from "react";
 import { RefreshControl, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
@@ -24,9 +26,9 @@ import { Icon } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list";
 import { Screen } from "@/components/ui/screen";
 import { authClient } from "@/lib/auth-client";
+import { outbox } from "@/lib/outbox";
 import { startRound } from "@/lib/round";
-import type { client } from "@/utils/orpc";
-import { orpc, timeZone } from "@/utils/orpc";
+import { client, orpc, timeZone } from "@/utils/orpc";
 
 type TodayData = Awaited<ReturnType<typeof client.study.today>>;
 
@@ -297,6 +299,12 @@ export default function Today() {
   const today = useQuery(
     orpc.study.today.queryOptions({ input: { timeZone: timeZone() } })
   );
+  const queryClient = useQueryClient();
+  // Answers a closed tab or app never sent land now, then Today refreshes.
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: orpc.study.key() });
+  }, [queryClient]);
+  useFlushOutbox(client, outbox, refresh);
   const { data } = today;
 
   if (cannotLoad(today)) {

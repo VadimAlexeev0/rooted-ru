@@ -1,12 +1,13 @@
 import type { TodayView } from "@rooted-ru/client/api";
 import { cannotLoad } from "@rooted-ru/client/online";
+import { useFlushOutbox } from "@rooted-ru/client/study/outbox";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, ChevronRight, CirclePlus, Shuffle } from "lucide-react";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { DeckHeader, DeckStack, Headwords } from "@/components/deck";
@@ -16,8 +17,9 @@ import { PageHeader } from "@/components/page-header";
 import { Sparkline } from "@/components/progress/charts";
 import { StageGlyph } from "@/components/stage-glyph";
 import { StreakDots } from "@/components/streak-dots";
+import { outbox } from "@/lib/outbox";
 import { newRound } from "@/lib/round";
-import { orpc, timeZone } from "@/utils/orpc";
+import { client, orpc, timeZone } from "@/utils/orpc";
 
 export const Route = createFileRoute("/_auth/today")({
   component: Today,
@@ -177,6 +179,12 @@ function Today() {
   const today = useQuery(
     orpc.study.today.queryOptions({ input: { timeZone: timeZone() } })
   );
+  const queryClient = useQueryClient();
+  // Answers a closed tab or app never sent land now, then Today refreshes.
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: orpc.study.key() });
+  }, [queryClient]);
+  useFlushOutbox(client, outbox, refresh);
   const { data } = today;
   const profile = useQuery(orpc.profile.get.queryOptions());
   const navigate = useNavigate();

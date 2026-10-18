@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Laptop, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 
+import { LoadNotice } from "@/components/load-notice";
 import { authClient } from "@/lib/auth-client";
 
 import { ListGroup, ListRow } from "./list";
@@ -49,6 +50,9 @@ export function Devices() {
   );
   const others = items.filter((item) => item.id !== session?.session.id);
 
+  if (sessions.isError) {
+    return <LoadNotice compact query={sessions} />;
+  }
   if (sessions.isPending) {
     return <Skeleton className="h-[120px] w-full rounded-2xl" />;
   }

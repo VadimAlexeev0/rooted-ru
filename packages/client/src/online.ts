@@ -13,7 +13,8 @@ export const useOnline = () =>
     () => true
   );
 
-export type LoadProblem = "offline" | "signedOut" | "failed";
+/** `empty`: a round was asked for and there was nothing to put in it. */
+export type LoadProblem = "offline" | "signedOut" | "failed" | "empty";
 
 /** Why a load failed, for picking what to tell the learner. */
 export function loadProblem(error: unknown, online: boolean): LoadProblem {
@@ -28,6 +29,11 @@ export const PROBLEM_COPY: Record<
   LoadProblem,
   { title: string; body: string; action: string }
 > = {
+  empty: {
+    action: "Back to Today",
+    body: "Every due word is reviewed and there are no new words left to add. Reviews come back as they fall due.",
+    title: "Nothing to study right now",
+  },
   failed: {
     action: "Try again",
     body: "Something went wrong on our side. Your progress is safe.",
@@ -55,3 +61,7 @@ export const cannotLoad = (query: {
   fetchStatus: string;
 }) =>
   query.data === undefined && (query.isError || query.fetchStatus === "paused");
+
+/** True when the server said the thing asked for doesn't exist. */
+export const isNotFound = (error: unknown) =>
+  (error as { code?: unknown } | null)?.code === "NOT_FOUND";

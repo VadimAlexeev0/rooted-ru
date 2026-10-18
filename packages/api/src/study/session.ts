@@ -1,10 +1,11 @@
 import type { Database } from "@rooted-ru/db";
+import { word } from "@rooted-ru/db/schema/content";
 import {
   learnerProfile,
   studySession,
   studySessionCard,
 } from "@rooted-ru/db/schema/study";
-import { and, eq, lte } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte } from "drizzle-orm";
 
 import { conflict, isUniqueViolation, notFound } from "./errors";
 import { buildOptions, chunks, planSession } from "./plan";
@@ -49,6 +50,61 @@ export async function settleExpiry(
       and(eq(studySession.id, session.id), eq(studySession.status, "active"))
     );
   return { ...session, status: "expired" };
+}
+
+/**
+ * Drops cards whose word an editor has since held or rejected, so a resumed
+ * round shows only approved content. A round left with nothing to answer
+ * is complete.
+ */
+async function settleHeld(
+  db: Database,
+  session: SessionRow,
+  now: Date
+): Promise<SessionRow> {
+  if (session.status !== "active") {
+    return session;
+  }
+  const open = await db
+    .select({
+      heldReason: word.heldReason,
+      review: word.review,
+      seq: studySessionCard.seq,
+    })
+    .from(studySessionCard)
+    .innerJoin(word, eq(word.id, studySessionCard.wordId))
+    .where(
+      and(
+        eq(studySessionCard.sessionId, session.id),
+        isNull(studySessionCard.answeredAt)
+      )
+    );
+  const held = open
+    .filter((card) => card.review !== "approved" || card.heldReason !== null)
+    .map((card) => card.seq);
+  if (held.length === 0) {
+    return session;
+  }
+  const done = held.length === open.length;
+  const drop = db
+    .update(studySessionCard)
+    .set({ answeredAt: now })
+    .where(
+      and(
+        eq(studySessionCard.sessionId, session.id),
+        inArray(studySessionCard.seq, held)
+      )
+    );
+  await (done
+    ? db.batch([
+        drop,
+        db
+          .update(studySession)
+          .set({ completedAt: now, status: "completed" })
+          .where(eq(studySession.id, session.id)),
+      ])
+    : drop);
+  return done ? { ...session, completedAt: now, status: "completed" } : session;
 }
 
 async function activeSession(
@@ -123,13 +179,16 @@ export async function startSession(
     if (existing.userId !== userId) {
       throw conflict("session-closed");
     }
-    return sessionView(db, await settleExpiry(db, existing, now));
+    return sessionView(
+      db,
+      await settleHeld(db, await settleExpiry(db, existing, now), now)
+    );
   }
 
   const profile = await ensureProfile(db, userId, input.timeZone);
   const active = await activeSession(db, userId, now);
   if (active) {
-    return sessionView(db, active);
+    return sessionView(db, await settleHeld(db, active, now));
   }
 
   const { built, config } = await planSession(db, profile, now, extras);
@@ -161,6 +220,7 @@ export async function startSession(
   });
 
   const session = {
+    createdAt: now,
     engineVersion: config.version,
     expiresAt: endOfLocalDay(now, profile.timeZone),
     id: input.sessionId,
@@ -212,5 +272,8 @@ export async function getSession(
   now: Date
 ): Promise<SessionView> {
   const session = await findSession(db, userId, sessionId);
-  return sessionView(db, await settleExpiry(db, session, now));
+  return sessionView(
+    db,
+    await settleHeld(db, await settleExpiry(db, session, now), now)
+  );
 }

@@ -67,6 +67,30 @@ export interface AnswerInput {
   attempt: number;
   answer: CardAnswer;
   durationMs?: number;
+  /**
+   * When the learner answered, for an answer sent late (from the device's
+   * outbox after a reload, or an offline round). Defaults to now.
+   */
+  answeredAt?: Date;
+}
+
+/** How long after the fact a queued answer is still taken at its own time. */
+export const MAX_ANSWER_LAG_MS = 8 * 86_400_000;
+
+/**
+ * The time an answer counts at: the device's time when it's believable,
+ * never in the future, never before the round started or its last answer.
+ */
+export function answerTime(
+  requested: Date | undefined,
+  now: Date,
+  floor: Date
+): Date {
+  if (!requested || requested.getTime() < now.getTime() - MAX_ANSWER_LAG_MS) {
+    return now;
+  }
+  const at = Math.min(requested.getTime(), now.getTime());
+  return new Date(Math.max(at, floor.getTime()));
 }
 
 export interface AnswerResult {
@@ -291,9 +315,12 @@ async function assertAnswerable(
   session: SessionRow,
   card: CardRow,
   cards: CardRow[],
-  attempt: number
+  attempt: number,
+  now: Date
 ): Promise<CardRow[]> {
-  if (session.status === "expired") {
+  // A late answer counts at its own time, so one given before midnight
+  // still lands in a round that has since expired.
+  if (session.status === "expired" && session.expiresAt <= now) {
     throw conflict("session-expired");
   }
   if (session.status === "completed") {
@@ -491,6 +518,17 @@ const newCardRow = (added: NewCard): CardRow => ({
   planned: added.planned ?? false,
 });
 
+/** When the round last moved: its start or its latest answer. */
+function latestIn(session: SessionRow, cards: CardRow[]): Date {
+  let latest = session.createdAt;
+  for (const card of cards) {
+    if (card.answeredAt && card.answeredAt > latest) {
+      latest = card.answeredAt;
+    }
+  }
+  return latest;
+}
+
 /**
  * Applies one answer. Every write happens in one D1 batch (a transaction):
  * the review_log row, the user_word_state write guarded on the row version it
@@ -501,15 +539,17 @@ export async function answerCard(
   db: Database,
   userId: string,
   input: AnswerInput,
-  now: Date
+  serverNow: Date
 ): Promise<AnswerResult> {
+  const requested = answerTime(input.answeredAt, serverNow, new Date(0));
   const { card, cards, session } = await loadAnswerContext(
     db,
     userId,
     input.sessionId,
     input.seq,
-    now
+    requested
   );
+  const now = answerTime(requested, serverNow, latestIn(session, cards));
   const replay = await replayAnswer(db, session, card, input.attempt);
   if (replay) {
     return replay;
@@ -519,7 +559,8 @@ export async function answerCard(
     session,
     card,
     cards,
-    input.attempt
+    input.attempt,
+    now
   );
 
   const { engineAnswer, typed } = await gradeAnswer(db, card, input.answer);

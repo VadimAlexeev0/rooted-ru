@@ -9,9 +9,12 @@ import { z } from "zod";
 import { authClient } from "@/lib/auth-client";
 
 export default function SignInForm({
+  next,
   onForgotPassword,
   onSwitchToSignUp,
 }: {
+  /** The page to return to, when signing in again after a session ended. */
+  next?: string;
   onForgotPassword: () => void;
   onSwitchToSignUp: () => void;
 }) {
@@ -35,9 +38,11 @@ export default function SignInForm({
             toast.error(error.error.message || error.error.statusText);
           },
           onSuccess: () => {
-            navigate({
-              to: "/today",
-            });
+            if (next) {
+              navigate({ href: next });
+            } else {
+              navigate({ to: "/today" });
+            }
             toast.success("Sign in successful");
           },
         }

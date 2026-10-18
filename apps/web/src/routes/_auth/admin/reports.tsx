@@ -8,10 +8,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { z } from "zod";
 
 import { AdminShell } from "@/components/admin/admin-shell";
-import { Pager, Select } from "@/components/admin/bits";
+import { adminErrorText, Pager, Select } from "@/components/admin/bits";
 import { orpc } from "@/utils/orpc";
 
 const PAGE_SIZE = 50;
@@ -43,6 +44,9 @@ function Reports() {
   });
   const resolve = useMutation(
     orpc.admin.reports.resolve.mutationOptions({
+      onError: (error) => {
+        toast.error(adminErrorText(error));
+      },
       onSuccess: () =>
         queryClient.invalidateQueries({ queryKey: orpc.admin.key() }),
     })

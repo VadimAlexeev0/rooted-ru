@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { AiSection } from "@/components/admin/ai-section";
 import {
+  adminErrorText,
   ReviewBadge,
   ReviewButtons,
   Select,
@@ -38,7 +39,7 @@ function useInvalidate() {
 }
 
 const onError = (error: Error) => {
-  toast.error(error.message);
+  toast.error(adminErrorText(error));
 };
 
 function Field({
@@ -475,7 +476,7 @@ function WordEditor() {
   if (error) {
     return (
       <AdminShell title="Word">
-        <p className="text-muted-foreground">{error.message}</p>
+        <p className="text-muted-foreground">{adminErrorText(error)}</p>
       </AdminShell>
     );
   }

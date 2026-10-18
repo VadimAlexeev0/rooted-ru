@@ -29,6 +29,7 @@ import { acceptDraft, dismissDraft, listDrafts } from "../admin/drafts";
 import { getLearner, listLearners } from "../admin/learners";
 import { adminOverview } from "../admin/overview";
 import { listReports, resolveReport } from "../admin/reports";
+import { listRootLinks, setRootReview } from "../admin/roots";
 import { estimateAudio, undoAudioRun } from "../ai/audio";
 import {
   MAX_RUN_WORDS,
@@ -428,11 +429,25 @@ export const adminRouter = {
       setReview(context.db, input.target, input.ids, input.review)
     ),
   rootLinks: {
+    list: adminProcedure
+      .input(z.object({ ...page, review: review.default("pending") }))
+      .handler(({ context, input }) => listRootLinks(context.db, input)),
     review: adminProcedure
       .input(z.object({ review, rootId: id, wordId: id }))
       .handler(({ context, input }) =>
         setRootLinkReview(context.db, input.wordId, input.rootId, input.review)
       ),
+    /** Every link of one root still in `from`, at once. */
+    reviewRoot: adminProcedure
+      .input(z.object({ from: review, review, rootId: id }))
+      .handler(async ({ context, input }) => ({
+        changed: await setRootReview(
+          context.db,
+          input.rootId,
+          input.review,
+          input.from
+        ),
+      })),
   },
   sentences: {
     list: adminProcedure

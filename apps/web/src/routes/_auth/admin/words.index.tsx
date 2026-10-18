@@ -122,6 +122,14 @@ function Words() {
   const queryClient = useQueryClient();
   const page = search.page ?? 0;
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
+  // A selection belongs to the rows on screen: a new filter or page clears
+  // it, so a bulk action never reaches rows the admin can't see.
+  const view = JSON.stringify({ ...search, page });
+  const [selectedIn, setSelectedIn] = useState(view);
+  if (selectedIn !== view) {
+    setSelectedIn(view);
+    setSelected(new Set());
+  }
   const { data } = useQuery({
     ...orpc.admin.words.list.queryOptions({
       input: { ...search, page, pageSize: PAGE_SIZE },

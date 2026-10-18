@@ -27,11 +27,16 @@ function Stat({ label, value }: { label: string; value: string | number }) {
   );
 }
 
+// oxlint-disable-next-line no-alert -- a plain confirm suits the admin
+const confirmed = (question: string) => window.confirm(question);
+
 /** Grants open-ended Premium, or ends an earlier grant. */
 function PremiumAction({
+  name,
   userId,
   granted,
 }: {
+  name: string;
   userId: string;
   granted: boolean;
 }) {
@@ -53,9 +58,17 @@ function PremiumAction({
   return (
     <Button
       disabled={pending}
-      onClick={() =>
-        granted ? revoke.mutate({ userId }) : grant.mutate({ userId })
-      }
+      onClick={() => {
+        if (!granted) {
+          grant.mutate({ userId });
+        } else if (
+          confirmed(
+            `End ${name}'s Premium now? Paid subscriptions aren't affected.`
+          )
+        ) {
+          revoke.mutate({ userId });
+        }
+      }}
       size="sm"
       variant="outline"
     >
@@ -71,6 +84,8 @@ function Actions({
 }: {
   user: {
     id: string;
+    name: string;
+    email: string;
     role: string | null;
     banned: boolean | null;
   };
@@ -98,12 +113,24 @@ function Actions({
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: orpc.admin.key() }),
   });
+  const name = user.name || user.email;
+  const ask = (action: "admin" | "user" | "ban" | "unban") => {
+    const question = {
+      admin: `Make ${name} an admin? They'll be able to edit content and manage learners.`,
+      ban: `Ban ${name}? They're signed out everywhere and can't sign in again until unbanned.`,
+      unban: null,
+      user: `Remove ${name}'s admin access?`,
+    }[action];
+    if (question === null || confirmed(question)) {
+      run.mutate(action);
+    }
+  };
   return (
     <>
-      <PremiumAction granted={premiumGranted} userId={user.id} />
+      <PremiumAction granted={premiumGranted} name={name} userId={user.id} />
       <Button
         disabled={run.isPending}
-        onClick={() => run.mutate(user.role === "admin" ? "user" : "admin")}
+        onClick={() => ask(user.role === "admin" ? "user" : "admin")}
         size="sm"
         variant="outline"
       >
@@ -111,7 +138,7 @@ function Actions({
       </Button>
       <Button
         disabled={run.isPending}
-        onClick={() => run.mutate(user.banned ? "unban" : "ban")}
+        onClick={() => ask(user.banned ? "unban" : "ban")}
         size="sm"
         variant={user.banned ? "outline" : "destructive"}
       >

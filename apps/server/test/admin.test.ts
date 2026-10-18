@@ -327,4 +327,34 @@ describe("admin procedures", () => {
     );
     expect(fixed.rows.map((row) => row.id)).toContain(first.id);
   });
+
+  it("review a root's links together", async () => {
+    interface RootPage {
+      items: { id: number; root: string; words: { lemma: string }[] }[];
+      total: number;
+    }
+    const approved = await call<RootPage>(admin, "admin/rootLinks/list", {
+      review: "approved",
+    });
+    const family = approved.items.find((item) => item.root === "ход");
+    expect(family?.words.length).toBe(2);
+    expect(await statusOf(learner, "admin/rootLinks/list", {})).toBe(403);
+
+    const rootId = family?.id ?? 0;
+    expect(
+      await call(admin, "admin/rootLinks/reviewRoot", {
+        from: "approved",
+        review: "pending",
+        rootId,
+      })
+    ).toEqual({ changed: 2 });
+    const pending = await call<RootPage>(admin, "admin/rootLinks/list", {});
+    expect(pending.items.map((item) => item.id)).toContain(rootId);
+
+    await call(admin, "admin/rootLinks/reviewRoot", {
+      from: "pending",
+      review: "approved",
+      rootId,
+    });
+  });
 });

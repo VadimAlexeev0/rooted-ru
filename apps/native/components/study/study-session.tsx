@@ -1,4 +1,5 @@
 import type { CardWord, StudyCard } from "@rooted-ru/client/api";
+import { markStudiedOnline } from "@rooted-ru/client/offline/store";
 import { PROBLEM_COPY } from "@rooted-ru/client/online";
 import type { LoadProblem } from "@rooted-ru/client/online";
 import { feedbackLine } from "@rooted-ru/client/study/announce";
@@ -58,6 +59,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { haptic } from "@/lib/haptics";
+import { offlineClient, offlineStore } from "@/lib/offline";
 import { outbox } from "@/lib/outbox";
 import { useScreenReader } from "@/lib/screen-reader";
 import { say } from "@/lib/speech";
@@ -599,8 +601,43 @@ function SetAside({
   );
 }
 
+/** The round's actions, online or from the offline pack. */
+function useRound(sessionId: string, zone: string, offline: boolean) {
+  const queryClient = useQueryClient();
+  const onSaved = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: orpc.study.key() });
+    if (!offline) {
+      // The offline pack no longer knows these words; Today replaces it.
+      void markStudiedOnline(offlineStore);
+    }
+  }, [offline, queryClient]);
+  const { toast } = useToast();
+  const onUndoFailed = useCallback(() => {
+    toast.show({
+      description: "Check your connection and try again.",
+      label: "Couldn’t undo",
+      variant: "danger",
+    });
+  }, [toast]);
+  return useStudySession({
+    client: offline ? offlineClient : client,
+    onSaved,
+    onUndoFailed,
+    outbox: offline ? undefined : outbox,
+    sessionId,
+    timeZone: zone,
+  });
+}
+
 /** A full-screen study session: no tab bar, one close button. */
-export function StudySession({ sessionId }: { sessionId: string }) {
+export function StudySession({
+  offline = false,
+  sessionId,
+}: {
+  sessionId: string;
+  /** A round on the device, from the offline pack, synced later. */
+  offline?: boolean;
+}) {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const zone = useMemo(() => timeZone(), []);
@@ -614,25 +651,7 @@ export function StudySession({ sessionId }: { sessionId: string }) {
       )?.recallToday ?? null,
     [queryClient, zone]
   );
-  const onSaved = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: orpc.study.key() });
-  }, [queryClient]);
-  const { toast } = useToast();
-  const onUndoFailed = useCallback(() => {
-    toast.show({
-      description: "Check your connection and try again.",
-      label: "Couldn’t undo",
-      variant: "danger",
-    });
-  }, [toast]);
-  const actions = useStudySession({
-    client,
-    onSaved,
-    onUndoFailed,
-    outbox,
-    sessionId,
-    timeZone: zone,
-  });
+  const actions = useRound(sessionId, zone, offline);
   const { advance, state, undo } = actions;
   const card = currentCard(state);
   const word = card ? state.words[card.wordId] : undefined;
@@ -720,7 +739,9 @@ export function StudySession({ sessionId }: { sessionId: string }) {
   }, [close]);
 
   if (state.status === "complete") {
-    return <SessionEnd recallBefore={recallBefore} state={state} />;
+    return (
+      <SessionEnd offline={offline} recallBefore={recallBefore} state={state} />
+    );
   }
 
   return (

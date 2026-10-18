@@ -1,10 +1,20 @@
 import { answerCard } from "@rooted-ru/api/study/answer";
 import type { CardAnswer } from "@rooted-ru/api/study/answer";
+import { offlinePack } from "@rooted-ru/api/study/pack";
 import { buildOptions, planSession } from "@rooted-ru/api/study/plan";
 import { getSession, startSession } from "@rooted-ru/api/study/session";
 import { loadProfile } from "@rooted-ru/api/study/state";
 import { syncRounds } from "@rooted-ru/api/study/sync";
 import type { OfflineCard, OfflineRound } from "@rooted-ru/api/study/sync";
+import {
+  answerRound,
+  emptyOfflineData,
+  roundView,
+  startRound,
+  syncRound,
+  undoRound,
+} from "@rooted-ru/client/offline/round";
+import type { OfflineData } from "@rooted-ru/client/offline/round";
 import { createDb } from "@rooted-ru/db";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -498,5 +508,84 @@ describe("Premium lapsing while offline", () => {
     expect(body.json[0]).toMatchObject({ applied: 2, status: "completed" });
     const logs = await logsOf(sessionId);
     expect(logs.map((log) => log.rating)).toEqual(["good", "good"]);
+  });
+});
+
+describe("a round from the offline pack", () => {
+  it("leaves the device's words where the server ends up", async () => {
+    const userId = await learner();
+    // A first round online, then a pack for the week.
+    await liveRound(userId, at(0));
+    let data: OfflineData = {
+      ...emptyOfflineData(),
+      pack: await offlinePack(db(), userId, at(0, 3), false),
+    };
+    expect(data.pack?.due.length).toBeGreaterThan(0);
+
+    // Next morning, offline: a round on the device, with one undo.
+    let clock = at(1).getTime();
+    const sessionId = crypto.randomUUID();
+    ({ data } = startRound(
+      data,
+      { sessionId, timeZone: TIME_ZONE },
+      new Date(clock)
+    ));
+    let undone = false;
+    for (;;) {
+      const { pack } = data;
+      if (!pack) {
+        throw new Error("no pack");
+      }
+      const round = data.rounds.find((r) => r.id === sessionId);
+      const view = round ? roundView(round, pack) : null;
+      const next = view?.cards.find((card) => !card.answered);
+      if (!(round && next)) {
+        break;
+      }
+      clock += MINUTE_MS;
+      const card = round.cards.find((c) => c.seq === next.seq);
+      // oxlint-disable-next-line no-await-in-loop
+      const answer = await goodAnswer({
+        options: card?.options,
+        prompt: next.prompt,
+        wordId: next.wordId,
+      });
+      const attempt = round.attempts[next.seq] ?? 0;
+      ({ data } = answerRound(
+        data,
+        { answer, attempt, seq: next.seq, sessionId },
+        new Date(clock)
+      ));
+      if (!undone && next.prompt === "intro") {
+        undone = true;
+        ({ data } = undoRound(
+          data,
+          { seq: next.seq, sessionId },
+          new Date(clock)
+        ));
+      }
+    }
+    const round = data.rounds.find((r) => r.id === sessionId);
+    expect(round?.status).toBe("completed");
+    expect(undone).toBe(true);
+
+    // Back online: the server replays it and agrees with the device.
+    if (!round) {
+      throw new Error("no round");
+    }
+    const [synced] = await syncRounds(
+      db(),
+      userId,
+      { rounds: [syncRound(round)] },
+      at(1, 6)
+    );
+    expect(synced).toMatchObject({ skipped: [], status: "completed" });
+    const server = await states(userId);
+    expect(Object.keys(data.states).length).toBeGreaterThan(3);
+    for (const [wordId, state] of Object.entries(data.states)) {
+      const stored = server.get(Number(wordId));
+      expect(stored?.lastReview).toBe(state?.lastReview.getTime());
+      expect(stored?.due).toBe(state?.due.getTime());
+    }
   });
 });

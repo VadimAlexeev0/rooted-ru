@@ -20,6 +20,19 @@ export type CardAnswer = ApiInputs["study"]["answer"]["answer"];
 export type TodayView = ApiOutputs["study"]["today"];
 export type WordDetail = ApiOutputs["words"]["get"];
 
+/** The study calls the round screen makes, on the API or offline. */
+export interface StudyApi {
+  start: (input: ApiInputs["study"]["start"]) => Promise<SessionView>;
+  session: (input: ApiInputs["study"]["session"]) => Promise<SessionView>;
+  answer: (input: ApiInputs["study"]["answer"]) => Promise<AnswerResult>;
+  undo: (input: ApiInputs["study"]["undo"]) => Promise<SessionView>;
+  pause: (input: ApiInputs["study"]["pause"]) => Promise<unknown>;
+}
+
+export interface StudyClient {
+  study: StudyApi;
+}
+
 const TRAILING_SLASH = /\/$/u;
 
 export interface ApiClientOptions {

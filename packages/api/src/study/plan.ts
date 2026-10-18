@@ -141,24 +141,42 @@ export interface Plan {
   level: LevelEstimate | null;
 }
 
+/** What a round is built from: due words and new-word candidates. */
+export interface PlanInputs {
+  config: EngineConfig;
+  level: LevelEstimate | null;
+  dueStates: DueWord[];
+  candidates: NewCandidate[];
+  recentRecall: number | null;
+}
+
+/** How far ahead to look, and how many new words to consider. */
+export interface PlanReach {
+  /** Words due before now plus this many ms. */
+  dueWithinMs?: number;
+  above?: number;
+  below?: number;
+}
+
 /**
- * Builds a session for the learner without writing anything: due words,
- * never-answered candidates around their level and their queued words go
- * through the engine's `buildSession`.
+ * Loads what a round is built from: words due (within the reach; just the
+ * learn-ahead window for a round now), never-answered candidates around
+ * the learner's level, and their queued and half-met words.
  */
-export async function planSession(
+export async function planInputs(
   db: Database,
   profile: ProfileRow,
   now: Date,
-  /** Listen and typed cards are Premium extras (spec §8). */
-  extras = true
-): Promise<Plan> {
+  reach: PlanReach = {}
+): Promise<PlanInputs> {
   const { userId } = profile;
   const config = configFor(profile);
   const level = levelOf(profile, config);
   const frontier = level
     ? frontierRank(level)
     : config.level.startingFrontier.none;
+  const dueWithinMs =
+    reach.dueWithinMs ?? config.session.learnAheadMinutes * MINUTE_MS;
   const unstudied = sql`not exists (select 1 from ${userWordState} s where s.user_id = ${userId} and s.word_id = ${word.id})`;
   const candidate = { frequencyRank: word.frequencyRank, id: word.id };
 
@@ -172,12 +190,7 @@ export async function planSession(
         and(
           eq(userWordState.userId, userId),
           notPaused(userId, now, userWordState.wordId),
-          lt(
-            userWordState.due,
-            new Date(
-              now.getTime() + config.session.learnAheadMinutes * MINUTE_MS + 1
-            )
-          )
+          lt(userWordState.due, new Date(now.getTime() + dueWithinMs + 1))
         )
       )
       .orderBy(asc(userWordState.due))
@@ -194,7 +207,7 @@ export async function planSession(
         )
       )
       .orderBy(asc(word.frequencyRank), asc(word.id))
-      .limit(CANDIDATES_ABOVE),
+      .limit(reach.above ?? CANDIDATES_ABOVE),
     db
       .select(candidate)
       .from(word)
@@ -207,7 +220,7 @@ export async function planSession(
         )
       )
       .orderBy(desc(word.frequencyRank), asc(word.id))
-      .limit(CANDIDATES_BELOW),
+      .limit(reach.below ?? CANDIDATES_BELOW),
     db
       .select(candidate)
       .from(studyQueue)
@@ -275,7 +288,28 @@ export async function planSession(
     queued: "queued" in row,
     wordId: String(row.id),
   }));
+  return { candidates, config, dueStates, level, recentRecall: recall };
+}
 
+/**
+ * Builds a session for the learner without writing anything: due words,
+ * never-answered candidates around their level and their queued words go
+ * through the engine's `buildSession`.
+ */
+export async function planSession(
+  db: Database,
+  profile: ProfileRow,
+  now: Date,
+  /** Listen and typed cards are Premium extras (spec §8). */
+  extras = true
+): Promise<Plan> {
+  const {
+    candidates,
+    config,
+    dueStates,
+    level,
+    recentRecall: recall,
+  } = await planInputs(db, profile, now);
   const built = buildSession({
     candidates,
     config,

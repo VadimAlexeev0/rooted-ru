@@ -147,6 +147,8 @@ export default Alchemy.Stack(
       compatibility: {
         flags: ["nodejs_compat"],
       },
+      // The daily jobs in apps/server/src/cron.ts.
+      crons: ["0 3 * * *"],
       dev: {
         port: 3000,
       },

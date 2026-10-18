@@ -84,6 +84,7 @@ export const profileRouter = {
           autoplay: z.boolean(),
           cyrillic,
           dailyGoal,
+          fsrsTuned: z.boolean(),
           listenCards: z.boolean(),
           sessionLength,
           targetRecall,

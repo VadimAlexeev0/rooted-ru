@@ -1,6 +1,11 @@
 import { describeDevice } from "@rooted-ru/client/account/devices";
 import { displayName } from "@rooted-ru/client/account/name";
 import {
+  TUNING_FOOTER,
+  TUNING_LABEL,
+  tuningDetail,
+} from "@rooted-ru/client/account/tuning";
+import {
   isPremiumRequired,
   premiumLocked,
 } from "@rooted-ru/client/billing/gate";
@@ -215,6 +220,46 @@ function Study() {
 
 const toPaywall = () =>
   router.push({ params: { from: "cards" }, pathname: "/premium" });
+
+/** The schedule tuned to the learner's own memory, and its switch. */
+function Schedule() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { data: profile } = useQuery(orpc.profile.get.queryOptions());
+  const update = useMutation(
+    orpc.profile.update.mutationOptions({
+      onError: (error) =>
+        toast.show({ label: error.message, variant: "danger" }),
+      onSuccess: async (next) => {
+        queryClient.setQueryData(orpc.profile.get.queryKey(), next);
+        await queryClient.invalidateQueries({ queryKey: orpc.study.key() });
+      },
+    })
+  );
+  if (!profile) {
+    return null;
+  }
+  const on = update.isPending
+    ? (update.variables.fsrsTuned ?? profile.tuning.on)
+    : profile.tuning.on;
+  const set = (fsrsTuned: boolean) => update.mutate({ fsrsTuned });
+  return (
+    <ListGroup footer={TUNING_FOOTER} header="Schedule">
+      <ListRow
+        detail={tuningDetail(profile.tuning)}
+        label={TUNING_LABEL}
+        onPress={() => set(!on)}
+        value={
+          <Switch
+            accessibilityLabel={TUNING_LABEL}
+            isSelected={on}
+            onSelectedChange={set}
+          />
+        }
+      />
+    </ListGroup>
+  );
+}
 
 /** Optional card types and audio, switched in place (spec §4.2, §4.6). */
 function Cards() {
@@ -441,6 +486,7 @@ export default function Settings() {
       </ListGroup>
       <Appearance />
       <Study />
+      <Schedule />
       <Cards />
       <More />
       <AccountActions />

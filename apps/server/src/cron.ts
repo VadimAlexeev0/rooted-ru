@@ -1,0 +1,23 @@
+import { tuneDue } from "@rooted-ru/api/study/tune";
+
+import { getDb } from "./services";
+
+// The daily cron (03:00 UTC). Each job is bounded so one fire stays well
+// inside the Worker's CPU limit, and a failing job doesn't stop the rest.
+
+const jobs: Record<string, (now: Date) => Promise<unknown>> = {
+  /** FSRS weights fitted to each learner's own reviews, weekly. */
+  tune: (now) => tuneDue(getDb(), now),
+};
+
+export async function runCron(now: Date): Promise<void> {
+  for (const [name, job] of Object.entries(jobs)) {
+    try {
+      // oxlint-disable-next-line no-await-in-loop -- jobs run one after another
+      const result = await job(now);
+      console.log({ cron: name, result });
+    } catch (error) {
+      console.error({ cron: name, error });
+    }
+  }
+}

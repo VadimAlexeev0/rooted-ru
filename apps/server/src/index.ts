@@ -12,6 +12,7 @@ import { secureHeaders } from "hono/secure-headers";
 
 import { revenueCatWebhook } from "./billing";
 import { createContext } from "./context";
+import { runCron } from "./cron";
 import { ENV } from "./env.server";
 import { allowed, clientIp, limitAuth, tooMany } from "./rate-limit";
 import { createAuth } from "./services";
@@ -134,4 +135,13 @@ app.onError((failure, c) => {
   return c.json({ error: "Internal server error" }, 500);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  scheduled(
+    controller: ScheduledController,
+    _env: unknown,
+    context: ExecutionContext
+  ) {
+    context.waitUntil(runCron(new Date(controller.scheduledTime)));
+  },
+} satisfies ExportedHandler;

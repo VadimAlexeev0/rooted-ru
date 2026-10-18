@@ -7,13 +7,19 @@ import {
   loadProfile,
   toWordState,
 } from "@rooted-ru/api/study/state";
+import { tuneLearner } from "@rooted-ru/api/study/tune";
 import type { CardView, SessionView } from "@rooted-ru/api/study/view";
 import type { Database } from "@rooted-ru/db";
 import { userWordState } from "@rooted-ru/db/schema/study";
-import { predictRecall, reviewWord } from "@rooted-ru/study-engine";
+import {
+  defaultConfig,
+  predictRecall,
+  reviewWord,
+} from "@rooted-ru/study-engine";
 import type {
   Answer,
   EngineConfig,
+  FitResult,
   ReviewResult,
   WordState,
 } from "@rooted-ru/study-engine";
@@ -24,8 +30,9 @@ import { dateIn, instantAt, shiftDate } from "./clock";
 
 // A synthetic learner who studies through the server's own study functions
 // with a simulated clock: no HTTP, no browser. They answer from a hidden
-// memory (the FSRS state they really have, scaled by how good their memory
-// is), and keep a shadow copy of every word's state worked out with the pure
+// memory (the FSRS state the default weights give, scaled by how good their
+// memory is: the server never sees it, and fitting weights doesn't change
+// it), and keep a shadow copy of every word's state worked out with the pure
 // engine from the answers they gave. The server must always agree with it.
 
 export interface SessionPlan {
@@ -36,6 +43,8 @@ export interface SessionPlan {
 }
 
 export interface Persona {
+  /** False keeps the default FSRS weights: no weekly fit. */
+  tune?: boolean;
   name: string;
   /** What the persona is for, for the report. */
   about: string;
@@ -88,8 +97,13 @@ export interface SessionRecord {
 
 export interface LearnerRun {
   userId: string;
+  /** The learner's engine config: the server's, refitted weekly. */
   config: EngineConfig;
   shadow: Map<number, WordState>;
+  /** The learner's real memory of each word, under the default weights. */
+  truth: Map<number, WordState>;
+  /** Weekly fits, as the cron runs them. */
+  fits: { day: number; fit: FitResult | null }[];
   answers: AnswerRecord[];
   sessions: SessionRecord[];
   /** Days the learner had nothing to study when they opened the app. */
@@ -130,6 +144,20 @@ const close = (x: number, y: number) =>
   Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x));
 
 /** Field-by-field, with a little room for the float columns' round trip. */
+/**
+ * The same answers behind both states: a weekly refit recomputes stability,
+ * difficulty and due, never what happened.
+ */
+export function sameHistory(a: WordState, b: WordState): boolean {
+  return (
+    a.lastReview.getTime() === b.lastReview.getTime() &&
+    a.reps === b.reps &&
+    a.lapses === b.lapses &&
+    a.phase === b.phase &&
+    a.learningStep === b.learningStep
+  );
+}
+
 export function sameState(a: WordState, b: WordState): boolean {
   return (
     a.due.getTime() === b.due.getTime() &&
@@ -246,11 +274,15 @@ export async function runLearner(
     answers: [],
     config: configFor({ targetRecall: 0.9 } as Parameters<typeof configFor>[0]),
     emptyStarts: [],
+    fits: [],
     problems: [],
     sessions: [],
     shadow: new Map(),
+    truth: new Map(),
     userId,
   };
+  /** Truth before each word's latest answer, for putting back on undo. */
+  const truthBefore = new Map<number, WordState | null>();
   const problem = (message: string) => {
     if (run.problems.length < 200) {
       run.problems.push(message);
@@ -304,14 +336,14 @@ export async function runLearner(
         recalled: null,
       };
     }
-    const state = run.shadow.get(card.wordId) ?? null;
+    const state = run.truth.get(card.wordId) ?? null;
     const factor = persona.memoryFactor(day);
     let chance: number;
     if (state) {
       chance = predictRecall(
         { ...state, stability: state.stability * factor },
         now,
-        run.config
+        defaultConfig
       );
     } else if (knew) {
       chance = 0.95;
@@ -377,6 +409,12 @@ export async function runLearner(
   ) {
     const before = run.shadow.get(card.wordId) ?? null;
     const expected = reviewWord(before, engine, now, run.config);
+    const truth = run.truth.get(card.wordId) ?? null;
+    truthBefore.set(card.wordId, truth);
+    const real = reviewWord(truth, engine, now, defaultConfig).state ?? truth;
+    if (real) {
+      run.truth.set(card.wordId, real);
+    }
     if (expected.rating !== result.rating) {
       problem(
         `word ${card.wordId} ${card.prompt}: rated ${result.rating}, engine says ${expected.rating}`
@@ -555,6 +593,12 @@ export async function runLearner(
     } else {
       run.shadow.delete(card.wordId);
     }
+    const truth = truthBefore.get(card.wordId) ?? null;
+    if (truth) {
+      run.truth.set(card.wordId, truth);
+    } else {
+      run.truth.delete(card.wordId);
+    }
     const restored = await storedState(db, userId, card.wordId);
     if (
       before ? !(restored && sameState(before, restored)) : restored !== null
@@ -709,6 +753,22 @@ export async function runLearner(
     let at = instantAt(date, 23 * 60 + 30, timeZone);
     if (at <= clock) {
       at = new Date(clock.getTime() + 60_000);
+    }
+    if (day % 7 === 6 && persona.tune !== false) {
+      // The cron's weekly fit, then rounds use whatever it settled on.
+      run.fits.push({ day, fit: await tuneLearner(db, userId, at) });
+      const profile = await loadProfile(db, userId);
+      if (profile) {
+        run.config = configFor(profile);
+      }
+      // A kept fit recomputed every word's memory on the server.
+      const stored = await db
+        .select()
+        .from(userWordState)
+        .where(eq(userWordState.userId, userId));
+      for (const row of stored) {
+        run.shadow.set(row.wordId, toWordState(row));
+      }
     }
     await hooks.endOfDay?.({
       at,

@@ -88,6 +88,17 @@ export const learnerProfile = sqliteTable("learner_profile", {
   cyrillic: text("cyrillic", { enum: CYRILLIC_LEVELS }),
   /** Finished sessions per day that count as meeting the goal. */
   dailyGoal: integer("daily_goal").notNull().default(1),
+  /** When the weights were last fitted (or a fit last kept the defaults). */
+  fsrsFittedAt: integer("fsrs_fitted_at", { mode: "timestamp_ms" }),
+  /** Reviews the last fit scored. */
+  fsrsReviews: integer("fsrs_reviews"),
+  /** The learner's switch: schedule with their fitted weights when there are some. */
+  fsrsTuned: integer("fsrs_tuned", { mode: "boolean" }).notNull().default(true),
+  /**
+   * FSRS weights fitted to this learner's own reviews (study-engine
+   * fitWeights); null until there are enough reviews to beat the defaults.
+   */
+  fsrsWeights: text("fsrs_weights", { mode: "json" }).$type<number[]>(),
   /** Level estimate (study-engine LevelEstimate): log of the frontier rank. */
   levelSignals: integer("level_signals").notNull().default(0),
   levelTheta: real("level_theta"),

@@ -2,6 +2,11 @@ import { displayName } from "@rooted-ru/client/account/name";
 import { STUDY_OPTIONS } from "@rooted-ru/client/account/study-options";
 import type { StudyOptionKey } from "@rooted-ru/client/account/study-options";
 import {
+  TUNING_FOOTER,
+  TUNING_LABEL,
+  tuningDetail,
+} from "@rooted-ru/client/account/tuning";
+import {
   isPremiumRequired,
   premiumLocked,
 } from "@rooted-ru/client/billing/gate";
@@ -266,7 +271,14 @@ function Study() {
   }
   // Show the picked value straight away, before the server confirms it.
   const shown = update.isPending
-    ? { ...profile, ...update.variables }
+    ? {
+        ...profile,
+        ...update.variables,
+        tuning: {
+          ...profile.tuning,
+          on: update.variables.fsrsTuned ?? profile.tuning.on,
+        },
+      }
     : profile;
   const footer = profile.level ? (
     <>
@@ -303,6 +315,14 @@ function Study() {
             />
           );
         })}
+      </ListGroup>
+      <ListGroup footer={TUNING_FOOTER} header="Schedule">
+        <ToggleRow
+          checked={shown.tuning.on}
+          detail={tuningDetail(profile.tuning)}
+          label={TUNING_LABEL}
+          onChange={(fsrsTuned) => update.mutate({ fsrsTuned })}
+        />
       </ListGroup>
       <ListGroup
         footer="Type and Listen cards mix into reviews of words you know well. Typing takes Latin letters too."

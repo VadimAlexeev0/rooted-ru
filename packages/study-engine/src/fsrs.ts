@@ -156,7 +156,12 @@ export const withMemory = (
   if (state.phase !== "review") {
     return next;
   }
-  const days = schedulerFor(config).next_interval(memory.stability, 0);
+  const scheduler = schedulerFor(config);
+  // The fuzz draws from the scheduler's seed, which only a review sets: seed
+  // it from the word, as ts-fsrs does, or a refit's intervals come out at
+  // random (alea falls back to the clock).
+  scheduler.seed = `${state.lastReview.getTime()}_${state.reps}_${memory.difficulty * memory.stability}`;
+  const days = scheduler.next_interval(memory.stability, 0);
   const due = new Date(
     Math.max(state.lastReview.getTime() + days * DAY_MS, now.getTime())
   );

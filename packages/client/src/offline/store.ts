@@ -251,3 +251,20 @@ export function clearPack(store: OfflineStore) {
     value: null,
   }));
 }
+
+/** Forgets everything offline on the device (e.g. the account is gone). */
+export function forgetOffline(store: OfflineStore) {
+  return store.update(() => ({ data: emptyOfflineData(), value: null }));
+}
+
+/**
+ * Signing out: sends what's waiting if it can, then forgets the device's
+ * offline data, so the next person on it never sees this learner's words.
+ */
+export async function leaveOffline(
+  client: AppRouterClient,
+  store: OfflineStore
+) {
+  await syncOffline(client, store).catch(() => 0);
+  await forgetOffline(store);
+}

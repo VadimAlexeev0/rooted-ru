@@ -1,3 +1,4 @@
+import { offlineBannerLine } from "@rooted-ru/client/offline/copy";
 import { loadProblem, PROBLEM_COPY, useOnline } from "@rooted-ru/client/online";
 import { Button } from "@rooted-ru/ui/components/button";
 import { CloudOff, Loader2, RefreshCw } from "lucide-react";
@@ -77,7 +78,12 @@ export function LoadNotice({
 }
 
 /** A slim line while offline over data that's already on screen. */
-export function OfflineBanner() {
+export function OfflineBanner({
+  ready = false,
+}: {
+  /** Offline study is on and its pack is fresh. */
+  ready?: boolean;
+}) {
   const online = useOnline();
   if (online) {
     return null;
@@ -88,7 +94,7 @@ export function OfflineBanner() {
       className="bg-foreground/6 text-muted-foreground flex items-center gap-2.5 rounded-[14px] px-4 py-3 text-sm"
     >
       <CloudOff aria-hidden className="size-[18px] shrink-0" />
-      You’re offline. Reviews need a connection for now.
+      {offlineBannerLine(ready)}
     </p>
   );
 }

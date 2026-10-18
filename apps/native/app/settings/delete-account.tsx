@@ -1,3 +1,4 @@
+import { forgetOffline } from "@rooted-ru/client/offline/store";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "heroui-native";
 import { useState } from "react";
@@ -6,6 +7,7 @@ import { Text, TextInput, View } from "react-native";
 import { BigButton } from "@/components/ui/big-button";
 import { Screen } from "@/components/ui/screen";
 import { authClient } from "@/lib/auth-client";
+import { offlineStore } from "@/lib/offline";
 import { orpc } from "@/utils/orpc";
 
 const CONFIRM = "DELETE";
@@ -20,6 +22,7 @@ export default function DeleteAccount() {
       onError: (error) =>
         toast.show({ label: error.message, variant: "danger" }),
       onSuccess: async () => {
+        await forgetOffline(offlineStore);
         await authClient.signOut().catch(() => null);
         queryClient.clear();
       },

@@ -301,6 +301,29 @@ export const studyQueue = sqliteTable(
   ]
 );
 
+export const WORD_PAUSE_REASONS = ["paused", "known", "today"] as const;
+
+/**
+ * Words the learner took out of their rounds: paused (a leech, or not
+ * wanted now), already known, or skipped for today. Nothing here changes a
+ * word's memory state; removing the row brings the word back as it was.
+ */
+export const wordPause = sqliteTable(
+  "word_pause",
+  {
+    createdAt: createdAt(),
+    reason: text("reason", { enum: WORD_PAUSE_REASONS }).notNull(),
+    /** When a "today" pause ends; null pauses last until undone. */
+    until: integer("until", { mode: "timestamp_ms" }),
+    userId: userId(),
+    wordId: wordId(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.wordId] }),
+    index("word_pause_recent_idx").on(table.userId, table.createdAt),
+  ]
+);
+
 /** Words the learner bookmarked ("Saved" on the Words tab). */
 export const savedWord = sqliteTable(
   "saved_word",

@@ -12,7 +12,7 @@ import type { AppRouterClient, CardAnswer } from "../api";
 import { loadProblem } from "../online";
 import { flushOutbox, isRetryable } from "./outbox";
 import type { Outbox, QueuedAnswer } from "./outbox";
-import { initialStudyState, studyReducer } from "./state";
+import { currentCard, initialStudyState, studyReducer } from "./state";
 import type { StudyState } from "./state";
 
 /** Undo stays offered for at least this long after an answer (spec §4.4). */
@@ -253,6 +253,36 @@ export function useStudySession({
     }
   }, [client, onUndoFailed, resync]);
 
+  /**
+   * Takes the word on the card out of rounds (paused) or out of today's,
+   * dropping its cards here; false when the server couldn't be reached.
+   */
+  const setAside = useCallback(
+    async (reason: "paused" | "today"): Promise<boolean> => {
+      const card = currentCard(stateRef.current);
+      if (!card || stateRef.current.pending) {
+        return true;
+      }
+      try {
+        await client.study.pause({
+          reason,
+          sessionId: liveId.current,
+          wordId: card.wordId,
+        });
+        const session = await client.study.session({
+          sessionId: liveId.current,
+        });
+        if (alive.current) {
+          dispatch({ session, type: "setAside" });
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [client]
+  );
+
   return {
     advance: useCallback(() => dispatch({ type: "advance" }), []),
     answer,
@@ -262,6 +292,7 @@ export function useStudySession({
       void start();
     }, [start]),
     reveal: useCallback(() => dispatch({ type: "reveal" }), []),
+    setAside,
     state,
     undo,
   };

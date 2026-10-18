@@ -1,8 +1,11 @@
+import { WORD_PAUSE_REASONS } from "@rooted-ru/db/schema/study";
 import { z } from "zod";
 
 import { hasExtras } from "../billing/entitlement";
 import { protectedProcedure } from "../index";
 import { answerCard, undoAnswer } from "../study/answer";
+import { listPaused } from "../study/library";
+import { pauseWord, unpauseWord } from "../study/pause";
 import { getSession, startSession } from "../study/session";
 import { isTimeZone } from "../study/time";
 import { queueWord, today, unqueueWord } from "../study/today";
@@ -48,6 +51,25 @@ export const studyRouter = {
     .handler(({ context, input }) =>
       answerCard(context.db, context.session.user.id, input, new Date())
     ),
+  /**
+   * Takes a word out of rounds: paused, already known, or skipped for
+   * today. From a round, its remaining cards for the word go too.
+   */
+  pause: protectedProcedure
+    .input(
+      z.object({
+        reason: z.enum(WORD_PAUSE_REASONS),
+        sessionId: sessionId.optional(),
+        wordId: z.number().int().min(1),
+      })
+    )
+    .handler(({ context, input }) =>
+      pauseWord(context.db, context.session.user.id, input, new Date())
+    ),
+  /** Words taken out of rounds (paused, known, or skipped today). */
+  paused: protectedProcedure.handler(({ context }) =>
+    listPaused(context.db, context.session.user.id, new Date())
+  ),
   /** "Study this word": queue a word to come first among new words. */
   queue: protectedProcedure
     .input(z.object({ wordId: z.number().int().min(1) }))
@@ -102,6 +124,12 @@ export const studyRouter = {
     .handler(({ context, input }) =>
       undoAnswer(context.db, context.session.user.id, input, new Date())
     ),
+  /** Brings a paused word back into rounds, its memory state unchanged. */
+  unpause: protectedProcedure
+    .input(z.object({ wordId: z.number().int().min(1) }))
+    .handler(({ context, input }) =>
+      unpauseWord(context.db, context.session.user.id, input.wordId)
+    ),
   unqueue: protectedProcedure
     .input(z.object({ wordId: z.number().int().min(1) }))
     .handler(({ context, input }) =>
@@ -111,6 +139,11 @@ export const studyRouter = {
   word: protectedProcedure
     .input(z.object({ wordId: z.number().int().min(1) }))
     .handler(({ context, input }) =>
-      wordProgress(context.db, context.session.user.id, input.wordId)
+      wordProgress(
+        context.db,
+        context.session.user.id,
+        input.wordId,
+        new Date()
+      )
     ),
 };

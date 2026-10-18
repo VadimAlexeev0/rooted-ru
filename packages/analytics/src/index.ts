@@ -38,6 +38,8 @@ export interface AnalyticsEvents {
     duration_ms: number;
   };
   word_saved: { saved: boolean };
+  /** Taken out of rounds from word detail or a card. */
+  word_paused: { reason: "paused" | "known" | "today" };
   set_queued: { set: string; queued: number };
 }
 

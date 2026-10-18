@@ -6,6 +6,8 @@ import type { LevelEstimate } from "./level";
 import type { RepeatInSession } from "./review";
 import { deriveStage } from "./stage";
 
+const DAY_MS = 86_400_000;
+
 /** A studied word that may be due. */
 export interface DueWord {
   wordId: string;
@@ -81,6 +83,8 @@ export interface SessionComposition {
   /** Extra in-session repeats allowed on top of `plannedCards`. */
   repeatBudget: number;
   estimatedMinutes: number;
+  /** Every word due now, including those this round has no room for. */
+  dueWaiting: number;
 }
 
 export interface BuiltSession {
@@ -292,17 +296,21 @@ export const buildSession = (input: BuildSessionInput): BuiltSession => {
       due.push({ recall: predictRecall(word.state, now, config), word });
     }
   }
-  const byRecall = (a: (typeof due)[number], b: (typeof due)[number]) =>
-    a.recall - b.recall || a.word.wordId.localeCompare(b.word.wordId);
-  const reviews = due
-    .filter((d) => d.word.state.phase === "review")
-    .toSorted(byRecall);
-  const learning = due
-    .filter((d) => d.word.state.phase !== "review")
-    .toSorted(byRecall);
+  // Lowest predicted recall first, learning words included: a word just
+  // forgotten is as urgent as an overdue review. Words left waiting too
+  // long go first, oldest first, so none waits indefinitely.
+  const waitedSince = now.getTime() - config.session.maxWaitDays * DAY_MS;
+  const waited = (d: (typeof due)[number]) =>
+    d.word.state.due.getTime() <= waitedSince;
+  const byPriority = (a: (typeof due)[number], b: (typeof due)[number]) =>
+    Number(waited(b)) - Number(waited(a)) ||
+    (waited(a) ? a.word.state.due.getTime() - b.word.state.due.getTime() : 0) ||
+    a.recall - b.recall ||
+    a.word.wordId.localeCompare(b.word.wordId);
 
   let variantTurn = 0;
-  const dueCards: Draft[] = [...reviews, ...learning]
+  const dueCards: Draft[] = due
+    .toSorted(byPriority)
     .slice(0, length)
     .map(({ word }) => {
       let prompt: SessionCardPrompt = "check";
@@ -345,6 +353,7 @@ export const buildSession = (input: BuildSessionInput): BuiltSession => {
   return {
     cards,
     composition: {
+      dueWaiting: due.length,
       estimatedMinutes: Math.max(
         1,
         Math.round((plannedCards * config.session.secondsPerCard) / 60)

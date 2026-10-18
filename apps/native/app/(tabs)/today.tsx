@@ -1,6 +1,7 @@
 import { displayName } from "@rooted-ru/client/account/name";
 import { cannotLoad } from "@rooted-ru/client/online";
 import { useFlushOutbox } from "@rooted-ru/client/study/outbox";
+import { backlogLine } from "@rooted-ru/client/study/pause";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, router } from "expo-router";
 import { PressableFeedback, Skeleton } from "heroui-native";
@@ -185,6 +186,7 @@ function Round({ data, goalMet }: { data: TodayData; goalMet: boolean }) {
       </View>
     );
   }
+  const backlog = backlogLine(next);
   let title = "Today’s round";
   if (data.studiedWords === 0) {
     title = "Your first round";
@@ -199,6 +201,11 @@ function Round({ data, goalMet }: { data: TodayData; goalMet: boolean }) {
       />
       <Headwords preview={next.deck.preview} total={next.deck.words} />
       <Mix newWords={next.newWords} reviews={next.reviews + next.learning} />
+      {backlog ? (
+        <Text className="text-muted-foreground font-sans text-[15px] leading-[22px]">
+          {backlog}
+        </Text>
+      ) : null}
       <BigButton
         label={goalMet ? "Another round" : "Start round"}
         onPress={() => startRound()}

@@ -9,6 +9,7 @@ import {
 } from "@rooted-ru/db/schema/content";
 import type { studySession } from "@rooted-ru/db/schema/study";
 import { studySessionCard, userWordState } from "@rooted-ru/db/schema/study";
+import { defaultConfig } from "@rooted-ru/study-engine";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 
@@ -68,6 +69,11 @@ export interface CardWord {
    * Intro card's "Same root as вы́ход (exit), which you know" (spec §6.4).
    */
   knownRelative: { slug: string; lemma: string; gloss: string | null } | null;
+  /**
+   * Forgotten so often that plain repetition isn't working: the card offers
+   * the word's notes and the choice to pause it.
+   */
+  leech: boolean;
 }
 
 export interface SessionView {
@@ -151,7 +157,7 @@ async function cardWords(
   const out: CardWord[] = [];
   for (const part of chunks(wordIds)) {
     // oxlint-disable-next-line no-await-in-loop -- one batch per chunk of ids
-    const [words, senses, examples, relatives] = await db.batch([
+    const [words, senses, examples, relatives, lapses] = await db.batch([
       db
         .select({
           animate: word.animate,
@@ -244,7 +250,21 @@ async function cardWords(
         )
         .where(and(inArray(own.wordId, part), eq(own.review, "approved")))
         .orderBy(desc(userWordState.stability)),
+      db
+        .select({ lapses: userWordState.lapses, wordId: userWordState.wordId })
+        .from(userWordState)
+        .where(
+          and(
+            eq(userWordState.userId, userId),
+            inArray(userWordState.wordId, part)
+          )
+        ),
     ]);
+    const leeches = new Set(
+      lapses
+        .filter((row) => row.lapses >= defaultConfig.leechLapses)
+        .map((row) => row.wordId)
+    );
     for (const row of words) {
       const example = examples.find((e) => e.wordId === row.id);
       const known = relatives.find((r) => r.wordId === row.id);
@@ -256,6 +276,7 @@ async function cardWords(
         knownRelative: known
           ? { gloss: known.gloss, lemma: known.lemma, slug: known.slug }
           : null,
+        leech: leeches.has(row.id),
         // Card-sized; word detail has the full definitions.
         senses: cardSenses(senses.filter((s) => s.wordId === row.id)),
       });

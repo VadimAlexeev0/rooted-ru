@@ -1,5 +1,7 @@
 import type { WordDetail } from "@rooted-ru/client/api";
 import { cannotLoad } from "@rooted-ru/client/online";
+import { leechLine, pausedLine } from "@rooted-ru/client/study/pause";
+import type { PauseReason } from "@rooted-ru/client/study/pause";
 import {
   isStrongRegister,
   registerLabel,
@@ -158,21 +160,120 @@ function Listen({ audio, lemma }: { audio: string | null; lemma: string }) {
   );
 }
 
-/** Where the word stands, and "Study this word" until it's studied. */
-function Progress({ wordId }: { wordId: number }) {
-  const queryClient = useQueryClient();
-  const { data } = useQuery(
-    orpc.study.word.queryOptions({ input: { wordId } })
+type WordState = NonNullable<ReturnType<typeof useWordState>["data"]>;
+
+function useWordState(wordId: number) {
+  return useQuery(orpc.study.word.queryOptions({ input: { wordId } }));
+}
+
+function QuietAction({
+  disabled,
+  label,
+  onPress,
+}: {
+  disabled: boolean;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      className="min-h-11 justify-center active:opacity-60"
+      disabled={disabled}
+      onPress={onPress}
+    >
+      <Text className="text-muted-foreground font-sans-medium text-[15px]">
+        {label}
+      </Text>
+    </Pressable>
   );
+}
+
+/** A paused word says so, with the one way back. */
+function Paused({
+  paused,
+  wordId,
+}: {
+  paused: NonNullable<WordState["paused"]>;
+  wordId: number;
+}) {
+  const queryClient = useQueryClient();
+  const resume = useMutation(
+    orpc.study.unpause.mutationOptions({
+      onSuccess: () =>
+        queryClient.invalidateQueries({ queryKey: orpc.study.key() }),
+    })
+  );
+  return (
+    <View className="bg-card gap-3 rounded-[16px] px-4 py-3.5">
+      <Text className="text-foreground font-sans text-[15px] leading-[21px]">
+        {pausedLine(paused.reason)}
+      </Text>
+      <BigButton
+        isDisabled={resume.isPending}
+        label="Resume"
+        onPress={() => resume.mutate({ wordId })}
+        variant="secondary"
+      />
+    </View>
+  );
+}
+
+/** Pause, "I know this" or skip today, under the stage line. */
+function PauseActions({ data, wordId }: { data: WordState; wordId: number }) {
+  const queryClient = useQueryClient();
+  const pause = useMutation(
+    orpc.study.pause.mutationOptions({
+      onSuccess: (_, input) => {
+        analytics.track("word_paused", { reason: input.reason });
+        return queryClient.invalidateQueries({ queryKey: orpc.study.key() });
+      },
+    })
+  );
+  const act = (reason: PauseReason) => pause.mutate({ reason, wordId });
+  return (
+    <View className="gap-1">
+      {data.leech ? (
+        <Text className="text-muted-foreground font-sans text-[15px] leading-[22px]">
+          {leechLine(data.lapses)}
+        </Text>
+      ) : null}
+      <View className="flex-row flex-wrap gap-x-5">
+        {data.stage === "new" ? (
+          <QuietAction
+            disabled={pause.isPending}
+            label="I already know this"
+            onPress={() => act("known")}
+          />
+        ) : (
+          <>
+            <QuietAction
+              disabled={pause.isPending}
+              label="Pause this word"
+              onPress={() => act("paused")}
+            />
+            <QuietAction
+              disabled={pause.isPending}
+              label="Skip today"
+              onPress={() => act("today")}
+            />
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** The stage line, or "Study this word" until it's studied. */
+function StageLine({ data, wordId }: { data: WordState; wordId: number }) {
+  const queryClient = useQueryClient();
   const onSuccess = () =>
     queryClient.invalidateQueries({ queryKey: orpc.study.key() });
   const queue = useMutation(orpc.study.queue.mutationOptions({ onSuccess }));
   const unqueue = useMutation(
     orpc.study.unqueue.mutationOptions({ onSuccess })
   );
-  if (!data) {
-    return <Skeleton className="h-[52px] w-full rounded-[16px]" />;
-  }
   const busy = queue.isPending || unqueue.isPending;
   if (data.stage === "new") {
     return data.queued ? (
@@ -221,6 +322,23 @@ function Progress({ wordId }: { wordId: number }) {
         size={16}
       />
     </Pressable>
+  );
+}
+
+/** Where the word stands, and what the learner can do about it. */
+function Progress({ wordId }: { wordId: number }) {
+  const { data } = useWordState(wordId);
+  if (!data) {
+    return <Skeleton className="h-[52px] w-full rounded-[16px]" />;
+  }
+  if (data.paused) {
+    return <Paused paused={data.paused} wordId={wordId} />;
+  }
+  return (
+    <View className="gap-2">
+      <StageLine data={data} wordId={wordId} />
+      <PauseActions data={data} wordId={wordId} />
+    </View>
   );
 }
 

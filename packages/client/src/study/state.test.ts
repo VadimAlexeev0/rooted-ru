@@ -34,6 +34,7 @@ const word = (id: number) => ({
   gender: null,
   id,
   knownRelative: null,
+  leech: false,
   lemma: `сло́во${id}`,
   pos: "noun",
   senses: [`meaning ${id}`],
@@ -213,6 +214,36 @@ describe("study state", () => {
     });
     // A corrected answer can't be undone again.
     expect(saved.undo).toBeNull();
+  });
+
+  it("moves past a word set aside, and ends a round left empty", () => {
+    const loaded = run([
+      {
+        session: session([card(1, "recall"), card(2, "recall", 7)]),
+        type: "loaded",
+      },
+      { type: "reveal" },
+    ]);
+    const aside = studyReducer(loaded, {
+      session: session([
+        { ...card(1, "recall"), answered: true },
+        card(2, "recall", 7),
+      ]),
+      type: "setAside",
+    });
+    expect(aside.revealed).toBe(false);
+    expect(currentCard(aside)?.seq).toBe(2);
+    const empty = studyReducer(aside, {
+      session: {
+        ...session([
+          { ...card(1, "recall"), answered: true },
+          { ...card(2, "recall", 7), answered: true },
+        ]),
+        status: "completed",
+      },
+      type: "setAside",
+    });
+    expect(empty.status).toBe("complete");
   });
 
   it("counts intros as new words for the end screen", () => {

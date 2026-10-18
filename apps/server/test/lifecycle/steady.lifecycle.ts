@@ -9,11 +9,11 @@ describe("steady learner over 90 days", () => {
     expect(problems).toEqual([]);
 
     // Studying most days, the backlog stays small. One 20-card round can't
-    // always take every due word, and the riskiest go first, so a stable
-    // word may wait several days.
+    // always take every due word; the riskiest go first, but a word waiting
+    // three days jumps the line, so none waits much longer than that.
     const settled = days.slice(7);
     expect(Math.max(...settled.map((d) => d.overdue))).toBeLessThan(30);
-    expect(Math.max(...settled.map((d) => d.maxOverdueDays))).toBeLessThan(10);
+    expect(Math.max(...settled.map((d) => d.maxOverdueDays))).toBeLessThan(5);
 
     // FSRS aims at 90% recall; a learner whose memory matches its model
     // should land near it on reviews a day or more apart.

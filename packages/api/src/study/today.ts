@@ -64,6 +64,11 @@ export interface TodayView {
     newWords: number;
     estimatedMinutes: number;
     deck: Deck;
+    /**
+     * Every word due now. More than one round holds means a backlog, e.g.
+     * after a break: rounds take the likeliest to be forgotten first.
+     */
+    waiting: number;
   } | null;
   goal: { target: number; done: number };
   streak: number;
@@ -277,6 +282,7 @@ export async function today(
             learning: composition.learning,
             newWords: composition.newWords,
             reviews: composition.reviews,
+            waiting: composition.dueWaiting,
           }
         : null;
   }

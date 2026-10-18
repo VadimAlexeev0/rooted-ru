@@ -21,6 +21,7 @@ import {
 import { BigButton } from "@/components/ui/big-button";
 import { Icon } from "@/components/ui/icon";
 import { Screen } from "@/components/ui/screen";
+import { WordList } from "@/components/word-row";
 import { orpc, timeZone } from "@/utils/orpc";
 
 /** A section on the page's ground: a small label, an optional aside. */
@@ -50,6 +51,19 @@ function Section({
       </View>
       {children}
     </View>
+  );
+}
+
+/** Words the learner took out of rounds; each opens to Resume. */
+function PausedWords() {
+  const { data } = useQuery(orpc.study.paused.queryOptions());
+  if (!data?.length) {
+    return null;
+  }
+  return (
+    <Section aside={String(data.length)} title="Out of rounds">
+      <WordList words={data} />
+    </Section>
   );
 }
 
@@ -173,6 +187,7 @@ export default function Progress() {
           </Text>
         )}
       </Section>
+      <PausedWords />
     </Screen>
   );
 }

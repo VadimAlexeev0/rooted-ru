@@ -69,6 +69,7 @@ export type StudyAction =
     }
   | { type: "advance" }
   | { type: "undone"; seq: number; session: SessionView }
+  | { type: "setAside"; session: SessionView }
   | { type: "expired" }
   | { type: "failed"; error: string; problem: LoadProblem }
   | { type: "restart" };
@@ -303,6 +304,15 @@ export function studyReducer(
         pending: null,
         revealed: false,
         save: "idle",
+        undo: null,
+      };
+    }
+    case "setAside": {
+      // The word left the round: its cards are gone, so is undo on them.
+      return {
+        ...fromSession(state, action.session),
+        feedback: null,
+        revealed: false,
         undo: null,
       };
     }

@@ -93,7 +93,7 @@ describe("buildSession", () => {
     expect(composition.estimatedMinutes).toBe(3);
   });
 
-  it("puts the lowest predicted recall first, then learning checks", () => {
+  it("puts the lowest predicted recall first, learning words included", () => {
     const dueStates: DueWord[] = [
       { state: state({ stability: 30 }), wordId: "strong" },
       { state: state({ phase: "learning", stability: 1 }), wordId: "learning" },
@@ -101,10 +101,57 @@ describe("buildSession", () => {
     ];
     const { cards } = buildSession(input({ candidates: [], dueStates }));
     expect(cards.map((c) => [c.wordId, c.prompt])).toEqual([
+      ["learning", "check"],
       ["weak", "recall"],
       ["strong", "recall"],
-      ["learning", "check"],
     ]);
+  });
+
+  it("puts a word left waiting for days first, however stable", () => {
+    const dueStates: DueWord[] = [
+      { state: state({ stability: 2 }), wordId: "weak" },
+      {
+        state: state({
+          due: new Date(now.getTime() - 5 * DAY_MS),
+          stability: 90,
+        }),
+        wordId: "waiting",
+      },
+      {
+        state: state({
+          due: new Date(now.getTime() - 4 * DAY_MS),
+          stability: 60,
+        }),
+        wordId: "waiting-less",
+      },
+    ];
+    const { cards } = buildSession(input({ candidates: [], dueStates }));
+    expect(cards.map((c) => c.wordId)).toEqual([
+      "waiting",
+      "waiting-less",
+      "weak",
+    ]);
+  });
+
+  it("fills a short round with the learning word over a safer review", () => {
+    const dueStates: DueWord[] = [
+      ...Array.from({ length: 10 }, (_, i) => ({
+        state: state({ stability: 20 + i }),
+        wordId: `review-${i}`,
+      })),
+      {
+        state: state({ phase: "relearning", stability: 0.5 }),
+        wordId: "lapsed",
+      },
+    ];
+    const { cards } = buildSession(
+      input({
+        candidates: [],
+        constraints: { length: "short", recentRecall: null },
+        dueStates,
+      })
+    );
+    expect(cards.map((c) => c.wordId)).toContain("lapsed");
   });
 
   it("rotates review cards through the card types the learner turned on", () => {

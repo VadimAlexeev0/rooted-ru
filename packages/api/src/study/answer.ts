@@ -177,7 +177,10 @@ function toEngineAnswer(
   }
   switch (answer.prompt) {
     case "intro": {
-      return { choice: answer.choice, prompt: "intro" };
+      // An intro back after a missed "I know this" check is for learning:
+      // the claim was tested once this round, so it isn't tested again.
+      const choice = card.source === "repeat" ? "learn" : answer.choice;
+      return { choice, prompt: "intro" };
     }
     case "check": {
       return {

@@ -44,4 +44,4 @@ export {
   type SessionConstraints,
   shouldRepeat,
 } from "./session";
-export { deriveStage, type Stage, stages } from "./stage";
+export { deriveStage, isLeech, type Stage, stages } from "./stage";

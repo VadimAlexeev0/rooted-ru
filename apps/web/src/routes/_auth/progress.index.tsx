@@ -20,6 +20,7 @@ import {
   StageBar,
   StreakCalendar,
 } from "@/components/progress/charts";
+import { WordList } from "@/components/word-row";
 import { orpc, timeZone } from "@/utils/orpc";
 
 export const Route = createFileRoute("/_auth/progress/")({
@@ -49,6 +50,21 @@ function Section({
       </div>
       {children}
     </section>
+  );
+}
+
+/** Words the learner took out of rounds; each opens to Resume. */
+function PausedWords() {
+  const { data } = useQuery(orpc.study.paused.queryOptions());
+  if (!data?.length) {
+    return null;
+  }
+  return (
+    <div className="lg:col-span-2">
+      <Section aside={String(data.length)} title="Out of rounds">
+        <WordList words={data} />
+      </Section>
+    </div>
   );
 }
 
@@ -168,6 +184,7 @@ function Progress() {
             <ForecastBars forecast={data.forecast} />
           </Section>
         </div>
+        <PausedWords />
       </div>
     </AppShell>
   );

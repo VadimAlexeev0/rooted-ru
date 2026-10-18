@@ -30,3 +30,12 @@ export const deriveStage = (
   }
   return "solid";
 };
+
+/**
+ * A leech: a word forgotten so often that plain repetition isn't working.
+ * The app offers extra help and the choice to pause it.
+ */
+export const isLeech = (
+  state: WordState | null | undefined,
+  config: EngineConfig
+): boolean => (state?.lapses ?? 0) >= config.leechLapses;

@@ -1,6 +1,7 @@
 import type { CardWord, StudyCard } from "@rooted-ru/client/api";
 import { PROBLEM_COPY } from "@rooted-ru/client/online";
 import type { LoadProblem } from "@rooted-ru/client/online";
+import { LEECH_HINT } from "@rooted-ru/client/study/pause";
 import { currentCard, progress } from "@rooted-ru/client/study/state";
 import type { StudyState } from "@rooted-ru/client/study/state";
 import {
@@ -32,6 +33,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { SpeakButton } from "@/components/speak-button";
+import { analytics } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { outbox } from "@/lib/outbox";
 import { say } from "@/lib/speech";
@@ -115,10 +117,11 @@ function cardKey(
   const second = key === "2" || key === "arrowright";
   switch (card.prompt) {
     case "intro": {
-      if (first || second) {
+      const know = second && card.source !== "repeat";
+      if (first || know) {
         actions.answer({ choice: first ? "learn" : "know", prompt: "intro" });
       }
-      return first || second;
+      return first || know;
     }
     case "check":
     case "listen": {
@@ -239,6 +242,8 @@ function SelfGraded({
 }) {
   const busy = state.pending !== null;
   const showMeaning = card.prompt === "intro" || state.revealed;
+  // Back after a missed "I know this" check: this time it's for learning.
+  const relearn = card.prompt === "intro" && card.source === "repeat";
   return (
     <>
       <Headword word={word} />
@@ -247,6 +252,7 @@ function SelfGraded({
         {card.prompt === "intro" ? (
           <>
             <Button
+              className={relearn ? "col-span-2" : undefined}
               disabled={busy}
               onClick={() =>
                 actions.answer({ choice: "learn", prompt: "intro" })
@@ -255,16 +261,18 @@ function SelfGraded({
             >
               Learn it
             </Button>
-            <Button
-              disabled={busy}
-              onClick={() =>
-                actions.answer({ choice: "know", prompt: "intro" })
-              }
-              size="xl"
-              variant="outline"
-            >
-              I know this
-            </Button>
+            {relearn ? null : (
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  actions.answer({ choice: "know", prompt: "intro" })
+                }
+                size="xl"
+                variant="outline"
+              >
+                I know this
+              </Button>
+            )}
           </>
         ) : null}
         {card.prompt === "recall" && !state.revealed ? (
@@ -382,6 +390,67 @@ function CardBody({
   return <SelfGraded actions={actions} card={card} state={state} word={word} />;
 }
 
+const QUIET_ACTION =
+  "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-md px-1 py-1.5 text-sm font-medium outline-none focus-visible:ring-2 disabled:opacity-50";
+
+/**
+ * Under the card: "Skip today", and for a word that keeps slipping, once
+ * it's answered or shown, the offer to pause it.
+ */
+function SetAside({
+  actions,
+  card,
+  state,
+  word,
+}: {
+  actions: Actions;
+  card: StudyCard;
+  state: StudyState;
+  word: CardWord;
+}) {
+  const [busy, setBusy] = useState(false);
+  const shown = state.revealed || state.feedback?.seq === card.seq;
+  const leech = word.leech && shown;
+  const setAside = async (reason: "paused" | "today") => {
+    setBusy(true);
+    const done = await actions.setAside(reason);
+    setBusy(false);
+    if (done) {
+      analytics().track("word_paused", { reason });
+    } else {
+      toast("Couldn’t skip that word", {
+        description: "Check your connection and try again.",
+      });
+    }
+  };
+  const disabled = busy || state.pending !== null;
+  return (
+    <div className="flex min-h-10 items-center gap-3 px-2 pt-2">
+      <p className="text-muted-foreground flex-1 text-sm">
+        {leech ? LEECH_HINT : null}
+      </p>
+      {leech ? (
+        <button
+          className={QUIET_ACTION}
+          disabled={disabled}
+          onClick={() => setAside("paused")}
+          type="button"
+        >
+          Pause it
+        </button>
+      ) : null}
+      <button
+        className={QUIET_ACTION}
+        disabled={disabled}
+        onClick={() => setAside("today")}
+        type="button"
+      >
+        Skip today
+      </button>
+    </div>
+  );
+}
+
 /** Undo sits in the top bar for a few seconds after each answer (Z too). */
 function UndoPill({
   fallback,
@@ -457,6 +526,58 @@ function LeaveDialog({ onCancel }: { onCancel: () => void }) {
         </Button>
       </div>
     </dialog>
+  );
+}
+
+/** The card on top of the rest of the deck, and what sits under it. */
+function CardStack({
+  actions,
+  card,
+  remaining,
+  state,
+  word,
+}: {
+  actions: Actions;
+  card: StudyCard;
+  remaining: number;
+  state: StudyState;
+  word: CardWord;
+}) {
+  return (
+    <>
+      <div className="relative mt-4 flex flex-1 flex-col pb-3">
+        {remaining > 1 ? (
+          <>
+            <div
+              aria-hidden
+              className="bg-foreground/[0.06] absolute inset-x-6 bottom-0 h-12 rounded-[30px]"
+            />
+            <div
+              aria-hidden
+              className="bg-foreground/[0.04] absolute inset-x-3 bottom-1.5 h-12 rounded-[30px]"
+            />
+          </>
+        ) : null}
+        <section
+          aria-label="Card"
+          className="bg-card animate-in fade-in zoom-in-95 slide-in-from-bottom-4 relative flex flex-1 flex-col gap-8 rounded-[30px] px-5 pt-6 pb-5 shadow-[0_1px_2px_rgba(28,33,29,0.06),0_12px_32px_rgba(28,33,29,0.08)] duration-300 sm:px-8"
+          key={card.seq}
+        >
+          <div className="flex items-start justify-between">
+            <CardKind prompt={card.prompt} />
+            {card.prompt === "listen" || !audible(card, state) ? null : (
+              <SpeakButton
+                audio={word.audio}
+                className="-mt-2 -mr-2"
+                text={word.lemma}
+              />
+            )}
+          </div>
+          <CardBody actions={actions} card={card} state={state} word={word} />
+        </section>
+      </div>
+      <SetAside actions={actions} card={card} state={state} word={word} />
+    </>
   );
 }
 
@@ -607,37 +728,13 @@ export function StudySession({ sessionId }: { sessionId: string }) {
         <Failed problem={state.problem} retry={actions.restart} />
       ) : null}
       {state.status === "studying" && card && word ? (
-        <div className="relative mt-4 flex flex-1 flex-col pb-3">
-          {total - done > 1 ? (
-            <>
-              <div
-                aria-hidden
-                className="bg-foreground/[0.06] absolute inset-x-6 bottom-0 h-12 rounded-[30px]"
-              />
-              <div
-                aria-hidden
-                className="bg-foreground/[0.04] absolute inset-x-3 bottom-1.5 h-12 rounded-[30px]"
-              />
-            </>
-          ) : null}
-          <section
-            aria-label="Card"
-            className="bg-card animate-in fade-in zoom-in-95 slide-in-from-bottom-4 relative flex flex-1 flex-col gap-8 rounded-[30px] px-5 pt-6 pb-5 shadow-[0_1px_2px_rgba(28,33,29,0.06),0_12px_32px_rgba(28,33,29,0.08)] duration-300 sm:px-8"
-            key={card.seq}
-          >
-            <div className="flex items-start justify-between">
-              <CardKind prompt={card.prompt} />
-              {card.prompt === "listen" || !audible(card, state) ? null : (
-                <SpeakButton
-                  audio={word.audio}
-                  className="-mt-2 -mr-2"
-                  text={word.lemma}
-                />
-              )}
-            </div>
-            <CardBody actions={actions} card={card} state={state} word={word} />
-          </section>
-        </div>
+        <CardStack
+          actions={actions}
+          card={card}
+          remaining={total - done}
+          state={state}
+          word={word}
+        />
       ) : null}
       {leaving ? <LeaveDialog onCancel={() => setLeaving(false)} /> : null}
     </div>

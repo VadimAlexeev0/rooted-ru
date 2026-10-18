@@ -1,6 +1,7 @@
 import type { TodayView } from "@rooted-ru/client/api";
 import { cannotLoad } from "@rooted-ru/client/online";
 import { useFlushOutbox } from "@rooted-ru/client/study/outbox";
+import { backlogLine } from "@rooted-ru/client/study/pause";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
@@ -148,6 +149,7 @@ function Round({ data, goalMet }: { data: TodayView; goalMet: boolean }) {
       </section>
     );
   }
+  const backlog = backlogLine(next);
   let title = "Today’s round";
   if (data.studiedWords === 0) {
     title = "Your first round";
@@ -162,6 +164,9 @@ function Round({ data, goalMet }: { data: TodayView; goalMet: boolean }) {
       />
       <Headwords preview={next.deck.preview} total={next.deck.words} />
       <Mix newWords={next.newWords} reviews={next.reviews + next.learning} />
+      {backlog ? (
+        <p className="text-muted-foreground text-[15px]/[22px]">{backlog}</p>
+      ) : null}
       <Button
         className={ROUND_BUTTON}
         onClick={() => navigate({ search: { id: newRound() }, to: "/study" })}

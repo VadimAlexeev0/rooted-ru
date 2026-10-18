@@ -7,10 +7,12 @@ import { cn } from "@rooted-ru/ui/lib/utils";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ArrowRight, Check, RotateCcw, Volume2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { z } from "zod";
 
 import { useSpeak } from "@/components/speak-button";
 import { ChoiceList } from "@/components/study/choice-list";
 import { analytics } from "@/lib/analytics";
+import { newRound } from "@/lib/round";
 import { canSpeakRussian } from "@/lib/speech";
 import { client } from "@/utils/orpc";
 
@@ -33,6 +35,8 @@ export const Route = createFileRoute("/_auth/alphabet/$lesson")({
     },
     stringify: ({ lesson }) => ({ lesson }),
   },
+  // `first`: the onboarding path, which ends in a first round.
+  validateSearch: z.object({ first: z.boolean().optional() }),
 });
 
 /** Whether this browser can speak Russian; null while finding out. */
@@ -225,6 +229,7 @@ function ReadFace({
 
 function Finished({
   again,
+  first,
   index,
   score,
   total,
@@ -232,9 +237,27 @@ function Finished({
   index: number;
   score: number;
   total: number;
+  first: boolean;
   again: () => void;
 }) {
   const next = ALPHABET[index + 1];
+  const search = first ? { first } : {};
+  let done = (
+    <Button nativeButton={false} render={<Link to="/today" />} size="xl">
+      All 33 letters. Back to Today
+    </Button>
+  );
+  if (first) {
+    done = (
+      <Button
+        nativeButton={false}
+        render={<Link search={{ id: newRound() }} to="/study" />}
+        size="xl"
+      >
+        All 33 letters. Start my first round
+      </Button>
+    );
+  }
   return (
     <div className="grid flex-1 content-center gap-8 text-center">
       <div aria-live="polite" className="grid justify-items-center gap-3">
@@ -256,6 +279,7 @@ function Finished({
             render={
               <Link
                 params={{ lesson: String(index + 2) }}
+                search={search}
                 to="/alphabet/$lesson"
               />
             }
@@ -264,9 +288,7 @@ function Finished({
             Next: {next.title} <ArrowRight />
           </Button>
         ) : (
-          <Button nativeButton={false} render={<Link to="/today" />} size="xl">
-            All 33 letters. Back to Today
-          </Button>
+          done
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           <Button onClick={again} size="lg" variant="secondary">
@@ -274,7 +296,7 @@ function Finished({
           </Button>
           <Button
             nativeButton={false}
-            render={<Link to="/alphabet" />}
+            render={<Link search={search} to="/alphabet" />}
             size="lg"
             variant="ghost"
           >
@@ -289,6 +311,7 @@ function Finished({
 /** One alphabet lesson's listen-and-pick drill (product spec §7.1.1). */
 function Drill() {
   const index = Number(Route.useParams().lesson) - 1;
+  const first = Route.useSearch().first === true;
   const voice = useVoice();
   const { advance, again, done, pick, question, score, state } =
     useAlphabetDrill({
@@ -337,7 +360,7 @@ function Drill() {
         <Button
           aria-label="Close"
           nativeButton={false}
-          render={<Link to="/alphabet" />}
+          render={<Link search={first ? { first } : {}} to="/alphabet" />}
           size="icon"
           variant="ghost"
         >
@@ -364,6 +387,7 @@ function Drill() {
       {done ? (
         <Finished
           again={again}
+          first={first}
           index={index}
           score={score}
           total={state.questions.length}

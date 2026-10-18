@@ -38,6 +38,18 @@ export default function Report() {
     })
   );
   const plain = lemma?.replaceAll("́", "");
+  // A link from outside the app could carry anything here.
+  const id = Number(wordId);
+  if (!(Number.isInteger(id) && id > 0)) {
+    return (
+      <Screen back title="Report a problem">
+        <Text className="text-muted-foreground font-sans text-[17px] leading-[24px]">
+          This link doesn’t point at a word. Open the word and report it from
+          there.
+        </Text>
+      </Screen>
+    );
+  }
   return (
     <Screen back className="gap-[26px]" title="Report a problem">
       <Text className="text-muted-foreground -mt-2 font-sans text-[17px] leading-[24px]">
@@ -85,7 +97,7 @@ export default function Report() {
             report.mutate({
               note: note.trim() || undefined,
               reason,
-              wordId: Number(wordId),
+              wordId: id,
             });
           }
         }}

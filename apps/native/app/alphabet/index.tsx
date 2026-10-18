@@ -81,7 +81,10 @@ export default function Alphabet() {
             label="Practise these letters"
             onPress={() =>
               router.push({
-                params: { lesson: String(index + 1) },
+                params: {
+                  lesson: String(index + 1),
+                  ...(first ? { first } : {}),
+                },
                 pathname: "/alphabet/[lesson]",
               })
             }

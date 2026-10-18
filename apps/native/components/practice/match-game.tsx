@@ -15,7 +15,6 @@ import type {
   PracticeMode,
 } from "@rooted-ru/client/practice/modes";
 import type { RoundResult } from "@rooted-ru/client/practice/use-practice-round";
-import * as Haptics from "expo-haptics";
 import { cn, PressableFeedback } from "heroui-native";
 import { useEffect, useReducer, useState, useEffectEvent } from "react";
 import { Text, View } from "react-native";
@@ -28,6 +27,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { Stressed } from "@/components/stressed";
+import { haptic } from "@/lib/haptics";
 
 import { Finished, ModeHeading, PracticeFrame } from "./practice-shell";
 
@@ -215,11 +215,11 @@ export function MatchGame({
     const next = boardsReducer(state, action);
     dispatch(action);
     if (next.game.wrong && next.game.wrong !== state.game.wrong) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      haptic.warning();
     } else if (next.game.matched.length > state.game.matched.length) {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.firm();
     } else {
-      void Haptics.selectionAsync();
+      haptic.select();
     }
   };
 

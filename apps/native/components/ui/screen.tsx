@@ -4,6 +4,7 @@ import { ChevronLeft } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import type { RefreshControlProps } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import Animated, {
   Extrapolation,
   interpolate,
@@ -30,7 +31,8 @@ export function goBack() {
  * Every screen's frame (the deck redesign): a large title that scrolls with
  * the content and hands over to a compact title in the bar, a round back
  * button on pushed screens, and actions on the right. The bar's ground and
- * hairline fade in once content scrolls under it.
+ * hairline fade in once content scrolls under it. A focused field scrolls
+ * clear of the keyboard.
  */
 export function Screen({
   actions,
@@ -80,7 +82,8 @@ export function Screen({
 
   return (
     <View className="bg-background flex-1">
-      <Animated.ScrollView
+      <KeyboardAwareScrollView
+        bottomOffset={24}
         contentContainerStyle={{
           flexGrow: 1,
           paddingBottom: (inTabs ? 0 : insets.bottom) + 32,
@@ -114,7 +117,7 @@ export function Screen({
           </Animated.View>
         ) : null}
         <View className={cn("gap-7 px-5 pt-5", className)}>{children}</View>
-      </Animated.ScrollView>
+      </KeyboardAwareScrollView>
 
       <View
         className="absolute inset-x-0 top-0"

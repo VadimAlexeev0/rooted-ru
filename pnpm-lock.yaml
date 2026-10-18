@@ -9,25 +9,10 @@ catalogs:
     '@better-auth/expo':
       specifier: 1.7.7
       version: 1.7.7
-    '@cloudflare/vitest-plugin':
-      specifier: ^1.4.0
-      version: 1.4.0
-    '@cloudflare/workers-types':
-      specifier: ^5.20260906.1
-      version: 5.20261010.1
     '@orpc/client':
       specifier: ^1.15.0
       version: 1.15.5
-    '@orpc/openapi':
-      specifier: ^1.15.0
-      version: 1.15.5
-    '@orpc/server':
-      specifier: ^1.15.0
-      version: 1.15.5
     '@orpc/tanstack-query':
-      specifier: ^1.15.0
-      version: 1.15.5
-    '@orpc/zod':
       specifier: ^1.15.0
       version: 1.15.5
     '@tanstack/react-form':
@@ -39,33 +24,15 @@ catalogs:
     '@types/node':
       specifier: ^26.4.1
       version: 26.6.5
-    '@types/react-dom':
-      specifier: ^19.2.7
-      version: 19.3.0
     better-auth:
       specifier: 1.7.7
       version: 1.7.7
-    drizzle-orm:
-      specifier: 1.0.0-rc.4
-      version: 1.0.0-rc.4
-    lucide-react:
-      specifier: ^1.41.0
-      version: 1.55.0
-    next-themes:
-      specifier: ^0.4.6
-      version: 0.4.6
-    sonner:
-      specifier: ^2.0.8
-      version: 2.0.8
     tailwindcss:
       specifier: ^4.3.3
       version: 4.3.3
     varlock:
       specifier: 1.18.0
       version: 1.18.0
-    vitest:
-      specifier: ^4.1.11
-      version: 4.1.11
     zod:
       specifier: ^4.5.4
       version: 4.6.5
@@ -123,9 +90,6 @@ importers:
       '@expo/metro-runtime':
         specifier: ~57.0.15
         version: 57.0.16(@expo/log-box@57.0.4)(expo@57.0.27)(react-dom@19.2.3(react@19.2.3))(react-native@0.86.3(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
-      '@expo/vector-icons':
-        specifier: ^15.0.2
-        version: 15.1.1(expo-font@57.0.4)(react-native@0.86.3(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
       '@gorhom/bottom-sheet':
         specifier: ^5.2.14
         version: 5.2.14(@types/react@19.2.18)(react-native-gesture-handler@2.32.0(react-native@0.86.3(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3))(react-native-reanimated@4.5.1(react-native-worklets@0.10.1(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(react-native@0.86.3(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3))(react-native@0.86.3(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3))(react-native@0.86.3(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
@@ -2174,13 +2138,6 @@ packages:
         optional: true
       react-native-worklets:
         optional: true
-
-  '@expo/vector-icons@15.1.1':
-    resolution: {integrity: sha512-Iu2VkcoI5vygbtYngm7jb4ifxElNVXQYdDrYkT7UCEIiKLeWnQY0wf2ZhHZ+Wro6Sc5TaumpKUOqDRpLi5rkvw==}
-    peerDependencies:
-      expo-font: '>=14.0.4'
-      react: '*'
-      react-native: '*'
 
   '@expo/ws-tunnel@2.0.1':
     resolution: {integrity: sha512-mljsRffbOHzmSimYQbQu9h9NR3alwCCwEEouRGFL4QRTt8dNvsNtKEPa/5jHmtDLDtsh4xXsWKwzjN9BTpeXHQ==}
@@ -10111,12 +10068,6 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
     optional: true
-
-  '@expo/vector-icons@15.1.1(expo-font@57.0.4)(react-native@0.86.3(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)':
-    dependencies:
-      expo-font: 57.0.4(expo@57.0.27)(react-native@0.86.3(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
-      react: 19.2.3
-      react-native: 0.86.3(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3)
 
   '@expo/ws-tunnel@2.0.1(ws@8.22.0)':
     dependencies:

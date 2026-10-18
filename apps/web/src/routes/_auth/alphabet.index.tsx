@@ -98,6 +98,7 @@ function Alphabet() {
               render={
                 <Link
                   params={{ lesson: String(index + 1) }}
+                  search={first ? { first } : {}}
                   to="/alphabet/$lesson"
                 />
               }

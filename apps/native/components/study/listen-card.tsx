@@ -6,6 +6,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { useSpeak } from "@/components/speak-button";
 import { Icon } from "@/components/ui/icon";
+import { useAccentGlow } from "@/lib/glow";
 import { canSpeakRussian } from "@/lib/speech";
 
 import { Headword } from "./word-face";
@@ -21,6 +22,7 @@ export function ListenFace({
   word: CardWord;
   answered: boolean;
 }) {
+  const glow = useAccentGlow();
   const { speak, speaking } = useSpeak(word.lemma, word.audio);
   const [voice, setVoice] = useState<boolean | null>(null);
   useEffect(() => {
@@ -56,7 +58,7 @@ export function ListenFace({
         accessibilityRole="button"
         className="bg-primary size-28 items-center justify-center rounded-full"
         onPress={() => speak()}
-        style={{ boxShadow: "0 10px 28px rgba(31,90,66,0.28)" }}
+        style={{ boxShadow: glow }}
       >
         <Icon
           colorClassName="accent-primary-foreground"

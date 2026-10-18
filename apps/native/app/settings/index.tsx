@@ -15,17 +15,22 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { File, Paths } from "expo-file-system";
 import { router } from "expo-router";
 import * as Sharing from "expo-sharing";
-import { Skeleton, Switch, useToast } from "heroui-native";
+import { Dialog, Skeleton, Switch, useToast } from "heroui-native";
 import { Sparkles, User } from "lucide-react-native";
 import { useState } from "react";
 import { Linking, Text, View } from "react-native";
 
 import { PalettePicker } from "@/components/palette-picker";
+import { BigButton } from "@/components/ui/big-button";
 import { Icon } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list";
 import { Screen } from "@/components/ui/screen";
-import { currentAppearance, setPalette as savePalette } from "@/lib/appearance";
-import type { Palette } from "@/lib/appearance";
+import {
+  analyticsAvailable,
+  analyticsOff,
+  setAnalyticsOn,
+} from "@/lib/analytics";
+import { setPalette as savePalette, useAppearance } from "@/lib/appearance";
 import { authClient } from "@/lib/auth-client";
 import {
   currentReminder,
@@ -127,10 +132,7 @@ function Profile() {
 }
 
 function Appearance() {
-  const [palette, setPalette] = useState<Palette>(
-    () => currentAppearance().palette
-  );
-  const mode = currentAppearance().appearance;
+  const { appearance: mode, palette } = useAppearance();
   return (
     <ListGroup header="Appearance">
       <ListRow
@@ -138,7 +140,6 @@ function Appearance() {
         value={
           <PalettePicker
             onChange={async (next) => {
-              setPalette(next);
               await savePalette(next);
             }}
             value={palette}
@@ -402,50 +403,127 @@ async function shareMyData() {
   });
 }
 
-function AccountActions() {
+const ANALYTICS_LABEL = "Share usage data";
+
+/** Analytics on this device: on by default, off in one switch. */
+function Privacy() {
   const queryClient = useQueryClient();
+  const key = ["analytics-off"];
+  const { data: off } = useQuery({
+    enabled: analyticsAvailable,
+    queryFn: analyticsOff,
+    queryKey: key,
+  });
+  if (!analyticsAvailable || off === undefined) {
+    return null;
+  }
+  const set = async (on: boolean) => {
+    queryClient.setQueryData(key, !on);
+    await setAnalyticsOn(on);
+  };
+  return (
+    <ListGroup footer="Counts which screens get used and catches crashes, so we can fix them. No recordings, and what you type is never included.">
+      <ListRow
+        label={ANALYTICS_LABEL}
+        onPress={() => set(off)}
+        value={
+          <Switch
+            accessibilityLabel={ANALYTICS_LABEL}
+            isSelected={!off}
+            onSelectedChange={set}
+          />
+        }
+      />
+    </ListGroup>
+  );
+}
+
+function SignOutDialog({
+  isOpen,
+  onOpenChange,
+}: {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  return (
+    <Dialog isOpen={isOpen} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay />
+        <Dialog.Content className="gap-2 rounded-[24px] p-6">
+          <Dialog.Title className="font-sans-semibold text-xl">
+            Sign out?
+          </Dialog.Title>
+          <Dialog.Description className="font-sans text-[15px]">
+            Your words and progress stay with your account. Sign in again to
+            pick up where you left off.
+          </Dialog.Description>
+          <View className="mt-4 gap-2">
+            <BigButton
+              label="Stay signed in"
+              onPress={() => onOpenChange(false)}
+            />
+            <BigButton
+              label="Sign out"
+              onPress={async () => {
+                onOpenChange(false);
+                await authClient.signOut();
+                queryClient.clear();
+              }}
+              variant="secondary"
+            />
+          </View>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog>
+  );
+}
+
+function AccountActions() {
   const { data: session } = authClient.useSession();
   const { toast } = useToast();
   const [exporting, setExporting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   if (!session) {
     return null;
   }
   return (
-    <ListGroup>
-      <ListRow
-        label="Sign out"
-        onPress={async () => {
-          await authClient.signOut();
-          queryClient.clear();
-        }}
-        tone="primary"
-      />
-      <ListRow
-        label={exporting ? "Preparing your data…" : "Download my data"}
-        onPress={
-          exporting
-            ? undefined
-            : async () => {
-                setExporting(true);
-                try {
-                  await shareMyData();
-                } catch {
-                  toast.show({
-                    label: "Couldn’t prepare your data. Try again in a moment.",
-                    variant: "danger",
-                  });
+    <>
+      <ListGroup>
+        <ListRow
+          label="Sign out"
+          onPress={() => setLeaving(true)}
+          tone="primary"
+        />
+        <ListRow
+          label={exporting ? "Preparing your data…" : "Download my data"}
+          onPress={
+            exporting
+              ? undefined
+              : async () => {
+                  setExporting(true);
+                  try {
+                    await shareMyData();
+                  } catch {
+                    toast.show({
+                      label:
+                        "Couldn’t prepare your data. Try again in a moment.",
+                      variant: "danger",
+                    });
+                  }
+                  setExporting(false);
                 }
-                setExporting(false);
-              }
-        }
-        tone="primary"
-      />
-      <ListRow
-        label="Delete account"
-        onPress={() => router.push("/settings/delete-account")}
-        tone="danger"
-      />
-    </ListGroup>
+          }
+          tone="primary"
+        />
+        <ListRow
+          label="Delete account"
+          onPress={() => router.push("/settings/delete-account")}
+          tone="danger"
+        />
+      </ListGroup>
+      <SignOutDialog isOpen={leaving} onOpenChange={setLeaving} />
+    </>
   );
 }
 
@@ -489,6 +567,7 @@ export default function Settings() {
       <Schedule />
       <Cards />
       <More />
+      <Privacy />
       <AccountActions />
     </Screen>
   );

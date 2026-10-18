@@ -1,4 +1,6 @@
 import Constants, { ExecutionEnvironment } from "expo-constants";
+import type * as ExpoNotifications from "expo-notifications";
+import type { NotificationResponse } from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
@@ -43,8 +45,54 @@ export function formatTime({ hour, minute }: ReminderTime): string {
   return `${hour}:${String(minute).padStart(2, "0")}`;
 }
 
+/** Reminders are laid out this many days ahead, one notification each. */
+const DAYS_AHEAD = 7;
+/** What a reminder carries, so a tap can open a round. */
+export const REMINDER_DATA = { open: "round" } as const;
+
+interface Stored extends ReminderTime {
+  name?: string;
+}
+
+type Notifications = typeof ExpoNotifications;
+
 /**
- * Asks for permission and schedules one reminder a day. Returns false when
+ * Lays the next week of reminders out as single notifications, so a day
+ * already studied can go quiet: a daily repeating trigger can't skip one.
+ * Today refreshes the week each time it loads.
+ */
+async function layOut(
+  Notifications: Notifications,
+  { hour, minute, name }: Stored,
+  skipToday: boolean
+) {
+  await Notifications.cancelAllScheduledNotificationsAsync();
+  const now = new Date();
+  for (let day = skipToday ? 1 : 0; day < DAYS_AHEAD; day += 1) {
+    const at = new Date(now);
+    at.setDate(now.getDate() + day);
+    at.setHours(hour, minute, 0, 0);
+    if (at <= now) {
+      continue;
+    }
+    // oxlint-disable-next-line no-await-in-loop -- a week of small calls
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        body: "A few minutes keeps your words rooted.",
+        data: REMINDER_DATA,
+        title: name ? `${name}, your round is ready` : "Your round is ready",
+      },
+      trigger: {
+        channelId: CHANNEL,
+        date: at,
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+      },
+    });
+  }
+}
+
+/**
+ * Asks for permission and schedules the daily reminder. Returns false when
  * the learner declines, so the caller can say reminders are off.
  */
 export async function scheduleReminder(
@@ -63,24 +111,76 @@ export async function scheduleReminder(
         name: "Daily reminder",
       });
     }
-    await Notifications.cancelAllScheduledNotificationsAsync();
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        body: "A few minutes keeps your words rooted.",
-        title: name ? `${name}, your round is ready` : "Your round is ready",
-      },
-      trigger: {
-        channelId: CHANNEL,
-        hour: time.hour,
-        minute: time.minute,
-        type: Notifications.SchedulableTriggerInputTypes.DAILY,
-      },
-    });
-    await SecureStore.setItemAsync(KEY, JSON.stringify(time));
+    const stored: Stored = { ...time, name };
+    await layOut(Notifications, stored, false);
+    await SecureStore.setItemAsync(KEY, JSON.stringify(stored));
     return true;
   } catch {
     return false;
   }
+}
+
+export async function currentReminder(): Promise<Stored | null> {
+  try {
+    const stored = await SecureStore.getItemAsync(KEY);
+    return stored ? (JSON.parse(stored) as Stored) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Rolls the week of reminders forward, leaving today quiet once a round is
+ * in. Does nothing when reminders are off or notifications aren't allowed.
+ */
+export async function refreshReminder(studiedToday: boolean): Promise<void> {
+  if (!remindersSupported) {
+    return;
+  }
+  try {
+    const stored = await currentReminder();
+    if (!stored) {
+      return;
+    }
+    const Notifications = await notifications();
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status === "granted") {
+      await layOut(Notifications, stored, studiedToday);
+    }
+  } catch {
+    // The reminders already laid out stay.
+  }
+}
+
+const isReminder = (response: NotificationResponse | null) =>
+  (response?.notification.request.content.data as { open?: unknown } | null)
+    ?.open === REMINDER_DATA.open;
+
+/**
+ * Calls `open` when the learner taps a reminder, including the tap that
+ * launched the app. Returns the unsubscribe, or null where reminders
+ * aren't available.
+ */
+export async function onReminderTap(
+  open: () => void
+): Promise<(() => void) | null> {
+  if (!remindersSupported) {
+    return null;
+  }
+  const Notifications = await notifications();
+  const launched = await Notifications.getLastNotificationResponseAsync();
+  if (isReminder(launched)) {
+    await Notifications.clearLastNotificationResponseAsync();
+    open();
+  }
+  const sub = Notifications.addNotificationResponseReceivedListener(
+    (response) => {
+      if (isReminder(response)) {
+        open();
+      }
+    }
+  );
+  return () => sub.remove();
 }
 
 export async function cancelReminder(): Promise<void> {
@@ -90,14 +190,5 @@ export async function cancelReminder(): Promise<void> {
     await SecureStore.deleteItemAsync(KEY);
   } catch {
     // Nothing was scheduled.
-  }
-}
-
-export async function currentReminder(): Promise<ReminderTime | null> {
-  try {
-    const stored = await SecureStore.getItemAsync(KEY);
-    return stored ? (JSON.parse(stored) as ReminderTime) : null;
-  } catch {
-    return null;
   }
 }

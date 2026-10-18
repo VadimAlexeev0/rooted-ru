@@ -3,7 +3,7 @@ import { cannotLoad } from "@rooted-ru/client/online";
 import { useFlushOutbox } from "@rooted-ru/client/study/outbox";
 import { backlogLine } from "@rooted-ru/client/study/pause";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, router } from "expo-router";
+import { Link, router, useLocalSearchParams } from "expo-router";
 import { PressableFeedback, Skeleton } from "heroui-native";
 import {
   ArrowRight,
@@ -12,7 +12,7 @@ import {
   Shuffle,
   User,
 } from "lucide-react-native";
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { RefreshControl, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
@@ -28,6 +28,7 @@ import { ListGroup, ListRow } from "@/components/ui/list";
 import { Screen } from "@/components/ui/screen";
 import { authClient } from "@/lib/auth-client";
 import { outbox } from "@/lib/outbox";
+import { refreshReminder } from "@/lib/reminders";
 import { startRound } from "@/lib/round";
 import { client, orpc, timeZone } from "@/utils/orpc";
 
@@ -301,6 +302,34 @@ function TodaySkeleton() {
   );
 }
 
+/**
+ * Keeps the week of reminders rolling (quiet today once a round is in),
+ * and opens the round a tapped reminder asked for.
+ */
+function useReminders(data: TodayData | undefined) {
+  const { round } = useLocalSearchParams<{ round?: string }>();
+  const studiedToday = data?.week.at(-1)?.studied === true;
+  const date = data?.date;
+  useEffect(() => {
+    if (date) {
+      void refreshReminder(studiedToday);
+    }
+  }, [date, studiedToday]);
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!(round && data) || opened.current === round) {
+      return;
+    }
+    opened.current = round;
+    router.setParams({ round: undefined });
+    if (data.activeSession) {
+      study(data.activeSession.id);
+    } else if (data.next) {
+      startRound();
+    }
+  }, [round, data]);
+}
+
 /** Today (spec §7.2, deck redesign): the round first, then how memory holds. */
 export default function Today() {
   const today = useQuery(
@@ -313,6 +342,7 @@ export default function Today() {
   }, [queryClient]);
   useFlushOutbox(client, outbox, refresh);
   const { data } = today;
+  useReminders(data);
 
   if (cannotLoad(today)) {
     return (

@@ -29,8 +29,13 @@ describe("lapsed learner over 90 days", () => {
       days.slice(0, 14).reduce((sum, d) => sum + d.newWords, 0) / 14;
     expect(back?.newWords ?? 0).toBeLessThan(earlyNew);
 
-    // Studying daily again, the backlog is gone within two weeks.
+    // Studying daily again, the backlog is gone within two weeks, and after
+    // that no word waits past the scheduler's limit (maxWaitDays, 3) plus
+    // the day until the next round, even when a weekly refit shortens the
+    // learner's intervals and more falls due than a round holds.
+    const backAgain = days.slice(RETURN_DAY, RETURN_DAY + 14);
+    expect(backAgain.some((d) => d.overdue === 0)).toBe(true);
     const cleared = days.slice(RETURN_DAY + 14);
-    expect(Math.max(...cleared.map((d) => d.maxOverdueDays))).toBeLessThan(3);
+    expect(Math.max(...cleared.map((d) => d.maxOverdueDays))).toBeLessThan(4);
   });
 });

@@ -124,6 +124,9 @@ export interface DayContext {
 const CHOICE_GUESS = 0.25;
 
 /** Park–Miller PRNG, so every run deals the same days. */
+/** Runs started in this test file, for session ids unique to each run. */
+let runsInFile = 0;
+
 export function prng(seed: number): () => number {
   let value = (Math.abs(Math.floor(seed)) % 2_147_483_646) + 1;
   return () => {
@@ -447,6 +450,20 @@ export async function runLearner(
     return row?.n ?? 0;
   }
 
+  // Session ids seed each round's Check options, so they come from the
+  // persona and the run's place in the file: a run repeats exactly, and a
+  // control run of the same persona never reuses an id.
+  runsInFile += 1;
+  const runPrefix = (persona.seed * 1000 + runsInFile)
+    .toString(16)
+    .padStart(8, "0");
+  let rounds = 0;
+  const nextSessionId = () => {
+    rounds += 1;
+    const tail = rounds.toString(16).padStart(12, "0");
+    return `${runPrefix.slice(-8)}-0000-4000-8000-${tail}`;
+  };
+
   /** Starts a round, or returns null when there's nothing to study. */
   async function startRound(
     day: number,
@@ -458,7 +475,7 @@ export async function runLearner(
       session = await startSession(
         db,
         userId,
-        { sessionId: crypto.randomUUID(), timeZone },
+        { sessionId: nextSessionId(), timeZone },
         now,
         true
       );

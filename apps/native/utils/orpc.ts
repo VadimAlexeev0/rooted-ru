@@ -8,7 +8,7 @@ import {
 import { fetch as nativeFetch } from "expo/fetch";
 import { AppState, Platform } from "react-native";
 
-import { authClient } from "@/lib/auth-client";
+import { authClient, keepSessionCache } from "@/lib/auth-client";
 
 import { ENV } from "../src/env";
 
@@ -41,12 +41,16 @@ async function expoFetch(request: Request, init?: RequestInit) {
 }
 
 export const { client, orpc } = createApiClient({
-  fetch(request, init) {
-    return expoFetch(request, {
+  async fetch(request, init) {
+    const response = await expoFetch(request, {
       ...init,
       // Better Auth Expo forwards the session cookie manually on native.
       credentials: Platform.OS === "web" ? "include" : "omit",
     });
+    if (Platform.OS !== "web") {
+      await keepSessionCache(response.headers.get("set-cookie"));
+    }
+    return response;
   },
   async headers() {
     if (Platform.OS === "web") {

@@ -1,4 +1,7 @@
+import { ORPCError } from "@orpc/server";
 import type { RouterClient } from "@orpc/server";
+import { user } from "@rooted-ru/db/schema/auth";
+import { eq } from "drizzle-orm";
 
 import { hadPremium, premiumStatus } from "../billing/entitlement";
 import { protectedProcedure, publicProcedure } from "../index";
@@ -33,12 +36,29 @@ export const appRouter = {
   },
   collections: collectionsRouter,
   healthCheck: publicProcedure.handler(() => "OK" as const),
-  me: protectedProcedure.handler(({ context }) => ({
-    email: context.session.user.email,
-    id: context.session.user.id,
-    isAdmin: context.session.user.role === "admin",
-    name: context.session.user.name,
-  })),
+  // From the database, not the session, which may be the cookie cache's
+  // copy: who the learner is now, whether admin, or gone.
+  me: protectedProcedure.handler(async ({ context }) => {
+    const row = await context.db
+      .select({
+        email: user.email,
+        id: user.id,
+        name: user.name,
+        role: user.role,
+      })
+      .from(user)
+      .where(eq(user.id, context.session.user.id))
+      .get();
+    if (!row) {
+      throw new ORPCError("UNAUTHORIZED");
+    }
+    return {
+      email: row.email,
+      id: row.id,
+      isAdmin: row.role === "admin",
+      name: row.name,
+    };
+  }),
   practice: practiceRouter,
   profile: profileRouter,
   progress: progressRouter,

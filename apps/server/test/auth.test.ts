@@ -1,5 +1,7 @@
-import { exports } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+
+import { signUp as newLearner } from "./accounts";
 
 const ORIGIN = "http://localhost:3001";
 const BASE = "http://localhost:3000";
@@ -22,6 +24,13 @@ function sessionCookie(response: Response): string {
     .map((cookie) => cookie.split(";")[0])
     .join("; ");
 }
+
+/** The session token alone, without the session cache cookie. */
+const tokenOnly = (cookie: string) =>
+  cookie
+    .split("; ")
+    .filter((part) => part.includes("session_token"))
+    .join("; ");
 
 describe("server", () => {
   it("answers the health check over oRPC", async () => {
@@ -69,6 +78,32 @@ describe("server", () => {
     expect(await me.json()).toMatchObject({
       json: { email: "learner@example.com" },
     });
+  });
+});
+
+describe("session cache", () => {
+  it("serves signed-in calls from the cache cookie", async () => {
+    const cookie = sessionCookie(await newLearner());
+    expect(cookie).toMatch(/session_data=/u);
+    const response = await post("/rpc/me", {}, cookie);
+    const me = (await response.json()) as { json: { id: string } };
+    await env.DB.prepare("delete from session where user_id = ?")
+      .bind(me.json.id)
+      .run();
+    // The session is gone, but its cached copy holds for up to five minutes.
+    const cached = await post("/rpc/profile/get", {}, cookie);
+    expect(cached.status).toBe(200);
+    const looked = await post("/rpc/profile/get", {}, tokenOnly(cookie));
+    expect(looked.status).toBe(401);
+  });
+
+  it("renews the cache cookie on API calls", async () => {
+    const cookie = tokenOnly(sessionCookie(await newLearner()));
+    const response = await post("/rpc/profile/get", {}, cookie);
+    expect(response.status).toBe(200);
+    expect(response.headers.getSetCookie().join("\n")).toMatch(
+      /session_data=/u
+    );
   });
 });
 

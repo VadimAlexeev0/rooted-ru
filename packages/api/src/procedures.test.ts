@@ -22,6 +22,14 @@ function sessionFor(user: Partial<NonNullable<Context["session"]>["user"]>) {
 
 const adminOnly = adminProcedure.handler(() => "ok");
 
+/** A db whose one user row is this, as the admin check reads it. */
+const dbWithUser = (row: { role: string; banned: boolean }) =>
+  ({
+    select: () => ({
+      from: () => ({ where: () => ({ get: () => Promise.resolve(row) }) }),
+    }),
+  }) as unknown as Database;
+
 describe("procedures", () => {
   it("answers the health check without a session", async () => {
     await expect(
@@ -40,24 +48,37 @@ describe("procedures", () => {
   });
 
   it("forbids admin procedures for non-admins", async () => {
+    // The session may be the cookie cache's stale copy: the database decides.
     const result = call(adminOnly, undefined, {
       context: {
-        db,
+        db: dbWithUser({ banned: false, role: "user" }),
         premiumEnforced: false,
-        session: sessionFor({ role: "user" }),
+        session: sessionFor({ role: "admin" }),
       },
     });
     await expect(result).rejects.toBeInstanceOf(ORPCError);
     await expect(result).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
+  it("forbids admin procedures for banned admins", async () => {
+    await expect(
+      call(adminOnly, undefined, {
+        context: {
+          db: dbWithUser({ banned: true, role: "admin" }),
+          premiumEnforced: false,
+          session: sessionFor({ role: "admin" }),
+        },
+      })
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
   it("allows admin procedures for admins", async () => {
     await expect(
       call(adminOnly, undefined, {
         context: {
-          db,
+          db: dbWithUser({ banned: false, role: "admin" }),
           premiumEnforced: false,
-          session: sessionFor({ role: "admin" }),
+          session: sessionFor({ role: "user" }),
         },
       })
     ).resolves.toBe("ok");

@@ -5,6 +5,7 @@ import {
   sentence,
   sentenceWord,
   word,
+  wordForm,
   wordRoot,
 } from "@rooted-ru/db/schema/content";
 import type { studySession } from "@rooted-ru/db/schema/study";
@@ -30,7 +31,7 @@ const CARD_SENSES = 3;
 export type SessionRow = typeof studySession.$inferSelect;
 export type CardRow = typeof studySessionCard.$inferSelect;
 
-/** A Check option. Only the meaning is sent, so the answer stays hidden. */
+/** A Check or Listen option: the meaning to pick. */
 export interface CardOption {
   gloss: string | null;
 }
@@ -45,6 +46,13 @@ export interface CardView {
   answered: boolean;
   /** Check cards only: the meanings to pick from, in display order. */
   options: CardOption[] | null;
+  /**
+   * Check and Listen cards: the right option, so the device shows the
+   * result the moment one is picked. The server still grades the answer.
+   */
+  correctOption: number | null;
+  /** Type cards: the word's forms, for grading a typed answer on the device. */
+  forms: string[] | null;
 }
 
 /** What a card needs to show its word. */
@@ -111,12 +119,44 @@ export async function glossesFor(
   return new Map(rows.map((row) => [row.id, row.gloss]));
 }
 
+/** Accepted forms per word, for grading Type cards. */
+export async function formsFor(
+  db: Database,
+  wordIds: number[]
+): Promise<Record<number, string[]>> {
+  const parts = await Promise.all(
+    chunks(wordIds).map((part) =>
+      db
+        .select({ form: wordForm.form, wordId: wordForm.wordId })
+        .from(wordForm)
+        .where(inArray(wordForm.wordId, part))
+    )
+  );
+  const out: Record<number, string[]> = {};
+  for (const row of parts.flat()) {
+    (out[row.wordId] ??= []).push(row.form);
+  }
+  return out;
+}
+
+/** The right option's place in a card's options, or null without one. */
+export const correctOptionOf = (
+  options: number[] | null,
+  wordId: number
+): number | null => {
+  const at = options?.indexOf(wordId) ?? -1;
+  return at === -1 ? null : at;
+};
+
 export function cardView(
   card: CardRow,
-  glosses: Map<number, string | null>
+  glosses: Map<number, string | null>,
+  forms: Record<number, string[]> = {}
 ): CardView {
   return {
     answered: card.answeredAt !== null,
+    correctOption: correctOptionOf(card.options, card.wordId),
+    forms: card.prompt === "type" ? (forms[card.wordId] ?? []) : null,
     options:
       card.options?.map((wordId) => ({
         gloss: glosses.get(wordId) ?? null,
@@ -292,12 +332,18 @@ export async function sessionView(
   const cards = await loadCards(db, session.id);
   const optionIds = cards.flatMap((card) => card.options ?? []);
   const wordIds = [...new Set(cards.map((card) => card.wordId))];
-  const [glosses, words] = await Promise.all([
+  const typed = [
+    ...new Set(
+      cards.filter((card) => card.prompt === "type").map((card) => card.wordId)
+    ),
+  ];
+  const [glosses, words, forms] = await Promise.all([
     glossesFor(db, [...new Set(optionIds)]),
     cardWords(db, session.userId, wordIds),
+    typed.length > 0 ? formsFor(db, typed) : Promise.resolve({}),
   ]);
   return {
-    cards: cards.map((card) => cardView(card, glosses)),
+    cards: cards.map((card) => cardView(card, glosses, forms)),
     expiresAt: session.expiresAt,
     id: session.id,
     localDate: session.localDate,

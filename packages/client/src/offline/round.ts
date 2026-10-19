@@ -156,6 +156,12 @@ const pending = (round: LocalRound) =>
     .filter((card) => card.answeredAt === null)
     .toSorted((a, b) => a.sortKey - b.sortKey);
 
+/** The right option's place in a card's options, or null without one. */
+const correctOptionOf = (options: number[] | null, wordId: number) => {
+  const at = options?.indexOf(wordId) ?? -1;
+  return at === -1 ? null : at;
+};
+
 /** The round as the study screen reads it, the same shape as the API's. */
 export function roundView(round: LocalRound, pack: OfflinePack): SessionView {
   const ids = new Set(round.cards.map((card) => card.wordId));
@@ -164,6 +170,8 @@ export function roundView(round: LocalRound, pack: OfflinePack): SessionView {
       .toSorted((a, b) => a.sortKey - b.sortKey)
       .map((card) => ({
         answered: card.answeredAt !== null,
+        correctOption: correctOptionOf(card.options, card.wordId),
+        forms: card.prompt === "type" ? (pack.forms[card.wordId] ?? []) : null,
         options:
           card.options?.map((id) => ({ gloss: pack.glosses[id] ?? null })) ??
           null,

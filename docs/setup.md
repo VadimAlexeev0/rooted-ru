@@ -67,8 +67,10 @@ Then fill it in:
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Leave empty until step 7 |
 | `VITE_POSTHOG_KEY` | Leave empty, or set it in step 6 |
 | `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | Leave empty, or set them in step 6 so a deleted account's analytics go too |
-| `DEEPSEEK_API_KEY` | Your DeepSeek key, for AI runs in `/admin/ai`. Leave empty to keep them off |
-| `AI_REASONING` | Leave empty for `low` thinking. `off` is about 7x cheaper but less accurate |
+| `ANTHROPIC_API_KEY` | Your Anthropic key, for AI runs in `/admin/ai` with the default model. Leave empty to keep them off |
+| `AI_MODEL` | Leave empty for Claude Haiku 5.5 (`claude-haiku-5-5`). `deepseek-flash` uses DeepSeek instead |
+| `DEEPSEEK_API_KEY` | Only when `AI_MODEL` is `deepseek-flash` |
+| `AI_REASONING` | Thinking effort: leave empty for `high`. `off`, `low` and `medium` are cheaper but less accurate |
 | `TTS_PROVIDER` | Leave empty to keep audio off. `google` (AI Studio, `GEMINI_API_KEY`) or `replicate` (`REPLICATE_API_TOKEN`) turns on audio runs in `/admin/ai` |
 | `TTS_MODEL`, `TTS_VOICE`, `TTS_STYLE` | The voice: model id (empty for the provider's default), prebuilt voice (default Kore) and an optional style direction |
 | `GEMINI_API_KEY`, `REPLICATE_API_TOKEN` | Audio provider keys |
@@ -221,7 +223,7 @@ The full checklist is in [release.md](release.md). In short:
 - **Workers Paid plan.** The hourly cron fits active learners' FSRS weights, about a second of CPU per learner, ten per run. The Free plan allows 10 ms of CPU per cron run, so the fit needs Workers Paid ($5 a month, 30 seconds per run). On Free, the run stops at the fit: the prune and the Sunday backup (which run first) still happen, and learners keep the default schedule.
 - **Year-long sessions.** A daily learner is never asked to sign in again, at the cost of a lost phone staying signed in for a year (end it from Settings, Devices).
 - **Breached passwords.** Sign-up, password reset and password change refuse a password known from a data breach. The server sends the first five characters of the password's SHA-1 to Have I Been Pwned and checks the answer itself, so the password never leaves the server. If the service is slow (over 1.5 s) or down, the password is let through rather than blocking sign-up.
-- **Session cache.** API calls read the session from a signed cookie that lasts five minutes, so they don't wait on a session lookup first. Every procedure still checks that the session exists: a read checks alongside its own queries and withholds its answer if the session is gone, adding no wait; a write checks before it runs, adding about one query. A session ended from Devices, by a password reset, by a ban or by deleting the account is refused on its next call, and the app then signs out. Admin procedures read the role in the same query, so a demoted admin loses access at once. Procedures are writes by default; mark one `readProcedure` only if it changes nothing.
+- **Session cache.** API calls read the session from a signed cookie that lasts five minutes, so they don't wait on a session lookup first. Every signed-in procedure still checks that the session exists: a read checks alongside its own queries and withholds its answer if the session is gone, adding no wait; a write checks before it runs, adding about one query. A session ended from Devices, by a password reset, by a ban or by deleting the account is refused on its next call, and the app then signs out. Admin procedures read the role in the same query, so a demoted admin loses access at once. Procedures are writes by default; mark one `readProcedure` only if it's a read. A read may settle state any later read would settle too, such as expiring a round past its day, but never records anything from the caller.
 
 ## Expo Go on your phone
 

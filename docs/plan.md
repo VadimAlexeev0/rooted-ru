@@ -48,11 +48,11 @@ Ultracite options: `linter: oxlint`, agent and hook integration for Claude. `--p
 
 ### What the CLI doesn't do, and how the scaffold thread handles it
 
-1. **Stripe through Better Auth.** Add `@better-auth/stripe` to `packages/auth`. The Stripe webhook is served by the Hono Worker at `/api/auth/stripe/webhook`. Subscription state lives in Better Auth's `subscription` table on D1, and the server checks it in an oRPC `entitledProcedure` middleware. The client never decides entitlement.
+1. **Stripe through Better Auth.** Add `@better-auth/stripe` to `packages/auth`. The Stripe webhook is served by the Hono Worker at `/api/auth/stripe/webhook`. Its hooks write the shared `entitlement` table (with RevenueCat's webhook for native), and the server checks it in `entitledReadProcedure` and `requirePremium`. The client never decides entitlement.
 2. **oxfmt.** Ultracite's oxlint mode should bring oxfmt with it. The scaffold thread confirms that `pnpm check` runs both, and adds oxfmt itself if it doesn't.
 3. **TanStack Start on Cloudflare.** Confirm that the generated web app builds with the Cloudflare Vite plugin and runs SSR on a Worker through Alchemy. Web talks to the API over oRPC. It doesn't use Start server functions for data, so web and native share one API surface.
 4. **Expo talking to Workers.**
-   - The oRPC client base URL comes from `EXPO_PUBLIC_SERVER_URL` through `packages/env`.
+   - The oRPC client base URL comes from `EXPO_PUBLIC_SERVER_URL`, typed by varlock in `apps/native/src/env.ts`.
    - Add `@better-auth/expo`, with the session kept in SecureStore.
    - The app scheme goes in Better Auth `trustedOrigins`.
    - CORS on the Hono Worker is an explicit allow-list from env, never `*`.
@@ -72,23 +72,25 @@ Ultracite options: `linter: oxlint`, agent and hook integration for Claude. `--p
 
 ```
 apps/
-  web/        TanStack Start: learner app + /admin
-  native/     Expo learner app
-  server/     Hono Worker: /rpc (oRPC), /api/auth, webhooks, Workflows, Durable Objects
+  web/        TanStack Start: marketing pages, the learner app (_auth) and /admin
+  native/     Expo learner app (Expo Go)
+  server/     Hono Worker: /rpc (oRPC), /api/auth, webhooks, /audio, the hourly cron, Workflows
 packages/
+  api/           oRPC routers + procedure builders (public / read / protected / entitled read / admin) and the domain logic
+  auth/          Better Auth config (admin, two-factor, expo, stripe plugins), rate limits, emails, guards
+  client/        shared, platform-free client logic: oRPC client factory, study session state and hook, offline, practice, gating
+  analytics/     shared PostHog event names and property types
   study-engine/  pure scheduling + session building (no I/O)
   content/       Russian text helpers: stress marks, ё/е, transliteration, search normalisation, labels
-  db/            Drizzle schema, migrations, query helpers (batched writes, chunked inserts)
-seed/            seed sources, Python build scripts and @rooted-ru/seed (content.json → SQL)
-  api/           oRPC routers + procedures (public / protected / entitled / admin)
-  auth/          Better Auth config (admin, expo, stripe plugins)
-  client/        shared, platform-free client logic: oRPC client factory, query keys, study-session hook
-  analytics/     shared PostHog event names and property types
-  ui/            web components (shadcn)
-  env/           typed env for server, web, native
-  infra/         Alchemy: Workers, D1, R2, Workflows, DOs, domains, secrets
+  db/            Drizzle schema and migrations
+  ui/            web components (shadcn) and the web theme
+  infra/         Alchemy: Workers, D1, R2, Workflows, rate limits, email, domains, env per stage
   config/        shared tsconfig
+seed/            seed sources, Python build scripts and @rooted-ru/seed (content.json → SQL)
+scripts/qa/      hand-run checks against a deployed stage
 ```
+
+Typed env comes from varlock (each app's `.env.schema`) and, for the server, from the Alchemy stack. There is no separate env package. [`architecture.md`](architecture.md) describes how the pieces fit and how to add to them.
 
 `packages/client` keeps web and native from drifting apart. Session state, reveal state, answer submission, retries and analytics live in one place, and web and native render on top of it.
 
@@ -206,15 +208,38 @@ Schema in `packages/db/src/schema/study.ts`; procedures in `packages/api/src/rou
 
 ## 6. Security baseline (applies to every milestone)
 
-- Procedures are `public` (marketing only), `protected`, `entitled`, or `admin`. Nothing that writes or spends money is unauthenticated.
-- AI and TTS calls only run inside admin-triggered Workflows, and their keys are Alchemy secrets.
-- Rate limiting uses Cloudflare's rate-limiting binding, keyed per user and IP, not an in-memory Map.
-- `trustedOrigins` and CORS come from typed env, not `process.env`.
-- No credentials in the repo. The admin bootstrap is a CLI script.
+- **Procedure builders:**
+  - `publicProcedure` is for public pages only.
+  - `readProcedure` is for reads. They may settle state any later read would settle too (a round past its day becomes expired), but never record anything from the caller.
+  - `protectedProcedure` is for writes, and is the default.
+  - `entitledReadProcedure` is for Premium reads.
+  - `adminProcedure` is for `/admin`.
+
+  Nothing that writes or spends money is unauthenticated.
+- **Sessions:** every procedure confirms the session still exists, despite the five-minute cookie cache. Anything that can change mid-session (role, ban, two-factor) is read from the database.
+- **Admin** needs two-factor sign-in (TOTP, with backup codes), checked on our procedures and on Better Auth's admin endpoints.
+- **Passwords:** sign-up, reset and change refuse passwords known from a breach (Have I Been Pwned range search; fails open).
+- **AI and TTS:** calls only run inside admin-triggered Workflows, and their keys are Alchemy secrets.
+- **Rate limits:**
+  - Sign-in, sign-up and reset are counted exactly per IP in D1.
+  - API calls, per learner, and paid runs, per admin, use Cloudflare's rate-limiting binding.
+  - Never an in-memory Map.
+- **Origins:** `trustedOrigins` and CORS come from typed env, not `process.env`. The API also refuses POSTs to `/rpc` from other browser origins.
+- **Web headers:** a nonce or hash CSP, HSTS, `frame-ancestors 'none'`. The API sends `X-Frame-Options: DENY` and a same-site resource policy.
+- **Credentials:** none in the repo. The admin bootstrap is a CLI script.
 
 ## 7. Milestones (one thread each)
 
 Each one ends with `check`, `check-types` and tests green, and a deploy to the `dev` stage.
+
+**Status, 19 Oct 2026:**
+- **Built and live:** P0, M0–M8, M11 and M13; the M9 text pipeline; M10 on the web (Stripe); the in-repo part of M12. Prod was first deployed on 17 Oct 2026.
+- **Waiting:**
+  - M9's full audio run, deferred by Vadim.
+  - M10 on native (RevenueCat, which needs store accounts).
+  - M12's store accounts, builds and review.
+
+  §9 lists what's left before launch.
 
 | # | Milestone | Depends on |
 |---|---|---|
@@ -305,7 +330,7 @@ Code, done in this branch:
 6. **Plan drift fixed.** §8 records the models actually used (Claude Haiku for text, Gemini 3.8 Flash TTS from Google for audio) and the audio cost.
 
 Needs Vadim:
-- **CI:** GitHub refuses to start jobs because the Actions budget is used up. Raise the budget, or make the repo public, so CI runs again.
+- **CI:** settled on 17 Oct 2026: there's no spend on GitHub Actions. Lefthook's pre-push hook runs `check`, `check-types` and `test`, and that is the CI. Deploys and seed loads run from a machine.
 - **Prod accounts:** live Stripe keys, Managed Payments switched on in live mode, the setup script run against live, a real checkout. Prod email sending and the hello@ and support mailboxes.
 - **Legal:** a final read of the terms and the privacy policy.
 - **Audio:** deferred. Paid Gemini TTS for 5,000 headwords plus card sentences is about $5 (17 Oct 2026 prices; they double on 1 Jan 2027). The free tier allows 10 requests a day.

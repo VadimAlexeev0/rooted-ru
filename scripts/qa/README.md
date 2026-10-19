@@ -26,7 +26,10 @@ node scripts/qa/round.mjs ~/.bun/install/cache/playwright-core@1.59.1@@@1 ~/.cac
 | `common-words.mjs <pw> <chrome> <out>` | The public list of common words: all 1,000 rows in the server-rendered HTML, no overflow or console errors on phone and desktop, screenshots. |
 | `adb.sh text \| tap <text> \| shot <file> \| open` | Drives the Android emulator in Expo Go for native checks: screen texts, tap by text or accessibility label, screenshot, open Metro (`PORT`, default 8081) through `adb reverse`. |
 | `native-signin.sh <email> <password>` | From native Today: signs out and back in, then prints the screen, to check that signing in lands on Today. Start Metro without `CI=1`, which turns off its file watching and leaves Expo Go on a stale bundle. |
-| `d1.sh "<sql>"` | One SQL statement on the dev D1. |
+| `d1.sh "<sql>"` | One SQL statement on a stage's D1 (dev, or `STAGE=prod`). Before every deploy: `d1.sh "select status, count(*) from ai_run group by status"`, and don't deploy while a run is going. |
+| `answer-latency.mjs` | Times the study API as a round uses it: a throwaway learner's first round, ten answers, with network and session-lookup baselines. `QA_API` picks the stage. No browser. |
+| `native-onboarding.sh [shots dir]` | Walks native onboarding in Expo Go on the emulator from Welcome to the first round with a throwaway account, a screenshot per step. Start signed out. |
+| `d1-move-export.sh <stage> [database]` | Exports a stage's database for a move to another location (`MOVING` in `alchemy.run.ts`): a full backup, and the rows ordered parents first for the next deploy to import. |
 | `two-factor.mjs <pw> <chrome> <out>` | Dev only. Makes a new account an admin, turns on two-factor sign-in at `/admin`, then signs in again with a code. Saves the account and its key to `<out>/account.json` for native checks. |
 | `totp.mjs <key or otpauth URI>` | Prints the current authenticator code for a two-factor key. |
 | `tts-probe.py` | Gemini TTS free-tier probe: one word every 21 s until the daily limit, saving the clips. Run with the dev env loaded (`set -a && . packages/infra/.env.dev.local && set +a`). |

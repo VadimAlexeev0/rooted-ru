@@ -11,7 +11,7 @@ What's in the repo, and what needs an Expo or store account.
 - `apps/native/eas.json`:
   - `preview`: an internal build, an APK on Android, pointing at the dev API.
   - `production`: store builds against `api.rootedrussian.com`, with build numbers managed remotely and auto-incremented.
-- Account deletion: Settings, then Delete account. Guests are deleted too. Store review needs this.
+- Account deletion: Settings, then Delete account. It deletes the learner's study data and analytics, and cancels a web subscription. Store review needs this.
 
 ## Needs Vadim
 

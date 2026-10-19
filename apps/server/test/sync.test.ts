@@ -434,6 +434,25 @@ describe("what a device sends", () => {
   });
 });
 
+/**
+ * A synced round ends at its local midnight, so a start in the last half
+ * hour before one would cut the round short. Moves it an hour earlier.
+ */
+function clearOfMidnight(start: Date): Date {
+  const [hour, minute] = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    hourCycle: "h23",
+    minute: "2-digit",
+    timeZone: TIME_ZONE,
+  })
+    .format(start)
+    .split(":")
+    .map(Number);
+  return hour === 23 && (minute ?? 0) >= 30
+    ? new Date(start.getTime() - HOUR_MS)
+    : start;
+}
+
 describe("Premium lapsing while offline", () => {
   it("still takes the Type and Listen cards studied while it lasted", async () => {
     const response = await signUp("lapsed");
@@ -448,7 +467,7 @@ describe("Premium lapsing while offline", () => {
       .bind(user.id, TIME_ZONE, Date.now())
       .run();
     // Words the learner has met, then a round of extras from the pack.
-    const start = new Date(Date.now() - 2 * HOUR_MS);
+    const start = clearOfMidnight(new Date(Date.now() - 2 * HOUR_MS));
     const met = await liveRound(user.id, new Date(start.getTime() - DAY_MS));
     const [typeWord, listenWord] = [...met.keys()];
     if (!(typeWord && listenWord)) {

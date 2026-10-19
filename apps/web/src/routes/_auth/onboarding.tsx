@@ -8,7 +8,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   Briefcase,
+  Check,
   ChevronLeft,
+  ChevronRight,
   Clapperboard,
   Clock,
   Heart,
@@ -143,8 +145,9 @@ interface Choice<T extends string | number> {
 const ARROWS = new Set(["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp"]);
 
 /**
- * Big rows as a real radio group; picking one moves on after a beat. Arrow
- * keys only select, as in any radio group; Enter or Space then moves on.
+ * Big rows as a real radio group; picking one moves on after a beat, so each
+ * row ends in a chevron rather than a radio dot. Arrow keys only select, as
+ * in any radio group; Enter or Space then moves on.
  */
 function Choices<T extends string | number>({
   legend,
@@ -169,7 +172,7 @@ function Choices<T extends string | number>({
         return (
           <label
             className={cn(
-              "bg-card animate-in fade-in slide-in-from-bottom-2 fill-mode-both has-focus-visible:ring-ring/50 flex min-h-[60px] cursor-pointer items-center gap-3.5 rounded-[18px] border-2 px-4 py-3 transition-[border-color,scale] duration-300 active:scale-[0.985] has-focus-visible:ring-2",
+              "bg-card animate-in fade-in slide-in-from-bottom-2 fill-mode-both has-focus-visible:ring-ring/50 group flex min-h-[60px] cursor-pointer items-center gap-3.5 rounded-[18px] border-2 px-4 py-3 transition-[border-color,scale] duration-300 active:scale-[0.985] has-focus-visible:ring-2",
               checked
                 ? "border-primary"
                 : "hover:border-foreground/10 border-transparent"
@@ -220,17 +223,14 @@ function Choices<T extends string | number>({
                 </span>
               ) : null}
             </span>
-            <span
-              aria-hidden
-              className={cn(
-                "grid size-[22px] shrink-0 place-items-center rounded-full border-2",
-                checked ? "border-primary" : "border-foreground/15"
-              )}
-            >
-              {checked ? (
-                <span className="bg-primary size-3 rounded-full" />
-              ) : null}
-            </span>
+            {checked ? (
+              <Check aria-hidden className="text-primary size-5 shrink-0" />
+            ) : (
+              <ChevronRight
+                aria-hidden
+                className="text-muted-foreground size-5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+              />
+            )}
           </label>
         );
       })}
@@ -460,8 +460,15 @@ function cyrillicStep({ answers, pick, update }: StepProps): StepView {
       <>
         <Heading
           hint="Russian is written in Cyrillic."
-          title="Can you read Cyrillic?"
+          title="Can you read this?"
         />
+        {/* A word to try, so the answer comes from reading, not guessing. */}
+        <p className="animate-in fade-in fill-mode-both py-2 text-center delay-100 duration-500">
+          <Stressed
+            className="font-headword text-[60px]/[76px] font-normal"
+            text="приве́т"
+          />
+        </p>
         <Choices
           legend="Can you read Cyrillic?"
           onPick={(value) => pick({ cyrillic: value })}
@@ -649,7 +656,9 @@ function pledgeStep({ answers, later, next, update }: StepProps): StepView {
             }}
           />
           <p aria-live="polite" className="text-muted-foreground text-[15px]">
-            {answers.pledged ? "Day 1 starts today." : "Press and hold"}
+            {answers.pledged
+              ? "Day 1 starts today."
+              : "Hold until all seven days fill"}
           </p>
         </div>
       </>

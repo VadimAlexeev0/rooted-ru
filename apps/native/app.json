@@ -57,7 +57,13 @@
         {
           "color": "#1F5A42"
         }
-      ]
+      ],
+      "expo-font",
+      "expo-localization",
+      "expo-secure-store",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

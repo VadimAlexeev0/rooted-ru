@@ -188,7 +188,9 @@ function Screens() {
     <ThemeProvider value={navigationTheme}>
       <StatusBar style={navigationTheme.dark ? "light" : "dark"} />
       <Stack screenOptions={{ headerShadowVisible: false }}>
-        <Stack.Protected guard={signedIn}>
+        {/* Each guard names where it sends a learner it turns away: the
+            stack has no anchor, and Expo Router 58 shows the 404 without. */}
+        <Stack.Protected guard={signedIn} redirectTo="/">
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
             name="study"
@@ -239,7 +241,7 @@ function Screens() {
           />
           <Stack.Screen name="report" options={{ headerShown: false }} />
         </Stack.Protected>
-        <Stack.Protected guard={!signedIn || onboarding}>
+        <Stack.Protected guard={!signedIn || onboarding} redirectTo="/today">
           <Stack.Screen name="index" options={{ headerShown: false }} />
         </Stack.Protected>
         {/* Outside the guards: onboarding signs the learner in at its end,

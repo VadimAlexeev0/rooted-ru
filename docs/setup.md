@@ -219,6 +219,25 @@ The full checklist is in [release.md](release.md). In short:
 - **Workers Paid plan.** The hourly cron fits active learners' FSRS weights, about a second of CPU per learner, ten per run. The Free plan allows 10 ms of CPU per cron run, so the fit needs Workers Paid ($5 a month, 30 seconds per run). On Free, the run stops at the fit: the prune and the Sunday backup (which run first) still happen, and learners keep the default schedule.
 - **Year-long sessions.** A daily learner is never asked to sign in again, at the cost of a lost phone staying signed in for a year (end it from Settings, Devices).
 
+## Expo Go on your phone
+
+The native app runs in Expo Go, pointed at dev. The store's Expo Go runs only the latest Expo SDK (58 now), so the app has to move to each new SDK when Expo Go does.
+
+- Expo supports Node 22.13+, 24.3+ and 26+, never odd-numbered releases like 25. Switch before starting Metro:
+
+  ```bash
+  nvm use 24
+  ```
+
+- `apps/native/.env.local` sets `EXPO_PUBLIC_SERVER_URL=https://dev-api.rootedrussian.com`.
+- Start Metro, then scan its QR code with the phone on the same Wi-Fi:
+
+  ```bash
+  pnpm dev:native
+  ```
+
+- Expo Go on Android can't show the daily reminder; iPhone and store builds can.
+
 ## Backups and restore
 
 Two layers, both on from the first deploy:

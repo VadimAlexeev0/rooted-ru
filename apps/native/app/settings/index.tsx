@@ -512,7 +512,7 @@ async function shareMyData() {
     file.delete();
   }
   file.create();
-  file.write(JSON.stringify(data, null, 2));
+  await file.write(JSON.stringify(data, null, 2));
   await Sharing.shareAsync(file.uri, {
     UTI: "public.json",
     dialogTitle: "Your Rooted Russian data",

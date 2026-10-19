@@ -1,12 +1,13 @@
 import { useForm } from "@tanstack/react-form";
 import { FieldError, Input, Label, TextField, useToast } from "heroui-native";
 import { useRef } from "react";
-import type { TextInput } from "react-native";
+import type { TextInputInstance } from "react-native";
 import { View } from "react-native";
 import { z } from "zod";
 
 import { BigButton } from "@/components/ui/big-button";
 import { authClient } from "@/lib/auth-client";
+import { inputRef } from "@/lib/input-ref";
 import { queryClient } from "@/utils/orpc";
 
 const signInSchema = z.object({
@@ -51,7 +52,7 @@ function getErrorMessage(error: unknown): string | null {
 }
 
 function SignIn() {
-  const passwordInputRef = useRef<TextInput>(null);
+  const passwordInputRef = useRef<TextInputInstance>(null);
   const { toast } = useToast();
 
   const form = useForm({
@@ -132,7 +133,7 @@ function SignIn() {
                       <Label>Password</Label>
                       <Input
                         className="h-12 rounded-[14px]"
-                        ref={passwordInputRef}
+                        ref={inputRef(passwordInputRef)}
                         value={field.state.value}
                         onBlur={field.handleBlur}
                         onChangeText={field.handleChange}

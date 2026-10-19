@@ -1,4 +1,4 @@
-import Constants, { ExecutionEnvironment } from "expo-constants";
+import { isRunningInExpoGo } from "expo";
 import type * as ExpoNotifications from "expo-notifications";
 import type { NotificationResponse } from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
@@ -11,10 +11,10 @@ const KEY = "rootedrussian.reminder";
 
 // Expo Go on Android ships without the notifications module and throws as
 // soon as it loads, so there reminders are simply unavailable. Elsewhere it
-// loads on first use.
+// loads on first use. (Expo Go 58 reports itself as "bare" in
+// expo-constants, so ask expo directly.)
 export const remindersSupported = !(
-  Platform.OS === "android" &&
-  Constants.executionEnvironment === ExecutionEnvironment.StoreClient
+  Platform.OS === "android" && isRunningInExpoGo()
 );
 
 const notifications = () => {

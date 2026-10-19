@@ -229,7 +229,13 @@ The native app runs in Expo Go, pointed at dev. The store's Expo Go runs only th
   nvm use 24
   ```
 
-- `apps/native/.env.local` sets `EXPO_PUBLIC_SERVER_URL=https://dev-api.rootedrussian.com`.
+- `apps/native/.env.local` points the app at dev. Set both URLs: sign-up sends a confirmation link back to the site, and the dev server rejects a link to prod.
+
+  ```bash
+  EXPO_PUBLIC_SERVER_URL=https://dev-api.rootedrussian.com
+  EXPO_PUBLIC_SITE_URL=https://dev.rootedrussian.com
+  ```
+
 - Start Metro, then scan its QR code with the phone on the same Wi-Fi:
 
   ```bash

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+
 import * as Alchemy from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import * as Config from "effect/Config";
@@ -20,8 +22,31 @@ const STAGE_DOMAINS: Record<string, { web: string; api: string }> = {
 // commits seed from. Objects are written by seed/scripts/fetch.py, not here.
 export const SEED_BUCKET = "rooted-ru-seed";
 
+// The databases moved from Eastern North America to Western Europe, next to
+// the learners: from London every query cost about 90 ms, so an answer took
+// 1.3 s. A new location means a new database. For a stage still to move,
+// scripts/qa/d1-move-export.sh <stage> exports the old one's rows. The next
+// deploy makes the new database, migrates it and imports them. Alchemy
+// (2.0.0-beta.80) updates the Worker before the new database is ready, so
+// that deploy fails at the server: deploy again to switch the Worker over,
+// and Alchemy deletes the old database. Drop a stage from MOVING once it has
+// moved (dev moved on 2026-10-19).
+const MOVING = new Set(["prod"]);
+// The stage is only known inside the stack, after the database is declared.
+const stageArg = process.argv.indexOf("--stage");
+const deployStage = stageArg === -1 ? undefined : process.argv[stageArg + 1];
+const moveFile = `.moves/${deployStage}.sql`;
+const moving = deployStage !== undefined && MOVING.has(deployStage);
+if (moving && !existsSync(moveFile)) {
+  throw new Error(
+    `The ${deployStage} database moves on this deploy: run scripts/qa/d1-move-export.sh ${deployStage} first, or its data is lost.`
+  );
+}
+
 export const db = Cloudflare.D1.Database("database", {
+  importFiles: moving ? [moveFile] : undefined,
   migrations: "../../packages/db/src/migrations",
+  primaryLocationHint: "weur",
 });
 
 // Generated word audio (plan M9), one bucket per stage, served by the

@@ -62,3 +62,7 @@ __pycache__
 
 # Local scratch output (test clips, one-off scripts)
 .scratch/
+
+# Rows exported for a database move (scripts/qa/d1-move-export.sh). They
+# hold learner data: never commit them.
+packages/infra/.moves/

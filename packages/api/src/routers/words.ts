@@ -35,7 +35,7 @@ import { z } from "zod";
 import { isCardSentence, notHiddenSentence } from "../ai/applied";
 import { sentenceAudioKey, wordAudioKey } from "../ai/audio";
 import { glossOf } from "../gloss";
-import { protectedProcedure, publicProcedure } from "../index";
+import { protectedProcedure, publicProcedure, readProcedure } from "../index";
 import { listSaved, setSaved, withMarks } from "../study/library";
 import { reportWord } from "../study/reports";
 
@@ -423,7 +423,7 @@ export const wordsRouter = {
     )
     .handler(({ context, input }) => commonWords(context.db, input.limit)),
   /** Word detail: meanings, forms, aspect pair, related words, root family, examples. */
-  get: protectedProcedure
+  get: readProcedure
     .input(z.object({ slug: z.string().min(1).max(100) }))
     .handler(async ({ context, input }) => {
       const found = await getWord(context.db, input.slug);
@@ -451,7 +451,7 @@ export const wordsRouter = {
       setSaved(context.db, context.session.user.id, input.wordId, input.saved)
     ),
   /** The learner's saved words, newest first or least known first. */
-  saved: protectedProcedure
+  saved: readProcedure
     .input(z.object({ sort: z.enum(["recent", "stage"]).default("recent") }))
     .handler(({ context, input }) =>
       listSaved(context.db, context.session.user.id, input.sort)
@@ -460,7 +460,7 @@ export const wordsRouter = {
    * Search by Russian (stress and ё/е ignored, any form), romanised Russian
    * ("privet") or English ("hello").
    */
-  search: protectedProcedure
+  search: readProcedure
     .input(
       z.object({
         limit: z.number().int().min(1).max(50).default(20),

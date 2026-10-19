@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { deleteAccount, exportLearnerData } from "../account";
 import { requirePremium } from "../billing/entitlement";
-import { protectedProcedure } from "../index";
+import { protectedProcedure, readProcedure } from "../index";
 import {
   getProfile,
   onboard,
@@ -43,10 +43,10 @@ export const profileRouter = {
       )
     ),
   /** "Download my data": everything kept about the learner, as JSON. */
-  exportData: protectedProcedure.handler(({ context }) =>
+  exportData: readProcedure.handler(({ context }) =>
     exportLearnerData(context.db, context.session.user.id)
   ),
-  get: protectedProcedure.handler(({ context }) =>
+  get: readProcedure.handler(({ context }) =>
     getProfile(context.db, context.session.user.id)
   ),
   onboard: protectedProcedure
@@ -113,12 +113,12 @@ export const profileRouter = {
 };
 
 export const progressRouter = {
-  get: protectedProcedure
+  get: readProcedure
     .input(z.object({ timeZone }))
     .handler(({ context, input }) =>
       progress(context.db, context.session.user.id, input.timeZone, new Date())
     ),
-  stage: protectedProcedure
+  stage: readProcedure
     .input(
       z.object({
         page: z.number().int().min(0).default(0),

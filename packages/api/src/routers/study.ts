@@ -6,7 +6,7 @@ import {
 import { z } from "zod";
 
 import { hasExtras } from "../billing/entitlement";
-import { protectedProcedure } from "../index";
+import { protectedProcedure, readProcedure } from "../index";
 import { answerCard, undoAnswer } from "../study/answer";
 import { listPaused } from "../study/library";
 import { offlinePack } from "../study/pack";
@@ -93,7 +93,7 @@ export const studyRouter = {
    * The offline pack: a week of due words, new words, cards and options,
    * for building and grading rounds without a connection. Free.
    */
-  pack: protectedProcedure.handler(async ({ context }) => {
+  pack: readProcedure.handler(async ({ context }) => {
     const userId = context.session.user.id;
     const now = new Date();
     return offlinePack(
@@ -119,7 +119,7 @@ export const studyRouter = {
       pauseWord(context.db, context.session.user.id, input, new Date())
     ),
   /** Words taken out of rounds (paused, known, or skipped today). */
-  paused: protectedProcedure.handler(({ context }) =>
+  paused: readProcedure.handler(({ context }) =>
     listPaused(context.db, context.session.user.id, new Date())
   ),
   /** "Study this word": queue a word to come first among new words. */
@@ -129,7 +129,7 @@ export const studyRouter = {
       queueWord(context.db, context.session.user.id, input.wordId)
     ),
   /** A session by id, to resume it. */
-  session: protectedProcedure
+  session: readProcedure
     .input(z.object({ sessionId }))
     .handler(({ context, input }) =>
       getSession(
@@ -171,7 +171,7 @@ export const studyRouter = {
       syncRounds(context.db, context.session.user.id, input, new Date())
     ),
   /** The Today screen: running session or next mix, goal, streak, recall. */
-  today: protectedProcedure
+  today: readProcedure
     .input(z.object({ timeZone }))
     .handler(async ({ context, input }) => {
       const userId = context.session.user.id;
@@ -202,7 +202,7 @@ export const studyRouter = {
       unqueueWord(context.db, context.session.user.id, input.wordId)
     ),
   /** The learner's stage for one word, for word detail. */
-  word: protectedProcedure
+  word: readProcedure
     .input(z.object({ wordId: z.number().int().min(1) }))
     .handler(({ context, input }) =>
       wordProgress(

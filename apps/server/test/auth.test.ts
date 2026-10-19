@@ -82,19 +82,35 @@ describe("server", () => {
 });
 
 describe("session cache", () => {
-  it("serves signed-in calls from the cache cookie", async () => {
+  it("refuses an ended session at once, though its cache lives on", async () => {
     const cookie = sessionCookie(await newLearner());
     expect(cookie).toMatch(/session_data=/u);
     const response = await post("/rpc/me", {}, cookie);
     const me = (await response.json()) as { json: { id: string } };
+    // As Settings, Devices does to another device's session.
     await env.DB.prepare("delete from session where user_id = ?")
       .bind(me.json.id)
       .run();
-    // The session is gone, but its cached copy holds for up to five minutes.
-    const cached = await post("/rpc/profile/get", {}, cookie);
-    expect(cached.status).toBe(200);
-    const looked = await post("/rpc/profile/get", {}, tokenOnly(cookie));
-    expect(looked.status).toBe(401);
+
+    const read = await post("/rpc/profile/get", {}, cookie);
+    expect(read.status).toBe(401);
+    // The cache goes too, so the app's next session check signs out.
+    expect(read.headers.getSetCookie().join("\n")).toMatch(
+      /session_data=; Max-Age=0/u
+    );
+
+    const write = await post(
+      "/rpc/profile/skipOnboarding",
+      { timeZone: "Europe/London" },
+      cookie
+    );
+    expect(write.status).toBe(401);
+    const profile = await env.DB.prepare(
+      "select onboarded_at from learner_profile where user_id = ?"
+    )
+      .bind(me.json.id)
+      .first<{ onboarded_at: number | null }>();
+    expect(profile?.onboarded_at ?? null).toBeNull();
   });
 
   it("renews the cache cookie on API calls", async () => {

@@ -4,7 +4,7 @@ import { user } from "@rooted-ru/db/schema/auth";
 import { eq } from "drizzle-orm";
 
 import { hadPremium, premiumStatus } from "../billing/entitlement";
-import { protectedProcedure, publicProcedure } from "../index";
+import { publicProcedure, readProcedure } from "../index";
 import { adminRouter } from "./admin";
 import { collectionsRouter } from "./collections";
 import { practiceRouter } from "./practice";
@@ -20,7 +20,7 @@ export const appRouter = {
      * Premium for the signed-in learner, whether it is enforced yet, whether
      * this stage sells it on web, and whether a free trial is still open.
      */
-    status: protectedProcedure.handler(async ({ context }) => {
+    status: readProcedure.handler(async ({ context }) => {
       const userId = context.session.user.id;
       const [status, had] = await Promise.all([
         premiumStatus(context.db, userId, new Date()),
@@ -38,7 +38,7 @@ export const appRouter = {
   healthCheck: publicProcedure.handler(() => "OK" as const),
   // From the database, not the session, which may be the cookie cache's
   // copy: who the learner is now, whether admin, or gone.
-  me: protectedProcedure.handler(async ({ context }) => {
+  me: readProcedure.handler(async ({ context }) => {
     const row = await context.db
       .select({
         email: user.email,

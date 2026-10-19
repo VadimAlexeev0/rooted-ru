@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import { entitledProcedure, protectedProcedure } from "../index";
+import {
+  entitledReadProcedure,
+  protectedProcedure,
+  readProcedure,
+} from "../index";
 import { PRACTICE_MODES, practiceModes, practiceRound } from "../practice";
 import { logAlphabet, logPractice } from "../study/practice";
 
@@ -54,11 +58,11 @@ export const practiceRouter = {
       )
     ),
   /** Each mode, and whether the learner has studied enough for it. */
-  modes: protectedProcedure.handler(({ context }) =>
+  modes: readProcedure.handler(({ context }) =>
     practiceModes(context.db, context.session.user.id)
   ),
   /** One round of a mode; empty when there isn't enough material. */
-  round: entitledProcedure
+  round: entitledReadProcedure
     .input(z.object({ mode: z.enum(PRACTICE_MODES) }))
     .handler(({ context, input }) =>
       practiceRound(context.db, context.session.user.id, input.mode)

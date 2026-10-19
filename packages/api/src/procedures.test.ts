@@ -3,7 +3,7 @@ import type { Database } from "@rooted-ru/db";
 import { describe, expect, it } from "vitest";
 
 import type { Context } from "./context";
-import { adminProcedure } from "./index";
+import { adminProcedure, protectedProcedure, readProcedure } from "./index";
 import { appRouter } from "./routers/index";
 
 const db = {} as Database;
@@ -22,13 +22,25 @@ function sessionFor(user: Partial<NonNullable<Context["session"]>["user"]>) {
 
 const adminOnly = adminProcedure.handler(() => "ok");
 
-/** A db whose one user row is this, as the admin check reads it. */
-const dbWithUser = (row: { role: string; banned: boolean }) =>
-  ({
-    select: () => ({
-      from: () => ({ where: () => ({ get: () => Promise.resolve(row) }) }),
-    }),
-  }) as unknown as Database;
+/** A db whose every one-row select finds this row (or none). */
+function dbReturning(row: unknown) {
+  const query = {
+    from: () => query,
+    get: () => Promise.resolve(row),
+    innerJoin: () => query,
+    where: () => query,
+  };
+  return { select: () => query } as unknown as Database;
+}
+
+const dbWithUser = (row: { role: string; banned: boolean }) => dbReturning(row);
+
+/** Context for a learner whose session is still there, or has ended. */
+const learnerContext = (live: boolean) => ({
+  db: dbReturning(live ? { id: "session_1" } : undefined),
+  premiumEnforced: false,
+  session: sessionFor({}),
+});
 
 describe("procedures", () => {
   it("answers the health check without a session", async () => {
@@ -45,6 +57,31 @@ describe("procedures", () => {
         context: { db, premiumEnforced: false, session: null },
       })
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+
+  it("refuses a write on an ended session before it runs", async () => {
+    let ran = false;
+    const write = protectedProcedure.handler(() => {
+      ran = true;
+      return "ok";
+    });
+    await expect(
+      call(write, undefined, { context: learnerContext(false) })
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    expect(ran).toBe(false);
+    await expect(
+      call(write, undefined, { context: learnerContext(true) })
+    ).resolves.toBe("ok");
+  });
+
+  it("withholds a read from an ended session", async () => {
+    const read = readProcedure.handler(() => "data");
+    await expect(
+      call(read, undefined, { context: learnerContext(false) })
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(
+      call(read, undefined, { context: learnerContext(true) })
+    ).resolves.toBe("data");
   });
 
   it("forbids admin procedures for non-admins", async () => {
@@ -87,9 +124,17 @@ describe("procedures", () => {
 
 describe("premium gating", () => {
   it("closes Premium extras when enforced and the learner has none", async () => {
-    // No entitlement rows: the stub db returns nothing.
+    // No entitlement rows: the stub db returns nothing, but the session is
+    // still there.
     const empty = {
-      select: () => ({ from: () => ({ where: () => Promise.resolve([]) }) }),
+      select: () => ({
+        from: () => ({
+          where: () =>
+            Object.assign(Promise.resolve([]), {
+              get: () => Promise.resolve({ id: "session_1" }),
+            }),
+        }),
+      }),
     } as unknown as typeof db;
     await expect(
       call(

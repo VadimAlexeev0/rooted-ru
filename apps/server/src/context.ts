@@ -4,6 +4,7 @@ import type {
   Billing,
   Context as ApiContext,
 } from "@rooted-ru/api/context";
+import { expiredSessionCache } from "@rooted-ru/auth";
 import {
   cancelStripeSubscriptions,
   stripeClient,
@@ -102,6 +103,8 @@ export interface RequestContext {
    * the app asks /get-session.
    */
   cookies: string[];
+  /** Drops the session cache cookie, for a 401 on a cached session. */
+  expiredCache: string;
 }
 
 export async function createContext({
@@ -124,5 +127,6 @@ export async function createContext({
       session,
     },
     cookies: headers.getSetCookie(),
+    expiredCache: expiredSessionCache(auth),
   };
 }

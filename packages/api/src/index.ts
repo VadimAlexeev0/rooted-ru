@@ -1,4 +1,5 @@
 import { ORPCError, os } from "@orpc/server";
+import { TWO_FACTOR_REQUIRED } from "@rooted-ru/auth/guards";
 import { session, user } from "@rooted-ru/db/schema/auth";
 import { and, eq, gt } from "drizzle-orm";
 
@@ -79,14 +80,18 @@ export const readProcedure = publicProcedure.use(async ({ context, next }) => {
 });
 
 /**
- * Admins only. The role and the session come from the database in one
- * query, not from the session, which may be the cookie cache's copy: a
- * demoted or banned admin loses access at once.
+ * Admins only, with two-factor sign-in on. The role and the session come
+ * from the database in one query, not from the session, which may be the
+ * cookie cache's copy: a demoted or banned admin loses access at once.
  */
 export const adminProcedure = publicProcedure.use(async ({ context, next }) => {
   const current = signedIn(context);
   const row = await context.db
-    .select({ banned: user.banned, role: user.role })
+    .select({
+      banned: user.banned,
+      role: user.role,
+      twoFactorEnabled: user.twoFactorEnabled,
+    })
     .from(session)
     .innerJoin(user, eq(user.id, session.userId))
     .where(
@@ -101,6 +106,9 @@ export const adminProcedure = publicProcedure.use(async ({ context, next }) => {
   }
   if (row.role !== "admin" || row.banned) {
     throw new ORPCError("FORBIDDEN");
+  }
+  if (!row.twoFactorEnabled) {
+    throw new ORPCError("FORBIDDEN", { message: TWO_FACTOR_REQUIRED });
   }
   return next({ context: { session: current } });
 });

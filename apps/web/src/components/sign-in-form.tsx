@@ -3,10 +3,12 @@ import { Input } from "@rooted-ru/ui/components/input";
 import { Label } from "@rooted-ru/ui/components/label";
 import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { errorProps, FieldErrors } from "@/components/field-errors";
+import { TwoFactorStep } from "@/components/two-factor-step";
 import { authClient } from "@/lib/auth-client";
 
 export default function SignInForm({
@@ -22,6 +24,17 @@ export default function SignInForm({
   const navigate = useNavigate({
     from: "/",
   });
+  // The password was right and the account has two-factor sign-in on.
+  const [needsCode, setNeedsCode] = useState(false);
+
+  const signedIn = () => {
+    if (next) {
+      navigate({ href: next });
+    } else {
+      navigate({ to: "/today" });
+    }
+    toast.success("Sign in successful");
+  };
 
   const form = useForm({
     defaultValues: {
@@ -38,13 +51,12 @@ export default function SignInForm({
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
           },
-          onSuccess: () => {
-            if (next) {
-              navigate({ href: next });
-            } else {
-              navigate({ to: "/today" });
+          onSuccess: (context) => {
+            if (context.data?.twoFactorRedirect) {
+              setNeedsCode(true);
+              return;
             }
-            toast.success("Sign in successful");
+            signedIn();
           },
         }
       );
@@ -56,6 +68,12 @@ export default function SignInForm({
       }),
     },
   });
+
+  if (needsCode) {
+    return (
+      <TwoFactorStep onBack={() => setNeedsCode(false)} onSignedIn={signedIn} />
+    );
+  }
 
   return (
     <div className="w-full">

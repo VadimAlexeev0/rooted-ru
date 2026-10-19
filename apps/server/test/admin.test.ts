@@ -79,7 +79,9 @@ beforeAll(async () => {
   admin = await signIn();
   learner = await signIn();
   const me = await call<{ id: string }>(admin, "me");
-  await env.DB.prepare("update user set role = 'admin' where id = ?")
+  await env.DB.prepare(
+    "update user set role = 'admin', two_factor_enabled = 1 where id = ?"
+  )
     .bind(me.id)
     .run();
   ({ id: learnerId } = await call<{ id: string }>(learner, "me"));
@@ -102,6 +104,18 @@ describe("admin procedures", () => {
     // The same cookie, whose cached copy still says admin.
     expect(await statusOf(admin, "admin/overview")).toBe(403);
     await setRole("admin");
+    expect(await statusOf(admin, "admin/overview")).toBe(200);
+  });
+
+  it("need two-factor sign-in turned on", async () => {
+    const { id } = await call<{ id: string }>(admin, "me");
+    const setTwoFactor = (on: boolean) =>
+      env.DB.prepare("update user set two_factor_enabled = ? where id = ?")
+        .bind(on ? 1 : 0, id)
+        .run();
+    await setTwoFactor(false);
+    expect(await statusOf(admin, "admin/overview")).toBe(403);
+    await setTwoFactor(true);
     expect(await statusOf(admin, "admin/overview")).toBe(200);
   });
 

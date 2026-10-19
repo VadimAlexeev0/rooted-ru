@@ -1,4 +1,5 @@
 import { call, ORPCError } from "@orpc/server";
+import { TWO_FACTOR_REQUIRED } from "@rooted-ru/auth/guards";
 import type { Database } from "@rooted-ru/db";
 import { describe, expect, it } from "vitest";
 
@@ -33,7 +34,11 @@ function dbReturning(row: unknown) {
   return { select: () => query } as unknown as Database;
 }
 
-const dbWithUser = (row: { role: string; banned: boolean }) => dbReturning(row);
+const dbWithUser = (row: {
+  role: string;
+  banned: boolean;
+  twoFactorEnabled?: boolean;
+}) => dbReturning({ twoFactorEnabled: true, ...row });
 
 /** Context for a learner whose session is still there, or has ended. */
 const learnerContext = (live: boolean) => ({
@@ -107,6 +112,25 @@ describe("procedures", () => {
         },
       })
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("forbids admin procedures until two-factor sign-in is on", async () => {
+    await expect(
+      call(adminOnly, undefined, {
+        context: {
+          db: dbWithUser({
+            banned: false,
+            role: "admin",
+            twoFactorEnabled: false,
+          }),
+          premiumEnforced: false,
+          session: sessionFor({ role: "admin" }),
+        },
+      })
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: TWO_FACTOR_REQUIRED,
+    });
   });
 
   it("allows admin procedures for admins", async () => {

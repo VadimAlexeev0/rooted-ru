@@ -41,8 +41,8 @@ pnpm workspace orchestrated by Turborepo.
 
 - **Migrations only.** Change the schema in `packages/db/src/schema`, run `pnpm db:generate`, commit the generated folder. Alchemy applies migrations on deploy. Never push a schema directly, and never hand-edit generated migrations.
 - **Env goes through varlock.** Each app declares its variables in `.env.schema` and reads them from the generated `src/env.ts` (or `cloudflare:workers` on the server). Don't read `process.env` directly in app code. Secrets stay in local `.env` files and Alchemy secrets.
-- **CORS and trusted origins are an explicit allow-list** from `CORS_ORIGIN` (comma-separated), never `*`.
-- **Authorization lives on the server.** Use `protectedProcedure`, `readProcedure` (only for procedures that change nothing) or `adminProcedure`; the client never decides access.
+- **CORS and trusted origins are an explicit allow-list** from `CORS_ORIGIN` (comma-separated), never `*`. The server also refuses a POST to `/rpc` from any other browser origin.
+- **Authorization lives on the server.** Use `protectedProcedure`, `readProcedure` (only for procedures that change nothing) or `adminProcedure` (which also needs two-factor sign-in on); the client never decides access.
 - **One API surface.** Web and native both talk to the Hono Worker over oRPC. Don't put data access in TanStack Start server functions.
 - **No UI for procedures that don't exist yet.**
 - **Learners only see approved content.** Content queries filter on `review = 'approved'` on the server. The seed never overwrites a row with `edited_at` set.

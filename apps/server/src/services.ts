@@ -1,4 +1,7 @@
-import { createAuth as createConfiguredAuth } from "@rooted-ru/auth";
+import {
+  createAuth as createConfiguredAuth,
+  pwnedPasswords,
+} from "@rooted-ru/auth";
 import type { SendEmail } from "@rooted-ru/auth";
 import { createDb } from "@rooted-ru/db";
 import type { Database } from "@rooted-ru/db";
@@ -51,6 +54,7 @@ function buildAuth(database: Database) {
     background: (promise) => {
       waitUntil(logFailure(promise));
     },
+    checkPassword: pwnedPasswords(),
     sendEmail: mailer() ?? undefined,
   });
 }

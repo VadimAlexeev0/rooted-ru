@@ -75,7 +75,7 @@ export default defineConfig({
     })),
   ],
   test: {
-    setupFiles: ["./test/apply-migrations.ts"],
+    setupFiles: ["./test/apply-migrations.ts", "./test/breach-list.ts"],
     // Each test drives workerd and D1 through many requests; on a busy
     // machine (the pre-push hook beside other work) 5 s is too tight.
     testTimeout: 20_000,

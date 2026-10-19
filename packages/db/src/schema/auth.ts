@@ -18,6 +18,13 @@ export const user = sqliteTable("user", {
   role: text("role"),
   /** The learner's Stripe customer, set at their first checkout. */
   stripeCustomerId: text("stripe_customer_id"),
+  /**
+   * Sign-in asks for an authenticator code (Better Auth's two-factor
+   * plugin). Admin access requires it; learners never turn it on.
+   */
+  twoFactorEnabled: integer("two_factor_enabled", { mode: "boolean" }).default(
+    false
+  ),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" })
     .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
     .$onUpdate(() => new Date())
@@ -98,6 +105,27 @@ export const verification = sqliteTable(
   (table) => [
     index("verification_identifier_idx").on(table.identifier),
     index("verification_expiresAt_idx").on(table.expiresAt),
+  ]
+);
+
+// Better Auth's two-factor plugin: the encrypted authenticator secret and
+// backup codes. Rows stay unverified until the first code is confirmed.
+export const twoFactor = sqliteTable(
+  "two_factor",
+  {
+    backupCodes: text("backup_codes").notNull(),
+    failedVerificationCount: integer("failed_verification_count").default(0),
+    id: text("id").primaryKey(),
+    lockedUntil: integer("locked_until", { mode: "timestamp_ms" }),
+    secret: text("secret").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    verified: integer("verified", { mode: "boolean" }).default(true),
+  },
+  (table) => [
+    index("twoFactor_secret_idx").on(table.secret),
+    index("twoFactor_userId_idx").on(table.userId),
   ]
 );
 

@@ -1,5 +1,8 @@
 import { exports } from "cloudflare:workers";
 
+/** The one password on the test breach list (./breach-list). */
+export const LEAKED_PASSWORD = "leaked-password-123";
+
 /** A fresh email sign-up body: every test learner has a real account. */
 export function newAccount(name = "Learner") {
   return {

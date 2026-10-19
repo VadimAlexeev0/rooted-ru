@@ -89,7 +89,9 @@ beforeAll(async () => {
   admin = await signIn();
   learner = await signIn();
   ({ id: adminId } = await call<{ id: string }>(admin, "me"));
-  await env.DB.prepare("update user set role = 'admin' where id = ?")
+  await env.DB.prepare(
+    "update user set role = 'admin', two_factor_enabled = 1 where id = ?"
+  )
     .bind(adminId)
     .run();
 });

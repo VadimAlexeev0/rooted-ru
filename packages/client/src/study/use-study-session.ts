@@ -13,7 +13,7 @@ import { loadProblem } from "../online";
 import { flushOutbox, isRetryable } from "./outbox";
 import type { Outbox, QueuedAnswer } from "./outbox";
 import { currentCard, initialStudyState, studyReducer } from "./state";
-import type { StudyState } from "./state";
+import type { PendingAnswer, StudyState } from "./state";
 
 /** Undo stays offered for at least this long after an answer (spec §4.4). */
 export const UNDO_MS = 5000;
@@ -158,17 +158,20 @@ export function useStudySession({
     }
   }, [client]);
 
-  const save = useCallback(
-    async (seq: number, attempt: number, answer: CardAnswer) => {
-      const queued: QueuedAnswer = {
-        answer,
-        answeredAt: new Date().toISOString(),
-        attempt,
-        seq,
-        sessionId: liveId.current,
-      };
-      await outbox?.add(queued);
+  // Answers save one at a time, in the order they were given, so the
+  // server always gets the card it expects next. A conflict, an expired
+  // round or a failure drops the ones queued behind it: the round reloads
+  // or stops, and they're asked again.
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const generation = useRef(0);
+
+  const send = useCallback(
+    async (queued: QueuedAnswer) => {
+      const { answer, seq } = queued;
       const settle = () => outbox?.remove(queued);
+      const drop = () => {
+        generation.current += 1;
+      };
       for (let tries = 0; alive.current; tries += 1) {
         try {
           // oxlint-disable-next-line no-await-in-loop -- retries are sequential
@@ -184,6 +187,7 @@ export function useStudySession({
         } catch (error) {
           const reason = conflictReason(error);
           if (reason === "session-expired") {
+            drop();
             // oxlint-disable-next-line no-await-in-loop
             await settle();
             dispatch({ type: "expired" });
@@ -191,6 +195,7 @@ export function useStudySession({
           }
           if (reason) {
             // The server knows better (another tab, a lost response): reload.
+            drop();
             // oxlint-disable-next-line no-await-in-loop
             await settle();
             // oxlint-disable-next-line no-await-in-loop
@@ -198,6 +203,7 @@ export function useStudySession({
             return;
           }
           if (!isRetryable(error)) {
+            drop();
             // oxlint-disable-next-line no-await-in-loop
             await settle();
             dispatch(failure(error));
@@ -212,15 +218,57 @@ export function useStudySession({
     [client, onSaved, outbox, resync]
   );
 
+  const save = useCallback(
+    (entry: PendingAnswer) => {
+      const queued: QueuedAnswer = {
+        ...entry,
+        answeredAt: new Date().toISOString(),
+        sessionId: liveId.current,
+      };
+      // On the device straight away: the screen has moved on already.
+      const kept = outbox?.add(queued);
+      const at = generation.current;
+      const run = async () => {
+        await kept;
+        if (at !== generation.current) {
+          await outbox?.remove(queued);
+          return;
+        }
+        // A screen that closed leaves it in the outbox for next time.
+        if (!alive.current) {
+          return;
+        }
+        try {
+          await send(queued);
+        } catch (error) {
+          // The reload after a conflict failed too.
+          generation.current += 1;
+          if (alive.current) {
+            dispatch(failure(error));
+          }
+        }
+      };
+      const previous = queue.current;
+      queue.current = (async () => {
+        await previous;
+        await run();
+      })();
+    },
+    [outbox, send]
+  );
+
   const answer = useCallback(
     (cardAnswer: CardAnswer) => {
       const before = stateRef.current;
       const next = studyReducer(before, { answer: cardAnswer, type: "submit" });
-      if (!next.pending || next === before) {
+      const entry = next.saving.at(-1);
+      if (next === before || !entry) {
         return;
       }
+      // A second tap before the next render must see this answer.
+      stateRef.current = next;
       dispatch({ answer: cardAnswer, type: "submit" });
-      void save(next.pending.seq, next.pending.attempt, cardAnswer);
+      save(entry);
     },
     [save]
   );
@@ -228,7 +276,11 @@ export function useStudySession({
   /** Undoes the latest answer; false when the server couldn't be reached. */
   const undo = useCallback(async (): Promise<boolean> => {
     const target = stateRef.current.undo;
-    if (!target || stateRef.current.pending) {
+    if (
+      !target ||
+      stateRef.current.pending ||
+      stateRef.current.saving.length > 0
+    ) {
       return true;
     }
     try {
@@ -261,7 +313,11 @@ export function useStudySession({
   const setAside = useCallback(
     async (reason: "paused" | "today"): Promise<boolean> => {
       const card = currentCard(stateRef.current);
-      if (!card || stateRef.current.pending) {
+      if (
+        !card ||
+        stateRef.current.pending ||
+        stateRef.current.saving.length > 0
+      ) {
         return true;
       }
       try {

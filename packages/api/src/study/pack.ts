@@ -1,16 +1,14 @@
 import type { Database } from "@rooted-ru/db";
-import { wordForm } from "@rooted-ru/db/schema/content";
 import type { SESSION_LENGTHS } from "@rooted-ru/db/schema/study";
 import type {
   EngineConfig,
   LevelEstimate,
   WordState,
 } from "@rooted-ru/study-engine";
-import { inArray } from "drizzle-orm";
 
 import { buildOptions, chunks, planInputs } from "./plan";
 import { defaultProfile, loadProfile } from "./state";
-import { cardWords, glossesFor } from "./view";
+import { cardWords, formsFor, glossesFor } from "./view";
 import type { CardWord } from "./view";
 
 // The offline pack (plan step 11): everything a device needs to build and
@@ -73,25 +71,6 @@ async function optionsFor(
         out[wordId] = ids;
       }
     }
-  }
-  return out;
-}
-
-async function formsFor(
-  db: Database,
-  wordIds: number[]
-): Promise<Record<number, string[]>> {
-  const parts = await Promise.all(
-    chunks(wordIds).map((part) =>
-      db
-        .select({ form: wordForm.form, wordId: wordForm.wordId })
-        .from(wordForm)
-        .where(inArray(wordForm.wordId, part))
-    )
-  );
-  const out: Record<number, string[]> = {};
-  for (const row of parts.flat()) {
-    (out[row.wordId] ??= []).push(row.form);
   }
   return out;
 }

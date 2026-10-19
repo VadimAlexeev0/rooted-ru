@@ -17,6 +17,8 @@ const card = (
   wordId = seq
 ): StudyCard => ({
   answered: false,
+  correctOption: null,
+  forms: null,
   options: prompt === "check" ? [{ gloss: "a" }, { gloss: "b" }] : null,
   prompt,
   seq,
@@ -101,7 +103,10 @@ describe("study state", () => {
       },
       { answer: { choice: "learn", prompt: "intro" }, type: "submit" },
     ]);
-    expect(loaded.pending).toMatchObject({ attempt: 0, seq: 1 });
+    // The next card shows while the answer saves.
+    expect(loaded.pending).toBeNull();
+    expect(loaded.saving).toMatchObject([{ attempt: 0, seq: 1 }]);
+    expect(currentCard(loaded)?.seq).toBe(2);
     const repeat = { ...card(4, "check", 1), sortKey: 2.5 };
     const saved = studyReducer(loaded, {
       answer: { choice: "learn", prompt: "intro" },
@@ -112,7 +117,164 @@ describe("study state", () => {
     });
     expect(saved.cards.map((c) => c.seq)).toEqual([1, 2, 4, 3]);
     expect(currentCard(saved)?.seq).toBe(2);
+    expect(saved.saving).toEqual([]);
     expect(saved.undo).toEqual({ at: 0, seq: 1 });
+  });
+
+  it("grades a check on the device, and moves on once it's saved", () => {
+    const checked = run([
+      {
+        session: session([
+          { ...card(1, "check"), correctOption: 0 },
+          card(2, "recall"),
+        ]),
+        type: "loaded",
+      },
+      { answer: { choice: 1, prompt: "check" }, type: "submit" },
+    ]);
+    expect(checked.pending).toBeNull();
+    expect(checked.feedback).toMatchObject({
+      choice: 1,
+      result: { correct: false, correctOption: 0 },
+      seq: 1,
+    });
+    // Its answer could bring the next card, so moving on waits for it.
+    const waiting = studyReducer(checked, { type: "advance" });
+    expect(waiting.feedback?.waiting).toBe(true);
+    expect(currentCard(waiting)?.seq).toBe(1);
+    const saved = studyReducer(waiting, {
+      answer: { choice: 1, prompt: "check" },
+      at: 0,
+      result: result({ correct: false, correctOption: 0, rating: "again" }),
+      seq: 1,
+      type: "saved",
+    });
+    expect(saved.feedback).toBeNull();
+    expect(currentCard(saved)?.seq).toBe(2);
+  });
+
+  it("grades a typed answer on the device", () => {
+    const state = run([
+      {
+        session: session([
+          { ...card(1, "type"), forms: [] },
+          card(2, "recall"),
+        ]),
+        type: "loaded",
+      },
+      { answer: { prompt: "type", typed: "слово1" }, type: "submit" },
+    ]);
+    expect(state.feedback).toMatchObject({
+      result: { typed: "exact" },
+      typed: "слово1",
+    });
+  });
+
+  it("waits for the server where it decides what comes next", () => {
+    const know = run([
+      {
+        session: session([card(1, "intro"), card(2, "recall")]),
+        type: "loaded",
+      },
+      { answer: { choice: "know", prompt: "intro" }, type: "submit" },
+    ]);
+    // "I know this" is checked straight away.
+    expect(know.pending).toMatchObject({ seq: 1 });
+    expect(currentCard(know)?.seq).toBe(1);
+    const last = run([
+      { session: session([card(1, "recall")]), type: "loaded" },
+      { answer: { prompt: "recall", remembered: false }, type: "submit" },
+    ]);
+    // The last card can bring a repeat or the end.
+    expect(last.pending).toMatchObject({ seq: 1 });
+    // A check card without its answer waits too.
+    const blind = run([
+      {
+        session: session([card(1, "check"), card(2, "recall")]),
+        type: "loaded",
+      },
+      { answer: { choice: 0, prompt: "check" }, type: "submit" },
+    ]);
+    expect(blind.feedback).toBeNull();
+    expect(blind.pending).toMatchObject({ seq: 1 });
+  });
+
+  it("lets one answer at a time go ahead of the server", () => {
+    const loaded = run([
+      {
+        session: session([
+          card(1, "recall"),
+          card(2, "recall"),
+          card(3, "recall"),
+        ]),
+        type: "loaded",
+      },
+    ]);
+    const recall = { prompt: "recall", remembered: true } as const;
+    const ahead = run(
+      [
+        { answer: recall, type: "submit" },
+        { answer: recall, type: "submit" },
+      ],
+      loaded
+    );
+    expect(ahead.saving.map((p) => p.seq)).toEqual([1, 2]);
+    expect(ahead.pending).toMatchObject({ seq: 2 });
+    expect(currentCard(ahead)?.seq).toBe(2);
+    const first = studyReducer(ahead, {
+      answer: recall,
+      at: 0,
+      result: result({ rating: "good", seq: 1 }),
+      seq: 1,
+      type: "saved",
+    });
+    // Undo is for the latest answer, once that one's saved.
+    expect(first.undo).toBeNull();
+    expect(currentCard(first)?.seq).toBe(2);
+    const second = studyReducer(first, {
+      answer: recall,
+      at: 1,
+      result: result({ rating: "good", seq: 2 }),
+      seq: 2,
+      type: "saved",
+    });
+    expect(currentCard(second)?.seq).toBe(3);
+    expect(second.undo).toEqual({ at: 1, seq: 2 });
+  });
+
+  it("keeps a revealed card revealed when an earlier answer lands", () => {
+    const state = run([
+      {
+        session: session([
+          card(1, "recall"),
+          card(2, "recall"),
+          card(3, "recall"),
+        ]),
+        type: "loaded",
+      },
+      { answer: { prompt: "recall", remembered: true }, type: "submit" },
+      { type: "reveal" },
+      {
+        answer: { prompt: "recall", remembered: true },
+        at: 0,
+        result: result({ rating: "good" }),
+        seq: 1,
+        type: "saved",
+      },
+    ]);
+    expect(currentCard(state)?.seq).toBe(2);
+    expect(state.revealed).toBe(true);
+  });
+
+  it("drops answers still saving when the round reloads", () => {
+    const cards = [card(1, "recall"), card(2, "recall")];
+    const state = run([
+      { session: session(cards), type: "loaded" },
+      { answer: { prompt: "recall", remembered: true }, type: "submit" },
+      { session: session(cards), type: "loaded" },
+    ]);
+    expect(state.saving).toEqual([]);
+    expect(currentCard(state)?.seq).toBe(1);
   });
 
   it("holds check feedback until the learner moves on", () => {
@@ -204,7 +366,7 @@ describe("study state", () => {
       answer: { prompt: "recall", remembered: true },
       type: "submit",
     });
-    expect(resubmitted.pending).toMatchObject({ attempt: 1, seq: 1 });
+    expect(resubmitted.saving).toMatchObject([{ attempt: 1, seq: 1 }]);
     const saved = studyReducer(resubmitted, {
       answer: { prompt: "recall", remembered: true },
       at: 0,

@@ -19,9 +19,11 @@ wrangler="$root/seed/node_modules/.bin/wrangler"
 # The stage's one database, by name prefix (the seed tools do the same).
 database=${2:-}
 [ -n "$database" ] || database=$("$wrangler" d1 list --json 2>/dev/null | python3 -c "
-import json, sys
+import json, re, sys
 text = sys.stdin.read()
-names = [d['name'] for d in json.loads(text[text.find('['):])
+# The array starts a line; a notice before it can hold a '['.
+start = re.search(r'^\[', text, re.M)
+names = [d['name'] for d in json.loads(text[start.start() if start else 0:])
          if d['name'].startswith('rooted-ru-database-$stage-')]
 if len(names) != 1:
     sys.exit(f'expected one $stage database, found {names}')

@@ -29,7 +29,7 @@ import type {
   Stage,
   WordState,
 } from "@rooted-ru/study-engine";
-import { and, asc, eq, gt, isNull, max, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import {
@@ -209,13 +209,20 @@ function toEngineAnswer(
   }
 }
 
-/** The engine's view of an answer, grading a typed one first. */
-async function gradeAnswer(db: Database, card: CardRow, answer: CardAnswer) {
-  const typed =
-    answer.prompt === "type" && card.prompt === "type"
-      ? await gradeTypedAnswer(db, card, answer.typed)
-      : null;
-  return { engineAnswer: toEngineAnswer(card, answer, typed), typed };
+/** How a typed answer compares to the card's word, for a Type card. */
+function typedResult(
+  card: CardRow,
+  answer: CardAnswer,
+  target: { lemma: string } | undefined,
+  forms: string[]
+): TypedResult | null {
+  if (answer.prompt !== "type" || card.prompt !== "type") {
+    return null;
+  }
+  if (!target) {
+    throw notFound();
+  }
+  return gradeTyped(answer.typed, target.lemma, forms);
 }
 
 /** Where a repeat shown after `afterCards` more cards sorts. */
@@ -294,6 +301,17 @@ async function replayAnswer(
   };
 }
 
+const sessionQuery = (db: Database, sessionId: string) =>
+  db.select().from(studySession).where(eq(studySession.id, sessionId)).limit(1);
+
+/** The round, when it's this learner's. */
+function ownRound(row: SessionRow | undefined, userId: string): SessionRow {
+  if (!row || row.userId !== userId) {
+    throw notFound();
+  }
+  return row;
+}
+
 async function loadAnswerContext(
   db: Database,
   userId: string,
@@ -301,12 +319,11 @@ async function loadAnswerContext(
   seq: number,
   now: Date
 ) {
-  const session = await settleExpiry(
-    db,
-    await findSession(db, userId, sessionId),
-    now
-  );
-  const cards = await loadCards(db, sessionId);
+  const [[row], cards] = await db.batch([
+    sessionQuery(db, sessionId),
+    loadCards(db, sessionId),
+  ]);
+  const session = await settleExpiry(db, ownRound(row, userId), now);
   const card = cards.find((c) => c.seq === seq);
   if (!card) {
     throw notFound();
@@ -314,17 +331,93 @@ async function loadAnswerContext(
   return { card, cards, session };
 }
 
+/**
+ * Everything an answer reads, in one round trip: the round and its cards,
+ * this card's log, the profile, and the card's word with the learner's
+ * state for it.
+ */
+async function readAnswer(
+  db: Database,
+  userId: string,
+  input: AnswerInput,
+  now: Date
+) {
+  const cardWord = db
+    .select({ wordId: studySessionCard.wordId })
+    .from(studySessionCard)
+    .where(
+      and(
+        eq(studySessionCard.sessionId, input.sessionId),
+        eq(studySessionCard.seq, input.seq)
+      )
+    );
+  const [[row], cards, logs, [profile], [stateRow], [target], forms] =
+    await db.batch([
+      sessionQuery(db, input.sessionId),
+      loadCards(db, input.sessionId),
+      db
+        .select({ attempt: reviewLog.attempt, kind: reviewLog.kind })
+        .from(reviewLog)
+        .where(
+          and(
+            eq(reviewLog.sessionId, input.sessionId),
+            eq(reviewLog.seq, input.seq)
+          )
+        ),
+      db
+        .select()
+        .from(learnerProfile)
+        .where(eq(learnerProfile.userId, userId))
+        .limit(1),
+      db
+        .select()
+        .from(userWordState)
+        .where(
+          and(
+            eq(userWordState.userId, userId),
+            inArray(userWordState.wordId, cardWord)
+          )
+        )
+        .limit(1),
+      db
+        .select({ frequencyRank: word.frequencyRank, lemma: word.lemma })
+        .from(word)
+        .where(inArray(word.id, cardWord))
+        .limit(1),
+      db
+        .select({ form: wordForm.form })
+        .from(wordForm)
+        .where(inArray(wordForm.wordId, cardWord)),
+    ]);
+  const session = await settleExpiry(db, ownRound(row, userId), now);
+  const card = cards.find((c) => c.seq === input.seq);
+  if (!card) {
+    throw notFound();
+  }
+  return {
+    card,
+    cards,
+    forms: forms.map((f) => f.form),
+    logs,
+    profile: profile ?? defaultProfile(userId),
+    session,
+    stateRow,
+    target,
+  };
+}
+
 type NewCard = typeof studySessionCard.$inferInsert;
 
 /** Refuses answers the session can't take; returns the cards still to come. */
-async function assertAnswerable(
-  db: Database,
+function assertAnswerable(
   session: SessionRow,
   card: CardRow,
   cards: CardRow[],
   attempt: number,
-  now: Date
-): Promise<CardRow[]> {
+  now: Date,
+  /** Whether this card's first answer was undone. */
+  undone: boolean
+): CardRow[] {
   // A late answer counts at its own time, so one given before midnight
   // still lands in a round that has since expired.
   if (session.status === "expired" && session.expiresAt <= now) {
@@ -336,18 +429,7 @@ async function assertAnswerable(
   if (card.answeredAt) {
     throw conflict("already-answered");
   }
-  const [undo] = await db
-    .select({ id: reviewLog.id })
-    .from(reviewLog)
-    .where(
-      and(
-        eq(reviewLog.sessionId, session.id),
-        eq(reviewLog.seq, card.seq),
-        eq(reviewLog.kind, "undo")
-      )
-    )
-    .limit(1);
-  const expected = undo ? 1 : 0;
+  const expected = undone ? 1 : 0;
   if (attempt !== expected) {
     throw badRequest(`expected attempt ${expected}`);
   }
@@ -363,6 +445,7 @@ async function planRepeat(
   db: Database,
   session: SessionRow,
   card: CardRow,
+  cards: CardRow[],
   upcoming: CardRow[],
   repeat: RepeatInSession | null
 ): Promise<NewCard | null> {
@@ -371,11 +454,7 @@ async function planRepeat(
   ) {
     return null;
   }
-  const [last] = await db
-    .select({ maxSeq: max(studySessionCard.seq) })
-    .from(studySessionCard)
-    .where(eq(studySessionCard.sessionId, session.id));
-  const seq = (last?.maxSeq ?? 0) + 1;
+  const seq = Math.max(...cards.map((c) => c.seq)) + 1;
   const key = `${session.id}:${seq}`;
   const options =
     repeat.prompt === "check"
@@ -624,52 +703,35 @@ export async function answerCard(
     new Date(0),
     maxLagMs
   );
-  const { card, cards, session } = await loadAnswerContext(
-    db,
-    userId,
-    input.sessionId,
-    input.seq,
-    requested
-  );
+  const read = await readAnswer(db, userId, input, requested);
+  const { card, cards, profile, session, stateRow, target } = read;
   const now = answerTime(
     requested,
     serverNow,
     latestIn(session, cards),
     maxLagMs
   );
-  const replay = await replayAnswer(db, session, card, input.attempt);
-  if (replay) {
-    return replay;
+  // A retried submit: the saved result, not a second answer.
+  if (
+    read.logs.some((l) => l.kind === "answer" && l.attempt === input.attempt)
+  ) {
+    const replay = await replayAnswer(db, session, card, input.attempt);
+    if (replay) {
+      return replay;
+    }
   }
-  const upcoming = await assertAnswerable(
-    db,
+  const upcoming = assertAnswerable(
     session,
     card,
     cards,
     input.attempt,
-    now
+    now,
+    read.logs.some((l) => l.kind === "undo")
   );
 
-  const { engineAnswer, typed } = await gradeAnswer(db, card, input.answer);
-  const profile = (await loadProfile(db, userId)) ?? defaultProfile(userId);
+  const typed = typedResult(card, input.answer, target, read.forms);
+  const engineAnswer = toEngineAnswer(card, input.answer, typed);
   const config = configFor(profile);
-  const [[stateRow], [target]] = await db.batch([
-    db
-      .select()
-      .from(userWordState)
-      .where(
-        and(
-          eq(userWordState.userId, userId),
-          eq(userWordState.wordId, card.wordId)
-        )
-      )
-      .limit(1),
-    db
-      .select({ frequencyRank: word.frequencyRank })
-      .from(word)
-      .where(eq(word.id, card.wordId))
-      .limit(1),
-  ]);
   const before = stateRow ? toWordState(stateRow) : null;
   const { late, result } = review(before, engineAnswer, now, config);
   // Level estimate: only first meetings with a word carry a signal.
@@ -681,7 +743,14 @@ export async function answerCard(
   const levelBefore = levelOf(profile, config);
   const added = givenRepeats
     ? null
-    : await planRepeat(db, session, card, upcoming, result.repeatInSession);
+    : await planRepeat(
+        db,
+        session,
+        card,
+        cards,
+        upcoming,
+        result.repeatInSession
+      );
   const plan: AnswerPlan = {
     added,
     before,

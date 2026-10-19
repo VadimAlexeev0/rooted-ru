@@ -579,7 +579,8 @@ function SetAside({
       });
     }
   };
-  const disabled = busy || state.pending !== null;
+  // Setting a word aside reloads the round, so earlier answers land first.
+  const disabled = busy || state.saving.length > 0;
   return (
     <View className="flex-row items-center gap-2 px-5">
       <Text className="text-muted-foreground flex-1 font-sans text-[14px]">
@@ -627,6 +628,60 @@ function useRound(sessionId: string, zone: string, offline: boolean) {
     sessionId,
     timeZone: zone,
   });
+}
+
+/**
+ * Feedback: a haptic for the result, then it moves on by itself, unless a
+ * typed answer wasn't exact and the learner should look at the word. A
+ * screen reader hears the result and moves on with Continue.
+ */
+function useFeedback(
+  state: StudyState,
+  card: StudyCard | null,
+  word: CardWord | undefined,
+  advance: () => void,
+  screenReader: boolean
+) {
+  const spoken = useRef({ card, word });
+  useLayoutEffect(() => {
+    spoken.current = { card, word };
+  });
+  // By value: the server's copy of a result graded here replaces it, and
+  // that mustn't buzz again or restart the timer.
+  const feedbackSeq = state.feedback?.seq ?? null;
+  const correct = state.feedback?.result.correct ?? null;
+  const correctOption = state.feedback?.result.correctOption ?? null;
+  const typed = state.feedback?.result.typed ?? null;
+  useEffect(() => {
+    if (feedbackSeq === null) {
+      return;
+    }
+    const wrong = correct === false || (typed !== null && typed !== "exact");
+    if (wrong) {
+      haptic.warning();
+    } else {
+      haptic.success();
+    }
+    const { card: c, word: w } = spoken.current;
+    if (screenReader && c && w) {
+      AccessibilityInfo.announceForAccessibility(
+        feedbackLine(
+          { correct, correctOption, typed },
+          c.options ?? [],
+          w.lemma
+        )
+      );
+      return;
+    }
+    if (typed && typed !== "exact") {
+      return;
+    }
+    const timer = setTimeout(
+      advance,
+      wrong ? FEEDBACK_WRONG_MS : FEEDBACK_RIGHT_MS
+    );
+    return () => clearTimeout(timer);
+  }, [feedbackSeq, correct, correctOption, typed, advance, screenReader]);
 }
 
 /** A full-screen study session: no tab bar, one close button. */
@@ -681,43 +736,8 @@ export function StudySession({
     }
   }, [sound, autoplay]);
 
-  // Feedback: a haptic for the result, then it moves on by itself, unless a
-  // typed answer wasn't exact and the learner should look at the word. A
-  // screen reader hears the result and moves on with Continue.
   const screenReader = useScreenReader();
-  const spoken = useRef({ card, word });
-  useLayoutEffect(() => {
-    spoken.current = { card, word };
-  });
-  useEffect(() => {
-    if (!state.feedback) {
-      return;
-    }
-    const { typed } = state.feedback.result;
-    const wrong =
-      state.feedback.result.correct === false ||
-      (typed !== null && typed !== "exact");
-    if (wrong) {
-      haptic.warning();
-    } else {
-      haptic.success();
-    }
-    const { card: c, word: w } = spoken.current;
-    if (screenReader && c && w) {
-      AccessibilityInfo.announceForAccessibility(
-        feedbackLine(state.feedback.result, c.options ?? [], w.lemma)
-      );
-      return;
-    }
-    if (typed && typed !== "exact") {
-      return;
-    }
-    const timer = setTimeout(
-      advance,
-      wrong ? FEEDBACK_WRONG_MS : FEEDBACK_RIGHT_MS
-    );
-    return () => clearTimeout(timer);
-  }, [state.feedback, advance, screenReader]);
+  useFeedback(state, card, word, advance, screenReader);
 
   const studying = state.status === "studying";
   const answeredSome = done > 0 && studying;

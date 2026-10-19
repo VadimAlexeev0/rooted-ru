@@ -1,4 +1,5 @@
-import type { AnswerResult, CardWord } from "@rooted-ru/client/api";
+import type { CardWord } from "@rooted-ru/client/api";
+import type { Graded } from "@rooted-ru/client/study/state";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -8,7 +9,7 @@ import { BigButton } from "@/components/ui/big-button";
 import { labelText } from "../word-labels";
 import { Headword } from "./word-face";
 
-type Feedback = { typed: string | null; result: AnswerResult } | null;
+type Feedback = { typed: string | null; result: Graded } | null;
 
 const VERDICT = {
   exact: { line: "Right.", tone: "text-stage-solid" },

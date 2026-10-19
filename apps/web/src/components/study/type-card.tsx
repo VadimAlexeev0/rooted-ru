@@ -1,4 +1,5 @@
-import type { AnswerResult, CardWord } from "@rooted-ru/client/api";
+import type { CardWord } from "@rooted-ru/client/api";
+import type { Graded } from "@rooted-ru/client/study/state";
 import { Button } from "@rooted-ru/ui/components/button";
 import { Stressed } from "@rooted-ru/ui/components/stressed";
 import { cn } from "@rooted-ru/ui/lib/utils";
@@ -26,7 +27,7 @@ export function TypeCard({
 }: {
   word: CardWord;
   busy: boolean;
-  feedback: { typed: string | null; result: AnswerResult } | null;
+  feedback: { typed: string | null; result: Graded } | null;
   onSubmit: (typed: string) => void;
   onAdvance: () => void;
 }) {

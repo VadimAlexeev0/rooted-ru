@@ -426,7 +426,8 @@ function SetAside({
       });
     }
   };
-  const disabled = busy || state.pending !== null;
+  // Setting a word aside reloads the round, so earlier answers land first.
+  const disabled = busy || state.saving.length > 0;
   return (
     <div className="flex min-h-10 items-center gap-3 px-2 pt-2">
       <p className="text-muted-foreground flex-1 text-sm">
@@ -642,27 +643,29 @@ function FeedbackLine({
  */
 function useAutoAdvance(state: StudyState, advance: () => void) {
   const [heldSeq, setHeldSeq] = useState<number | null>(null);
-  const { feedback } = state;
+  // By value: the server's copy of a result graded here replaces it, and
+  // that mustn't restart the timer.
+  const seq = state.feedback?.seq ?? null;
+  const correct = state.feedback?.result.correct ?? null;
+  const typed = state.feedback?.result.typed ?? null;
   useEffect(() => {
-    if (!feedback || heldSeq === feedback.seq) {
+    if (seq === null || heldSeq === seq) {
       return;
     }
-    const { typed } = feedback.result;
     if (typed && typed !== "exact") {
       return;
     }
-    const wrong = feedback.result.correct === false;
     const timer = setTimeout(
       advance,
-      wrong ? FEEDBACK_WRONG_MS : FEEDBACK_RIGHT_MS
+      correct === false ? FEEDBACK_WRONG_MS : FEEDBACK_RIGHT_MS
     );
     return () => clearTimeout(timer);
-  }, [feedback, heldSeq, advance]);
+  }, [seq, correct, typed, heldSeq, advance]);
   return useCallback(() => {
-    if (feedback) {
-      setHeldSeq(feedback.seq);
+    if (seq !== null) {
+      setHeldSeq(seq);
     }
-  }, [feedback]);
+  }, [seq]);
 }
 
 /** The round's actions, online or from this browser's offline pack. */

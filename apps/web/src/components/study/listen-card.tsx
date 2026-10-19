@@ -1,4 +1,5 @@
-import type { AnswerResult, CardWord, StudyCard } from "@rooted-ru/client/api";
+import type { CardWord, StudyCard } from "@rooted-ru/client/api";
+import type { Graded } from "@rooted-ru/client/study/state";
 import { Button } from "@rooted-ru/ui/components/button";
 import { cn } from "@rooted-ru/ui/lib/utils";
 import { Volume2 } from "lucide-react";
@@ -25,7 +26,7 @@ export function ListenCard({
   word: CardWord;
   options: NonNullable<StudyCard["options"]>;
   busy: boolean;
-  feedback: { choice: number | null; result: AnswerResult } | null;
+  feedback: { choice: number | null; result: Graded } | null;
   onPick: (choice: number) => void;
   onAdvance: () => void;
 }) {

@@ -11,8 +11,9 @@ const KEY = "rootedrussian.reminder";
 
 // Expo Go on Android ships without the notifications module and throws as
 // soon as it loads, so there reminders are simply unavailable. Elsewhere it
-// loads on first use. (Expo Go 58 reports itself as "bare" in
-// expo-constants, so ask expo directly.)
+// loads on first use, through require: import() asks a production bundle
+// for a split chunk, which Expo Go can't fetch. (Expo Go 58 reports itself
+// as "bare" in expo-constants, so ask expo directly.)
 export const remindersSupported = !(
   Platform.OS === "android" && isRunningInExpoGo()
 );
@@ -21,7 +22,10 @@ const notifications = () => {
   if (!remindersSupported) {
     throw new Error("Reminders need a development or store build.");
   }
-  return import("expo-notifications");
+  return Promise.resolve(
+    // oxlint-disable-next-line node/global-require, unicorn/prefer-module -- loads on first use, see above
+    require("expo-notifications") as typeof ExpoNotifications
+  );
 };
 const CHANNEL = "reminders";
 

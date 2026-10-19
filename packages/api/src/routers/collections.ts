@@ -9,7 +9,7 @@ import { wordCefr } from "../ai/applied";
 import { CEFR_LEVELS } from "../ai/prompt";
 import { requirePremium } from "../billing/entitlement";
 import { glossOf } from "../gloss";
-import { protectedProcedure } from "../index";
+import { protectedProcedure, readProcedure } from "../index";
 import { queueCollection, withMarks } from "../study/library";
 
 // Explore sets. Only approved sets and approved words are listed. Starter
@@ -88,7 +88,7 @@ export async function getCollection(db: Database, slug: string) {
 }
 
 export const collectionsRouter = {
-  get: protectedProcedure
+  get: readProcedure
     .input(z.object({ slug: z.string().min(1).max(100) }))
     .handler(async ({ context, input }) => {
       const found = await getCollection(context.db, input.slug);
@@ -105,7 +105,7 @@ export const collectionsRouter = {
       );
       return { ...found, words };
     }),
-  list: protectedProcedure.handler(({ context }) =>
+  list: readProcedure.handler(({ context }) =>
     listCollections(context.db, context.session.user.id)
   ),
   /** "Add set to study": queue its unseen words, in order. */

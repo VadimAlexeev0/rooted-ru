@@ -3,6 +3,7 @@ import { expo } from "@better-auth/expo";
 import type { Database } from "@rooted-ru/db";
 import * as schema from "@rooted-ru/db/schema/auth";
 import { betterAuth } from "better-auth";
+import { getCookies } from "better-auth/cookies";
 import { admin } from "better-auth/plugins";
 
 import { resetPasswordEmail, verifyEmail } from "./emails";
@@ -28,7 +29,8 @@ const DAY_SECONDS = 86_400;
 export const SESSION_DAYS = 365;
 /**
  * How long a signed copy of the session in a cookie stands in for the
- * session lookup. It is also how long an ended session keeps working.
+ * session lookup. API procedures still check that the session exists
+ * (packages/api), so an ended session stops at once.
  */
 export const SESSION_CACHE_SECONDS = 5 * 60;
 
@@ -123,11 +125,10 @@ export function createAuth(
     // is never asked to sign in again; a learner can end any of them from
     // Settings, Devices.
     session: {
-      // Most API calls read the session from a signed cookie instead of the
-      // database, saving a query each (about 40 ms). The cost: a session
-      // ended on another device, by a password reset or a ban, keeps
-      // working where it was for up to five minutes. Admin procedures read
-      // the role fresh (packages/api).
+      // API calls read the session from a signed cookie instead of the
+      // database, so they can start at once. Procedures still check the
+      // session exists (packages/api): reads alongside their work, writes
+      // before it, so an ended session stops at once.
       cookieCache: { enabled: true, maxAge: SESSION_CACHE_SECONDS },
       expiresIn: SESSION_DAYS * DAY_SECONDS,
       updateAge: DAY_SECONDS,
@@ -140,4 +141,27 @@ export function createAuth(
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+/**
+ * A Set-Cookie that drops the session cache cookie. The server sends it
+ * with a 401 when the cache outlived its session, so the app's next
+ * session check goes to the database, finds nothing and signs out.
+ */
+export function expiredSessionCache(auth: Auth): string {
+  const { name, attributes } = getCookies(auth.options).sessionData;
+  const parts = [`${name}=`, "Max-Age=0", `Path=${attributes.path ?? "/"}`];
+  if (attributes.domain) {
+    parts.push(`Domain=${attributes.domain}`);
+  }
+  if (attributes.secure) {
+    parts.push("Secure");
+  }
+  if (attributes.httpOnly) {
+    parts.push("HttpOnly");
+  }
+  if (attributes.sameSite) {
+    parts.push(`SameSite=${attributes.sameSite}`);
+  }
+  return parts.join("; ");
+}
 export type Session = Auth["$Infer"]["Session"];

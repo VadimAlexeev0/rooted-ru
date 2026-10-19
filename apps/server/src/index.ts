@@ -112,7 +112,11 @@ app.get("/email/unsubscribe", unsubscribePage);
 app.post("/email/unsubscribe", unsubscribeNow);
 
 app.use("/*", async (c, next) => {
-  const { api: context, cookies } = await createContext({ context: c });
+  const {
+    api: context,
+    cookies,
+    expiredCache,
+  } = await createContext({ context: c });
   const caller = context.session?.user.id ?? clientIp(c);
   if (
     c.req.path.startsWith("/rpc/") &&
@@ -136,6 +140,11 @@ app.use("/*", async (c, next) => {
     const response = c.newResponse(rpcResult.response.body, rpcResult.response);
     for (const cookie of cookies) {
       response.headers.append("Set-Cookie", cookie);
+    }
+    // Signed in, yet refused: the session ended while its cached copy
+    // lived on (packages/api, sessionLive). Drop the copy.
+    if (context.session && response.status === 401) {
+      response.headers.append("Set-Cookie", expiredCache);
     }
     return response;
   }

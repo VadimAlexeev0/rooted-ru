@@ -17,16 +17,15 @@ export const offlineStore = createOfflineStore({
     const f = file();
     return f.exists ? await f.text() : null;
   },
-  write: (value) => {
+  write: async (value) => {
     const f = file();
     if (value === null) {
       if (f.exists) {
         f.delete();
       }
-    } else {
-      f.write(value);
+      return;
     }
-    return Promise.resolve();
+    await f.write(value);
   },
 });
 

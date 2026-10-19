@@ -32,4 +32,14 @@ const uniwindConfig = withUniwindConfig(wrapWithReanimatedMetroConfig(config), {
   ],
 });
 
+// Uniwind swaps `react-native` for its own module, which doesn't re-export
+// AssetRegistry (new in React Native 0.88), so expo-asset, and every font
+// with it, fails to load. Let expo-asset reach React Native directly.
+const uniwindResolve = uniwindConfig.resolver.resolveRequest;
+const EXPO_ASSET = /[/\\]node_modules[/\\]expo-asset[/\\]/;
+uniwindConfig.resolver.resolveRequest = (context, moduleName, platform) =>
+  moduleName === "react-native" && EXPO_ASSET.test(context.originModulePath)
+    ? context.resolveRequest(context, moduleName, platform)
+    : uniwindResolve(context, moduleName, platform);
+
 module.exports = withVarlockMetroConfig(uniwindConfig);

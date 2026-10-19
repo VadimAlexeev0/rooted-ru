@@ -8,9 +8,12 @@ s="$here/adb.sh"
 adb="${ADB:-$HOME/Android/Sdk/platform-tools/adb}"
 "$s" tap "Profile and settings"
 sleep 4
-for _ in 1 2 3 4; do "$adb" shell input swipe 540 1900 540 600 300; done
+for _ in 1 2 3 4 5 6 7 8; do "$adb" shell input swipe 540 1900 540 500 250; done
 sleep 1
 "$s" tap "Sign out"
+sleep 2
+# Sign out asks first; its dialog's "Sign out" sits under "Stay signed in".
+"$adb" shell input tap 540 1502
 sleep 4
 "$s" tap "I have an account"
 sleep 3

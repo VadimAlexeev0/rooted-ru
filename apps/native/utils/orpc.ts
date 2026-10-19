@@ -5,6 +5,7 @@ import {
   onlineManager,
   QueryClient,
 } from "@tanstack/react-query";
+import { fetch as nativeFetch } from "expo/fetch";
 import { AppState, Platform } from "react-native";
 
 import { authClient } from "@/lib/auth-client";
@@ -27,10 +28,10 @@ focusManager.setEventListener((setFocused) => {
   return () => subscription.remove();
 });
 
+// A static import: in a production bundle, import() asks for a split chunk,
+// which Expo Go can't fetch, so every call failed.
 async function expoFetch(request: Request, init?: RequestInit) {
-  const { fetch } = await import("expo/fetch");
-
-  return fetch(request.url, {
+  return nativeFetch(request.url, {
     body: await request.blob(),
     headers: request.headers,
     method: request.method,

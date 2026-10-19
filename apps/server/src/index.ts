@@ -112,7 +112,7 @@ app.get("/email/unsubscribe", unsubscribePage);
 app.post("/email/unsubscribe", unsubscribeNow);
 
 app.use("/*", async (c, next) => {
-  const context = await createContext({ context: c });
+  const { api: context, cookies } = await createContext({ context: c });
   const caller = context.session?.user.id ?? clientIp(c);
   if (
     c.req.path.startsWith("/rpc/") &&
@@ -133,7 +133,11 @@ app.use("/*", async (c, next) => {
     prefix: "/rpc",
   });
   if (rpcResult.matched) {
-    return c.newResponse(rpcResult.response.body, rpcResult.response);
+    const response = c.newResponse(rpcResult.response.body, rpcResult.response);
+    for (const cookie of cookies) {
+      response.headers.append("Set-Cookie", cookie);
+    }
+    return response;
   }
 
   const apiResult = await apiHandler.handle(c.req.raw, {

@@ -93,23 +93,36 @@ function billing(db: Database): Billing | null {
   };
 }
 
-export async function createContext({
-  context,
-}: CreateContextOptions): Promise<ApiContext> {
-  const db = getDb();
-  const auth = createAuth(db);
-  const session = await auth.api.getSession({
-    headers: context.req.raw.headers,
-  });
-  return {
-    ai: aiPipeline(),
-    analytics: posthogEraser(),
-    audio: audioPipeline(),
-    billing: billing(db),
-    db,
-    premiumEnforced: ENV.PREMIUM_ENFORCED === "true",
-    session,
-  };
+export interface RequestContext {
+  api: ApiContext;
+  /**
+   * Cookies Better Auth set while reading the session: a fresh session
+   * cache after a database lookup, or a cleared session. The response
+   * passes them on, so the cache renews on API calls too, not only when
+   * the app asks /get-session.
+   */
+  cookies: string[];
 }
 
-export type Context = Awaited<ReturnType<typeof createContext>>;
+export async function createContext({
+  context,
+}: CreateContextOptions): Promise<RequestContext> {
+  const db = getDb();
+  const auth = createAuth(db);
+  const { headers, response: session } = await auth.api.getSession({
+    headers: context.req.raw.headers,
+    returnHeaders: true,
+  });
+  return {
+    api: {
+      ai: aiPipeline(),
+      analytics: posthogEraser(),
+      audio: audioPipeline(),
+      billing: billing(db),
+      db,
+      premiumEnforced: ENV.PREMIUM_ENFORCED === "true",
+      session,
+    },
+    cookies: headers.getSetCookie(),
+  };
+}

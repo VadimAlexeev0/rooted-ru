@@ -1,4 +1,6 @@
 import { ORPCError, os } from "@orpc/server";
+import { user } from "@rooted-ru/db/schema/auth";
+import { eq } from "drizzle-orm";
 
 import { requirePremium } from "./billing/entitlement";
 import type { Context } from "./context";
@@ -20,8 +22,19 @@ const requireAuth = o.middleware(({ context, next }) => {
 
 export const protectedProcedure = publicProcedure.use(requireAuth);
 
-const requireAdmin = o.middleware(({ context, next }) => {
-  if (context.session?.user.role !== "admin") {
+// The role comes from the database, not the session: the session may be
+// the cookie cache's copy, up to five minutes old, and a demoted or banned
+// admin must lose access at once.
+const requireAdmin = o.middleware(async ({ context, next }) => {
+  const userId = context.session?.user.id;
+  const row = userId
+    ? await context.db
+        .select({ banned: user.banned, role: user.role })
+        .from(user)
+        .where(eq(user.id, userId))
+        .get()
+    : undefined;
+  if (row?.role !== "admin" || row.banned) {
     throw new ORPCError("FORBIDDEN");
   }
   return next();

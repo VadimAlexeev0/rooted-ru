@@ -26,6 +26,11 @@ export const NATIVE_APP_SCHEME = "rootedrussian";
 const DAY_SECONDS = 86_400;
 /** How long a session lasts without use. */
 export const SESSION_DAYS = 365;
+/**
+ * How long a signed copy of the session in a cookie stands in for the
+ * session lookup. It is also how long an ended session keeps working.
+ */
+export const SESSION_CACHE_SECONDS = 5 * 60;
 
 export interface AuthConfig extends StripeConfig {
   BETTER_AUTH_URL: string;
@@ -118,6 +123,12 @@ export function createAuth(
     // is never asked to sign in again; a learner can end any of them from
     // Settings, Devices.
     session: {
+      // Most API calls read the session from a signed cookie instead of the
+      // database, saving a query each (about 40 ms). The cost: a session
+      // ended on another device, by a password reset or a ban, keeps
+      // working where it was for up to five minutes. Admin procedures read
+      // the role fresh (packages/api).
+      cookieCache: { enabled: true, maxAge: SESSION_CACHE_SECONDS },
       expiresIn: SESSION_DAYS * DAY_SECONDS,
       updateAge: DAY_SECONDS,
     },

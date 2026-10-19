@@ -92,6 +92,19 @@ describe("admin procedures", () => {
     expect(await call(admin, "me")).toMatchObject({ isAdmin: true });
   });
 
+  it("follow the role in the database, not the session cache", async () => {
+    const { id } = await call<{ id: string }>(admin, "me");
+    const setRole = (role: string) =>
+      env.DB.prepare("update user set role = ? where id = ?")
+        .bind(role, id)
+        .run();
+    await setRole("user");
+    // The same cookie, whose cached copy still says admin.
+    expect(await statusOf(admin, "admin/overview")).toBe(403);
+    await setRole("admin");
+    expect(await statusOf(admin, "admin/overview")).toBe(200);
+  });
+
   it("count review queues and learners", async () => {
     const overview = await call<{
       words: { approved: number; held: number };

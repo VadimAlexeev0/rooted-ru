@@ -5,7 +5,7 @@ Status: planned 2026-10-17. Every mode below ships behind one registry so Vadim 
 ## Principles
 
 - **Practice never schedules.** Results go to `practice_log` only; the scheduler never reads it (product spec §7.10). No schema change: `practice_log.mode` is text.
-- **Premium.** Every mode uses `entitledProcedure`, like Match today. Free learners get the paywall, not an error.
+- **Premium.** Every mode's round uses `entitledReadProcedure`, like Match. Free learners get the paywall, not an error.
 - **Studied words only.** Each question is built around a word the learner has studied (any stage but New). Learning and Growing words come first, then Solid and Rooted. Other dictionary words only appear as wrong options.
 - **No guessing.** A question is built only when its answer is unambiguous. When the data is unclear (a pattern we can't parse, two options with the same spelling, a missing form), the generator skips that word. It doesn't guess.
 - **Approved content only.** Words, forms, sentences and enrichment pass the same `approved` filters the word page uses. The current enrichment row only.

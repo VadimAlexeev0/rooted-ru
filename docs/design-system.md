@@ -119,7 +119,7 @@ Built once per platform on the same tokens. Web uses shadcn primitives in `packa
 
 ## 8. Implementation
 
-- **One tokens file:** `packages/ui/src/theme.css` defines the tokens as CSS variables in a Tailwind v4 `@theme` block with light and dark variants. Web imports it into its global CSS; native imports the same file through Uniwind's Metro config. The scaffold thread (M0) wires both; client milestones only use the classes.
+- **Tokens, twice:** web defines them in `packages/ui/src/styles/theme.css` (a Tailwind v4 `@theme` block, light and dark, plus the palettes). Native defines the same values in `apps/native/global.css` as Uniwind themes named `<palette>-<mode>`, registered in `apps/native/metro.config.js`. A colour change goes in both files.
 - **Fonts:** a `packages/ui/fonts` folder holds the `woff2` (web) and `ttf` (native) files and one list of family names, so both platforms use identical names in classes (`font-headword`, `font-sans`).
 - **Dark mode:** follows the system by default, overridable in settings. Web sets `data-theme` on `<html>`; native uses Uniwind's theme switching.
 - **Icons:** Lucide on both platforms (`lucide-react`, `lucide-react-native`), 1.75 px stroke, 20 px default.

@@ -12,6 +12,12 @@ Pure scheduling and session building for Rooted Russian (plan §5, product spec 
 | `deriveStage(state, config)` | New / Learning / Growing / Solid / Rooted, for display only. |
 | `predictRecall`, `recallToday` | FSRS retrievability for one word, and the "Recall today" sum. |
 | `createConfig(overrides)` | Defaults plus overrides (e.g. a learner's target recall), validated. |
+| `fitWeights`, `replayMemory`, `MIN_FIT_REVIEWS` | Fits the FSRS weights to one learner's own rated reviews (at least 400), staying close to the defaults, and replays a word's memory under new weights. The hourly cron's `tune` job runs it weekly. |
+| `withMemory(state, memory, config, now)` | A word's state with its memory recomputed (after a fit). Its next review can come sooner, never later. |
+| `lateReview`, `isLate` | An answer older than the word's last review (an offline round synced late): rated and logged, but the schedule stays put. |
+| `isLeech`, `stages` | A word forgotten so often that repetition isn't working, and the ordered stage list. |
+| `knowProbability` | How likely a learner knows a word at a given frequency rank, for the level estimate. |
+| `localDate`, `addLocalDays`, `endOfLocalDay`, `isTimeZone` | Days in the learner's own time zone, for streaks, Today and session expiry. |
 
 ## Rules it guarantees
 

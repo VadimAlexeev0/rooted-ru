@@ -35,7 +35,7 @@ Admin screens (`/admin`) need an account with the admin role, and no credentials
 pnpm --filter @rooted-ru/seed make-admin --database rooted-ru-database-dev- --email you@example.com
 ```
 
-`--revoke` takes the role away. After that, admins can promote others from the Learners screen.
+`--revoke` takes the role away. After that, admins can promote others from the Learners screen. Admin also needs two-factor sign-in: the first visit to `/admin` sets it up with an authenticator app.
 
 ## Copying AI enrichment to another stage
 

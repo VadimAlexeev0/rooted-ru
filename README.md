@@ -2,7 +2,9 @@
 
 Russian vocabulary learning built around spaced repetition, for web and mobile.
 
-See [docs/plan.md](docs/plan.md) for the product plan and milestones, and [AGENTS.md](AGENTS.md) for how the repo is organised and the rules for working in it.
+- [AGENTS.md](AGENTS.md): how the repo is organised, the rules for working in it, and the order for adding a feature.
+- [docs/architecture.md](docs/architecture.md): how the pieces fit together, with recipes for common changes.
+- [docs/plan.md](docs/plan.md): the product plan, milestones and decisions.
 
 ## Stack
 
@@ -25,16 +27,19 @@ CORS_ORIGIN=http://localhost:3001,http://localhost:8081,exp://
 # apps/web/.env
 VITE_SERVER_URL=http://localhost:3000
 
-# apps/native/.env
+# apps/native/.env.local (or point both at dev, as docs/setup.md does)
 EXPO_PUBLIC_SERVER_URL=http://localhost:3000
+EXPO_PUBLIC_SITE_URL=http://localhost:3001
 ```
 
 `alchemy dev` keeps its state in Cloudflare, so even local development needs a Cloudflare login first (`pnpm exec alchemy profile edit --profile default --add Cloudflare` in `packages/infra`). Then run:
 
 ```sh
 pnpm dev:web      # server on :3000 and web on :3001 through alchemy dev
-pnpm dev:native   # Expo
+pnpm dev:native   # Metro for Expo Go (Node 24)
 ```
+
+Before handing work off, run `pnpm check`, `pnpm check-types` and `pnpm test`. Lefthook runs them before every push.
 
 ## Deploying
 
@@ -45,6 +50,11 @@ Alchemy manages two shared stages on Cloudflare:
 | `dev`  | `dev.rootedrussian.com` | `dev-api.rootedrussian.com` |
 | `prod` | `rootedrussian.com`     | `api.rootedrussian.com`     |
 
-Merging to `main` deploys `dev` through `.github/workflows/deploy-dev.yml`. It needs these repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `BETTER_AUTH_SECRET`. The `rootedrussian.com` zone must be in that Cloudflare account. D1 migrations from `packages/db/src/migrations` are applied on deploy.
+Deploys run from a machine, not from GitHub:
 
-To deploy from a machine instead, log in with `pnpm exec alchemy profile edit --profile default --add Cloudflare` in `packages/infra`, set `BETTER_AUTH_SECRET` and `CORS_ORIGIN` (the stage's web origin), then run `pnpm deploy:dev` or `pnpm deploy:prod`.
+```sh
+pnpm deploy:dev
+pnpm deploy:prod
+```
+
+Each reads its stage's keys from `packages/infra/.env.<stage>.local` (template: `packages/infra/.env.stage.example`) and applies the D1 migrations. [`docs/setup.md`](docs/setup.md) covers the logins, every key, seeding a database and making an admin. The GitHub deploy and seed workflows are manual only.

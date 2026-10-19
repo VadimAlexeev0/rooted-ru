@@ -1,7 +1,8 @@
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
-import { signUp as newLearner } from "./accounts";
+import { LEAKED_PASSWORD, newAccount, signUp as newLearner } from "./accounts";
+import { totpCode } from "./totp";
 
 const ORIGIN = "http://localhost:3001";
 const BASE = "http://localhost:3000";
@@ -23,6 +24,36 @@ function sessionCookie(response: Response): string {
     .getSetCookie()
     .map((cookie) => cookie.split(";")[0])
     .join("; ");
+}
+
+async function statusOf(pathname: string, cookie?: string) {
+  const response = await post(pathname, {}, cookie);
+  return response.status;
+}
+
+/** A healthCheck POST's status, from a page on this origin (or none). */
+async function statusFrom(origin?: string) {
+  const response = await exports.default.fetch(`${BASE}/rpc/healthCheck`, {
+    body: JSON.stringify({}),
+    headers: {
+      "Content-Type": "application/json",
+      ...(origin ? { Origin: origin } : {}),
+    },
+    method: "POST",
+  });
+  return response.status;
+}
+
+/** A learner promoted to admin, and their password. */
+async function newAdmin() {
+  const account = newAccount("Admin");
+  const cookie = sessionCookie(await post("/api/auth/sign-up/email", account));
+  const response = await post("/rpc/me", {}, cookie);
+  const me = (await response.json()) as { json: { id: string } };
+  await env.DB.prepare("update user set role = 'admin' where id = ?")
+    .bind(me.json.id)
+    .run();
+  return { account, cookie };
 }
 
 /** The session token alone, without the session cache cookie. */
@@ -53,6 +84,14 @@ describe("server", () => {
     expect(blocked.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
+  it("refuses API POSTs from other sites", async () => {
+    expect(await statusFrom("https://evil.example")).toBe(403);
+    expect(await statusFrom(ORIGIN)).toBe(200);
+    // The API's own reference page, and the native app, which sends none.
+    expect(await statusFrom(BASE)).toBe(200);
+    expect(await statusFrom()).toBe(200);
+  });
+
   it("rejects protected procedures without a session", async () => {
     const response = await post("/rpc/me", {});
     expect(response.status).toBe(401);
@@ -78,6 +117,85 @@ describe("server", () => {
     expect(await me.json()).toMatchObject({
       json: { email: "learner@example.com" },
     });
+  });
+});
+
+describe("passwords", () => {
+  it("refuses one known from a data breach", async () => {
+    const response = await post("/api/auth/sign-up/email", {
+      ...newAccount(),
+      password: LEAKED_PASSWORD,
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "PASSWORD_COMPROMISED",
+    });
+  });
+});
+
+describe("two-factor sign-in", () => {
+  it("gates admin until an authenticator is confirmed", async () => {
+    const { account, cookie } = await newAdmin();
+    expect(await statusOf("/rpc/admin/overview", cookie)).toBe(403);
+    // Better Auth's own admin endpoints too.
+    const ban = await post(
+      "/api/auth/admin/ban-user",
+      { userId: "nobody" },
+      cookie
+    );
+    expect(ban.status).toBe(403);
+    expect(await ban.json()).toMatchObject({ code: "TWO_FACTOR_REQUIRED" });
+
+    const enable = await post(
+      "/api/auth/two-factor/enable",
+      { password: account.password },
+      cookie
+    );
+    expect(enable.status).toBe(200);
+    const { backupCodes, totpURI } = (await enable.json()) as {
+      backupCodes: string[];
+      totpURI: string;
+    };
+    expect(totpURI).toMatch(/^otpauth:\/\/totp\/Rooted%20Russian:/u);
+    // Not on until the first code is confirmed.
+    expect(await statusOf("/rpc/admin/overview", cookie)).toBe(403);
+
+    const verify = await post(
+      "/api/auth/two-factor/verify-totp",
+      { code: await totpCode(totpURI) },
+      cookie
+    );
+    expect(verify.status).toBe(200);
+    // Confirming swaps the session for one that knows two-factor is on.
+    const admin = sessionCookie(verify);
+    expect(await statusOf("/rpc/admin/overview", admin)).toBe(200);
+
+    // The next sign-in stops at the second step, without a session.
+    const signIn = await post("/api/auth/sign-in/email", {
+      email: account.email,
+      password: account.password,
+    });
+    expect(await signIn.json()).toMatchObject({
+      twoFactorMethods: ["totp"],
+      twoFactorRedirect: true,
+    });
+    const pending = sessionCookie(signIn);
+    expect(pending).not.toMatch(/session_token=[^;]/u);
+    expect(await statusOf("/rpc/me", pending)).toBe(401);
+
+    const wrong = await post(
+      "/api/auth/two-factor/verify-backup-code",
+      { code: "not-a-code" },
+      pending
+    );
+    expect(wrong.status).toBe(401);
+    const backup = await post(
+      "/api/auth/two-factor/verify-backup-code",
+      { code: backupCodes[0] },
+      pending
+    );
+    expect(backup.status).toBe(200);
+    expect(await statusOf("/rpc/me", sessionCookie(backup))).toBe(200);
   });
 });
 

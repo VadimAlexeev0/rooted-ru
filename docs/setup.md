@@ -120,6 +120,8 @@ Sign up on the stage first. Then run this; the key file supplies the account id:
 set -a && . packages/infra/.env.prod.local && set +a && pnpm --filter @rooted-ru/seed make-admin --database rooted-ru-database-prod- --email you@example.com
 ```
 
+Then open `/admin` on the web. Admin needs two-factor sign-in, so the first visit asks for your password, shows a QR code for an authenticator app (1Password, Google Authenticator, Authy) and ten backup codes, and turns it on once you enter a code. Keep the backup codes somewhere safe: each signs you in once without the app. From then on, signing in on web or in the app asks for a code after your password. Until it's on, every admin procedure answers 403.
+
 ## 6. PostHog (analytics)
 
 1. Create a project at eu.posthog.com and copy its project API key (`phc_…`). The key is public by design, because it ships in the app.
@@ -218,6 +220,7 @@ The full checklist is in [release.md](release.md). In short:
 - **Terms.** `/terms` is a plain-language draft that assumes the law of England and Wales and that you run the app yourself. Have it checked before Premium goes on sale; its Premium section must then set out price, renewal, cancellation and refunds.
 - **Workers Paid plan.** The hourly cron fits active learners' FSRS weights, about a second of CPU per learner, ten per run. The Free plan allows 10 ms of CPU per cron run, so the fit needs Workers Paid ($5 a month, 30 seconds per run). On Free, the run stops at the fit: the prune and the Sunday backup (which run first) still happen, and learners keep the default schedule.
 - **Year-long sessions.** A daily learner is never asked to sign in again, at the cost of a lost phone staying signed in for a year (end it from Settings, Devices).
+- **Breached passwords.** Sign-up, password reset and password change refuse a password known from a data breach. The server sends the first five characters of the password's SHA-1 to Have I Been Pwned and checks the answer itself, so the password never leaves the server. If the service is slow (over 1.5 s) or down, the password is let through rather than blocking sign-up.
 - **Session cache.** API calls read the session from a signed cookie that lasts five minutes, so they don't wait on a session lookup first. Every procedure still checks that the session exists: a read checks alongside its own queries and withholds its answer if the session is gone, adding no wait; a write checks before it runs, adding about one query. A session ended from Devices, by a password reset, by a ban or by deleting the account is refused on its next call, and the app then signs out. Admin procedures read the role in the same query, so a demoted admin loses access at once. Procedures are writes by default; mark one `readProcedure` only if it changes nothing.
 
 ## Expo Go on your phone

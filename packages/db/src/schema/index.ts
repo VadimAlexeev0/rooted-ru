@@ -4,6 +4,7 @@ export {
   authRelations,
   session,
   subscription,
+  twoFactor,
   user,
   verification,
 } from "./auth";

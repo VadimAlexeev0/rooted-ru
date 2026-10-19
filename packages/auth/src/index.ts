@@ -4,10 +4,12 @@ import type { Database } from "@rooted-ru/db";
 import * as schema from "@rooted-ru/db/schema/auth";
 import { betterAuth } from "better-auth";
 import { getCookies } from "better-auth/cookies";
-import { admin } from "better-auth/plugins";
+import { admin, twoFactor } from "better-auth/plugins";
 
+import type { PasswordCheck } from "./breached-password";
 import { resetPasswordEmail, verifyEmail } from "./emails";
 import type { SendEmail } from "./emails";
+import { authGuards } from "./guards";
 import { parseOrigins } from "./origins";
 import {
   AUTH_RATE_LIMITS,
@@ -17,7 +19,10 @@ import {
 import { stripePlugins } from "./stripe";
 import type { StripeConfig } from "./stripe";
 
+export type { PasswordCheck } from "./breached-password";
+export { pwnedPasswords } from "./breached-password";
 export type { OutgoingEmail, SendEmail } from "./emails";
+export { BREACHED_PASSWORD, TWO_FACTOR_REQUIRED } from "./guards";
 
 export { parseOrigins } from "./origins";
 
@@ -50,6 +55,8 @@ export interface AuthServices {
   sendEmail?: SendEmail;
   /** Keeps a promise alive after the response (the Worker's waitUntil). */
   background?: (promise: Promise<unknown>) => void;
+  /** Spots breached passwords at sign-up and reset. Absent: none refused. */
+  checkPassword?: PasswordCheck;
 }
 
 export function createAuth(
@@ -92,6 +99,7 @@ export function createAuth(
           }
         : {}),
     },
+    hooks: { before: authGuards(services.checkPassword) },
     // Verification is asked for but not required: learners can study at
     // once, and a confirmed address is what makes password reset safe.
     ...(sendEmail
@@ -108,6 +116,9 @@ export function createAuth(
     plugins: [
       expo(),
       admin(),
+      // An authenticator code at sign-in, for accounts that turn it on.
+      // Admin access requires it; learners aren't offered it.
+      twoFactor({ issuer: "Rooted Russian" }),
       // Stripe checkout, portal and webhook on stages with Stripe keys.
       ...stripePlugins(env, database),
     ],

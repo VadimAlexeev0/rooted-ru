@@ -4,7 +4,7 @@ import { ORPCError, onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import { appRouter } from "@rooted-ru/api/routers/index";
-import { parseOrigins } from "@rooted-ru/auth";
+import { NATIVE_APP_SCHEME, parseOrigins } from "@rooted-ru/auth";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
@@ -70,6 +70,23 @@ app.use(
     origin: parseOrigins(ENV.CORS_ORIGIN),
   })
 );
+
+// Defence in depth against cross-site requests to the API. CORS keeps other
+// sites from reading answers and SameSite=Lax keeps the session cookie off
+// their POSTs; this refuses their POSTs outright. Browsers always send
+// Origin on a POST; the native app sends none. Better Auth checks its own.
+const apiOrigins = new Set([
+  ...parseOrigins(ENV.CORS_ORIGIN),
+  new URL(ENV.BETTER_AUTH_URL).origin,
+  `${NATIVE_APP_SCHEME}://`,
+]);
+app.on("POST", ["/rpc/*", "/api-reference/*"], (c, next) => {
+  const origin = c.req.header("Origin");
+  if (origin && !apiOrigins.has(origin)) {
+    return c.json({ error: "Forbidden origin" }, 403);
+  }
+  return next();
+});
 
 app.use(
   "/api/auth/*",

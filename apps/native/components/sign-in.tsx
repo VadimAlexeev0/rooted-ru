@@ -1,10 +1,11 @@
 import { useForm } from "@tanstack/react-form";
 import { FieldError, Input, Label, TextField, useToast } from "heroui-native";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
 import { View } from "react-native";
 import { z } from "zod";
 
+import { TwoFactorStep } from "@/components/two-factor-step";
 import { BigButton } from "@/components/ui/big-button";
 import { authClient } from "@/lib/auth-client";
 import { inputRef } from "@/lib/input-ref";
@@ -54,6 +55,8 @@ function getErrorMessage(error: unknown): string | null {
 function SignIn() {
   const passwordInputRef = useRef<TextInputInstance>(null);
   const { toast } = useToast();
+  // The password was right and the account has two-factor sign-in on.
+  const [needsCode, setNeedsCode] = useState(false);
 
   const form = useForm({
     defaultValues: {
@@ -73,8 +76,12 @@ function SignIn() {
               variant: "danger",
             });
           },
-          onSuccess() {
+          onSuccess(context) {
             formApi.reset();
+            if (context.data?.twoFactorRedirect) {
+              setNeedsCode(true);
+              return;
+            }
             void queryClient.invalidateQueries();
           },
         }
@@ -84,6 +91,10 @@ function SignIn() {
       onSubmit: signInSchema,
     },
   });
+
+  if (needsCode) {
+    return <TwoFactorStep onBack={() => setNeedsCode(false)} />;
+  }
 
   return (
     <View>

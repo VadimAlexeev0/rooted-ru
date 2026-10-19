@@ -32,3 +32,8 @@ catalog:
   varlock: 1.18.0
   vitest: ^4.1.11
   zod: ^4.5.4
+
+# Security patches for transitive dependencies (pnpm audit).
+overrides:
+  # drizzle-orm's optional peer, unused here. GHSA-5qjj-4xww-7phc.
+  valibot: 1.4.2

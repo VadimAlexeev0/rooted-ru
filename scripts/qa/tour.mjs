@@ -14,6 +14,8 @@ const require = createRequire(import.meta.url);
 const [pw, chrome, out, only] = process.argv.slice(2);
 const { chromium } = require(pw);
 const WEB = process.env.QA_WEB ?? "https://dev.rootedrussian.com";
+// QA_SCALE=2 takes sharp screenshots for publishing; 1 is enough for review.
+const SCALE = Number(process.env.QA_SCALE ?? 1);
 
 const SIZES = {
   desk: { height: 900, width: 1440 },
@@ -26,7 +28,7 @@ const problems = [];
 async function tour(label, viewport) {
   const dir = `${out}/${label}`;
   mkdirSync(dir, { recursive: true });
-  const ctx = await browser.newContext({ deviceScaleFactor: 1, viewport });
+  const ctx = await browser.newContext({ deviceScaleFactor: SCALE, viewport });
   await ctx.addInitScript(() => {
     try {
       localStorage.setItem("rootedrussian.analytics", "denied");

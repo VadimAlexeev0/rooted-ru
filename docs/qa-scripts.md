@@ -19,7 +19,7 @@ node scripts/qa/round.mjs .scratch/tools/node_modules/playwright-core ~/.cache/m
 | `round.mjs <pw> <chrome> <out>` | Signs a new learner up on dev, skips onboarding and plays rounds, logging every card's text and buttons and any failed API call. |
 | `signup.mjs <pw> <chrome> <out>` | Welcome → sign-up → onboarding on web. |
 | `shots.mjs <pw> <chrome> <cookie jar> <out> <path>...` | Phone and desktop screenshots of signed-in pages, with console errors. |
-| `tour.mjs <pw> <chrome> <out> [desk\|phone]` | A design tour: signs a learner up, walks onboarding, the paywall and a first round, then every learner page, at 1440×900 and 390×844. |
+| `tour.mjs <pw> <chrome> <out> [desk\|phone]` | A design tour: signs a learner up, walks onboarding, the paywall and a first round, then every learner page, at 1440×900 and 390×844. `QA_SCALE=2` takes sharp shots for publishing. |
 | `practice-rounds.mjs [studied] [mode...]` | Dev only. Makes a learner with studied words and Premium in the dev D1, then prints one round of each practice mode, to check the generators against real content. |
 | `practice-tour.mjs <pw> <chrome> <out> <email> [desk\|phone]` | Signs in as a learner (e.g. one from `practice-rounds.mjs`; run both with the same `QA_PASSWORD`) and plays every practice mode to its finish screen, with screenshots. |
 | `contact-sheet.py <dir> [per row] [width]` | Tiles a folder of screenshots into sheets for review. Run with `uv run --no-project --with pillow python`. |

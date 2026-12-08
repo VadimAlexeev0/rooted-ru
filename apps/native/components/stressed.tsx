@@ -17,7 +17,7 @@ export function Stressed({
   text: string;
 } & Pick<
   TextProps,
-  "accessibilityRole" | "adjustsFontSizeToFit" | "numberOfLines"
+  "accessibilityRole" | "adjustsFontSizeToFit" | "numberOfLines" | "style"
 >) {
   return (
     <Text

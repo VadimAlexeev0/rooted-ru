@@ -6,7 +6,9 @@ import { router } from "expo-router";
 import { cn, Switch, useToast } from "heroui-native";
 import {
   Briefcase,
+  Check,
   ChevronLeft,
+  ChevronRight,
   Clapperboard,
   Clock,
   Heart,
@@ -131,13 +133,19 @@ interface Choice<T extends string | number> {
   icon?: LucideIcon;
 }
 
-/** Big tappable rows; picking one moves on by itself after a beat. */
+/**
+ * Big tappable rows. Rows that move on by themselves after a beat end in a
+ * chevron, so a tap reads as "go"; rows confirmed by a Continue button end
+ * in a radio.
+ */
 function Choices<T extends string | number>({
+  advances = true,
   legend,
   onPick,
   options,
   value,
 }: {
+  advances?: boolean;
   legend: string;
   options: readonly Choice<T>[];
   value: T | null;
@@ -196,16 +204,26 @@ function Choices<T extends string | number>({
                   </Text>
                 ) : null}
               </View>
-              <View
-                className={cn(
-                  "size-[22px] items-center justify-center rounded-full border-2",
-                  checked ? "border-primary" : "border-foreground/15"
-                )}
-              >
-                {checked ? (
-                  <View className="bg-primary size-3 rounded-full" />
-                ) : null}
-              </View>
+              {advances ? (
+                <Icon
+                  colorClassName={
+                    checked ? "accent-primary" : "accent-muted-foreground"
+                  }
+                  icon={checked ? Check : ChevronRight}
+                  size={20}
+                />
+              ) : (
+                <View
+                  className={cn(
+                    "size-[22px] items-center justify-center rounded-full border-2",
+                    checked ? "border-primary" : "border-foreground/15"
+                  )}
+                >
+                  {checked ? (
+                    <View className="bg-primary size-3 rounded-full" />
+                  ) : null}
+                </View>
+              )}
             </Pressable>
           </Animated.View>
         );
@@ -477,8 +495,18 @@ function cyrillicStep({ answers, pick }: StepProps): StepView {
       <>
         <Heading
           hint="Russian is written in Cyrillic."
-          title="Can you read Cyrillic?"
+          title="Can you read this?"
         />
+        {/* A word to try, so the answer comes from reading, not guessing. */}
+        <Animated.View
+          className="items-center py-4"
+          entering={FadeIn.delay(120).duration(400)}
+        >
+          <Stressed
+            className="font-headword-regular text-foreground text-[60px] leading-[76px]"
+            text="приве́т"
+          />
+        </Animated.View>
         <Choices
           legend="Can you read Cyrillic?"
           onPick={(value) => pick({ cyrillic: value })}
@@ -641,7 +669,9 @@ function pledgeStep({ answers, later, next, update }: StepProps): StepView {
             }}
           />
           <Text className="text-muted-foreground text-center font-sans text-[15px]">
-            {answers.pledged ? "Day 1 starts today." : "Press and hold"}
+            {answers.pledged
+              ? "Day 1 starts today."
+              : "Hold until all seven days fill"}
           </Text>
         </View>
       </>
@@ -733,6 +763,7 @@ function reminderStep(props: StepProps): StepView {
           title="When should we remind you?"
         />
         <Choices
+          advances={false}
           legend="Reminder time"
           onPick={(value) =>
             update({ reminder: REMINDER_PRESETS[value]?.time ?? null })

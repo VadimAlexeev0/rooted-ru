@@ -1,6 +1,6 @@
-# Seed
+# Seed pipeline
 
-Sources and decisions: [`docs/seed-sources.md`](../docs/seed-sources.md).
+How `seed/` turns pinned open-data snapshots into the app's dictionary. Which sources, and why: [seed-sources.md](seed-sources.md). Paths below are relative to `seed/`.
 
 | Path | What it is |
 | --- | --- |
@@ -22,8 +22,10 @@ Sources and decisions: [`docs/seed-sources.md`](../docs/seed-sources.md).
 ## How the seed gets to a database
 
 1. **Pin** a source: `fetch.py pin <id>` downloads it, applies its transform, and records the checksum in `sources.json`. Commit that.
-2. **Publish and build**: the `Seed` workflow runs on PRs that touch `seed/`, `packages/content` or `packages/db`. When the content inputs (`sources.json`, `build_content.py`, the lemma list, `requirements.txt`) changed, it uploads any pinned snapshot R2 doesn't have yet (rebuilding it from upstream, and refusing if upstream no longer matches the pin), builds `content.json` and caches it in R2 under `build/content/<hash of the inputs>.json.gz`. Otherwise it reuses the cached build. Either way it builds `seed.sql`, and loads it twice into SQLite with every migration applied. Nothing is kept as a GitHub artifact (the repo's artifact storage is small); `content.json` lives in the R2 cache and the SQL rebuilds from it in seconds. App-only PRs don't run it.
-3. **Load**: after a merge that changes the seed, the text helpers or the content schema, `Deploy dev` applies migrations, takes `content.json` from the R2 cache, builds the SQL with `--approve` (dev content is auto-approved; prod content is approved by editors) and loads it into the dev D1 with `pnpm --filter @rooted-ru/seed load`, one statement per request. D1's import API (`wrangler d1 execute --file`) cancels an import this size part-way, so it isn't used. The load isn't atomic, but the SQL is idempotent: if it fails, run it again.
+2. **Publish and build**, on a machine with disk to spare: `seed/scripts/content.sh --publish`. When the content inputs (`sources.json`, `build_content.py`, the lemma list, `requirements.txt`) changed, it uploads any pinned snapshot R2 doesn't have yet (rebuilding it from upstream, and refusing if upstream no longer matches the pin), builds `content.json` and caches it in R2 under `build/content/<hash of the inputs>.json.gz`. Otherwise it reuses the cached build in seconds. Then check the build:
+   - `pnpm --filter @rooted-ru/seed sql --check` builds `seed.sql` and loads it twice into SQLite with every migration applied.
+   - `python3 seed/scripts/report.py --strict` scores it against the gold set and fails below 95%.
+3. **Load**: `seed/scripts/load-stage.sh <stage>` takes `content.json` from the R2 cache, builds the SQL (with `--approve`, content arrives approved; otherwise editors approve it in `/admin`) and loads it into that stage's D1 with `pnpm --filter @rooted-ru/seed load`, one statement per request. D1's import API (`wrangler d1 execute --file`) cancels an import this size part-way, so it isn't used. The load isn't atomic, but the SQL is idempotent: if it fails, run it again.
 
 Snapshots live in the `rooted-ru-seed` R2 bucket under `seed/<id>/<date>/<file>`. The bucket is declared in `packages/infra` and retained when a stage is destroyed, so older commits can always be re-seeded.
 
@@ -65,7 +67,7 @@ Without R2 access, `fetch.py pin` fetches the same files from upstream (the Engl
 python3 seed/scripts/fetch.py pin enwiktionary-ru
 ```
 
-Commit the `sources.json` change and open a PR; the `Seed` workflow uploads the new snapshot. Old snapshots stay in R2. Transforms write gzip with a fixed header, so the same upstream file always gives the same checksum.
+Run `seed/scripts/content.sh --publish` to upload the new snapshot, then commit the `sources.json` change. Old snapshots stay in R2. Transforms write gzip with a fixed header, so the same upstream file always gives the same checksum.
 
 ## What the seed imports
 
@@ -98,7 +100,7 @@ Both need the pinned snapshots in `seed/.cache` (Tatoeba, OpenSubtitles). Output
 uv run --with-requirements seed/requirements.txt seed/scripts/report.py
 ```
 
-Writes `build/report.md`: the score against `data/gold.tsv` (the Seed workflow fails below 95%), counts and examples of each known defect, and agreement with OpenRussian on stress, gender, animacy and aspect. With `RNC_FREQ` pointing at a local copy of the Russian National Corpus frequency dictionary, it also lists common lemmas the seed lacks. That dictionary isn't openly licensed: it's only read to check, never copied into the seed.
+Writes `build/report.md`: the score against `data/gold.tsv` (`--strict` fails below 95%), counts and examples of each known defect, and agreement with OpenRussian on stress, gender, animacy and aspect. With `RNC_FREQ` pointing at a local copy of the Russian National Corpus frequency dictionary, it also lists common lemmas the seed lacks. That dictionary isn't openly licensed: it's only read to check, never copied into the seed.
 
 ## Attribution
 

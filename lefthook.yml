@@ -7,8 +7,8 @@ pre-commit:
         - "**/*.{js,jsx,ts,tsx,json,jsonc,css}"
       stage_fixed: true
 
-# The CI checks, before every push: GitHub Actions minutes are not spent on
-# this repo, so a push is checked here. Turbo's cache skips unchanged
+# The CI checks, before every push, so a broken push never reaches GitHub
+# (Actions runs them again on pull requests). Turbo's cache skips unchanged
 # packages. Skip once with `git push --no-verify` or LEFTHOOK=0.
 pre-push:
   piped: true

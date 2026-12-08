@@ -3,7 +3,7 @@ import { cn } from "@rooted-ru/ui/lib/utils";
 import { useState } from "react";
 import type { CSSProperties } from "react";
 
-// The signature of the public pages (apps/web/DESIGN.md): the root ход under
+// The signature of the public pages (docs/web-design.md): the root ход under
 // the ground line, with a real family of words hanging from it. Each layout
 // has its own SVG in the figure's exact aspect ratio, so lines keep their
 // shape and the words (real text, positioned in percent) sit on their ends.

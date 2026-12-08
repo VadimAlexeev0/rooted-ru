@@ -1,10 +1,10 @@
-# Seed data sources (M1a)
+# Seed data sources
 
-Drafted 10 Oct 2026. Status: **decided** by Vadim on 10 Oct 2026, all as recommended (§5). Inputs and scripts live in [`seed/`](../seed/README.md).
+Where the dictionary content comes from, and why. Decided on 10 Oct 2026, all as recommended (§5), and revised in a quality pass on 17 Oct 2026. How the seed is built is in [seed.md](seed.md).
 
 Nothing comes from the old app's data. Upstream sources the old app happened to use (OpenRussian) are judged on their merits like everything else.
 
-I'm not a lawyer. Licence notes below are what each source states publicly; anything we ship should get a quick legal read before launch.
+Licence notes below are what each source states publicly.
 
 ## 1. What the seed needs
 
@@ -68,13 +68,13 @@ How roots get used:
 
 ## 3. Why Wiktionary directly rather than OpenRussian
 
-OpenRussian is good and Vadim has used it before, but for this rebuild:
+OpenRussian is good, but as the dictionary core:
 
 1. **Reproducibility.** The plan requires seeding from a fresh clone with checksums. OpenRussian is only exported by hand from a web UI, so every refresh is a manual step. Wiktionary extracts can be fetched by a script.
 2. **It's mostly Wiktionary already**, plus Tatoeba. Going to the sources gives fresher data, per-sense glosses, examples tied to senses, IPA and a clean licence chain.
 3. **Licence clarity.** OpenRussian says "CC BY-SA" without a version and mixes in Dicipedia translations whose own terms aren't stated.
 
-The cost is that the wiktextract JSON is large (about 1 GB for Russian) and needs a proper import step in M1 rather than a few CSVs. A one-off OpenRussian export is still useful as a sanity check (e.g. diff our top 5,000 against theirs) but nothing ships from it.
+The cost is that the wiktextract JSON is large (about 1 GB for Russian) and needs a proper import step in M1 rather than a few CSVs. OpenRussian is still useful as a check, and since the quality pass it also fills gaps (§5).
 
 ## 4. What share-alike means for a paid app
 
@@ -85,7 +85,7 @@ Using CC BY-SA data in a paid app is allowed. In practice:
 - Content **we write ourselves** (editor-written glosses, M9 sentences, curated sets, notes) stays ours. The schema should record a `source` and `licence` on each sense, form set and sentence so this line stays clear and attribution can be generated.
 - Tatoeba is CC BY without share-alike: attribution per sentence (author + id) is enough.
 
-## 5. Decisions (Vadim, 10 Oct 2026: all as recommended)
+## 5. Decisions (10 Oct 2026, all as recommended)
 
 1. **Accept CC BY-SA data** with the attribution screen and the per-row `source`/`licence` field. *Recommended: yes.* The only no-SA route is writing every gloss and form table ourselves.
 2. **Dictionary core:** English Wiktionary via wiktextract (*recommended*) or OpenRussian exports.
@@ -97,7 +97,7 @@ Using CC BY-SA data in a paid app is allowed. In practice:
 
 ### Seed quality pass (17 Oct 2026)
 
-The first seed was never checked for quality. Decided with Vadim:
+The first seed was never checked for quality. Decisions:
 - seed quality first, then the one full AI enrichment run;
 - keep about 5,000 words;
 - ship only commercially usable licences, with non-commercial data used only to check;
@@ -134,6 +134,6 @@ Wiktionary has hundreds of thousands of Russian entries, most of them rare. The 
 - [`seed/sources.json`](../seed/sources.json): every input with URL, licence, attribution and pinned checksum, plus the credits for the Sources & licences screen.
 - [`seed/scripts/fetch.py`](../seed/scripts/fetch.py): `pin` (download, transform, checksum), `publish` (upload what R2 lacks), `pull` (from R2) and `verify`.
 - [`seed/data/lemma-frequency.tsv`](../seed/data/lemma-frequency.tsv): top 20,000 lemmas, built by `seed/scripts/build_lemma_frequency.py`.
-- [`seed/scripts/build_content.py`](../seed/scripts/build_content.py) and `@rooted-ru/seed`: the M1 import, from snapshots to SQL for D1. See [`seed/README.md`](../seed/README.md).
+- [`seed/scripts/build_content.py`](../seed/scripts/build_content.py) and `@rooted-ru/seed`: the M1 import, from snapshots to SQL for D1. See [`docs/seed.md`](seed.md).
 
 All six sources were pinned on 10 Oct 2026 (M1). The snapshots live in the `rooted-ru-seed` R2 bucket, declared in `packages/infra`. The Russian Wiktionary dump is cut down to Russian sections and root-family templates before pinning, because the full dump is over R2's single-upload limit, and it is fetched from the dated `20261001` dump rather than `latest`.

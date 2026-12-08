@@ -1,6 +1,6 @@
 @import "@rooted-ru/ui/globals.css";
 
-/* Welcome: roots grow, then words settle (apps/web/DESIGN.md). Only with
+/* Welcome: roots grow, then words settle (docs/web-design.md). Only with
    motion allowed; otherwise everything is drawn from the first frame. */
 @media (prefers-reduced-motion: no-preference) {
   .root-line {

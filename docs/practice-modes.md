@@ -1,11 +1,11 @@
 # Practice modes
 
-Status: planned 2026-10-17. Every mode below ships behind one registry so Vadim can play them all and prune the ones that don't earn their place.
+Game-style practice for words the learner has studied: eight modes behind one registry, on web and native. The Cyrillic alphabet lessons (product spec §7.1.1) are separate and free.
 
 ## Principles
 
-- **Practice never schedules.** Results go to `practice_log` only; the scheduler never reads it (product spec §7.10). No schema change: `practice_log.mode` is text.
-- **Premium.** Every mode's round uses `entitledReadProcedure`, like Match. Free learners get the paywall, not an error.
+- **Practice never schedules.** Results go to `practice_log` only; the scheduler never reads it (product spec §7.10).
+- **Premium.** Every mode's round uses `entitledReadProcedure`. Free learners get the paywall, not an error.
 - **Studied words only.** Each question is built around a word the learner has studied (any stage but New). Learning and Growing words come first, then Solid and Rooted. Other dictionary words only appear as wrong options.
 - **No guessing.** A question is built only when its answer is unambiguous. When the data is unclear (a pattern we can't parse, two options with the same spelling, a missing form), the generator skips that word. It doesn't guess.
 - **Approved content only.** Words, forms, sentences and enrichment pass the same `approved` filters the word page uses. The current enrichment row only.
@@ -17,17 +17,17 @@ Status: planned 2026-10-17. Every mode below ships behind one registry so Vadim 
 
 | File | Job |
 |---|---|
-| `modes.ts` | The registry: id, title, one-line description, question kind, round size, minimum material. |
+| `index.ts`, `types.ts` | The registry: each mode's generator and the least material it needs before the hub offers it. |
 | `pool.ts` | Loads the learner's studied words grouped by stage, once per round. |
-| `forms.ts` | Finds a word's form inside a Russian phrase, reads its grammatical tags, and fetches the same form of other words. Shared by Case, Phrase and Confusables. |
+| `text.ts`, `enrichment.ts` | Find a word's form inside a Russian phrase, read its grammatical tags, fetch the same form of other words, and read the AI enrichment. Shared by Case, Phrase and Confusables. |
 | `stress.ts` | Splits a stressed word into vowels and returns the stressed positions. |
 | `<mode>.ts` | One generator per mode: pure functions over loaded rows plus `random`, unit tested without a database. |
 
 Procedures in `routers/practice.ts`:
 
 - `practice.modes`: for the hub, each mode with `available` (enough material for a round).
-- `practice.round({ mode })`: one round of questions. It replaces `practice.match`; web and native ship together, and no store build exists yet.
-- `practice.log({ mode, results })`: unchanged, with the mode enum now coming from the registry.
+- `practice.round({ mode })`: one round of questions.
+- `practice.log({ mode, results })`: records a finished round.
 
 ### Question kinds
 
@@ -44,8 +44,9 @@ type Prompt = { ru: string; gap?: [start, end]; en?: string; hint?: string };
 ### Client (`packages/client/src/practice/`)
 
 - `quiz.ts`: a pure reducer for `choice` and `stress` rounds (pick, reveal, next, finish, results), unit tested.
-- `match.ts`: kept, with multi-board rounds.
-- `use-practice-round.ts`: one hook for every mode. It deals the round, handles loading, empty, locked and error states, logs the finished round (retried once, never blocking) and sends `practice_round_finished` with the mode. It replaces the plumbing in `use-match-round.ts`.
+- `match.ts`: the Match board state, for multi-board rounds.
+- `modes.ts`: each mode's title, blurb and copy, shared by both apps.
+- `use-practice-round.ts`: one hook for every mode. It deals the round, handles loading, empty, locked and error states, logs the finished round (retried once, never blocking) and sends `practice_round_finished` with the mode.
 
 ### UI (web and native)
 
@@ -59,11 +60,10 @@ type Prompt = { ru: string; gap?: [start, end]; en?: string; hint?: string };
 
 Rounds are 10 questions unless noted. Coverage counts are from dev (5,000 words).
 
-### 1. Match, refactored and improved
+### 1. Match
 
-What exists: 5 word ↔ meaning pairs, one board, timer. Changes:
+Word ↔ meaning pairs, five to a board, against a timer.
 
-- Moves onto the shared hook, shell and finish screen. The old `MatchGame` component and `use-match-round.ts` go.
 - **Three boards a round** (15 words), so a round is long enough to be worth opening. The timer runs across the round.
 - **Missed words first:** words the learner lapsed on recently (Words to watch) lead the deal, then Learning and Growing words.
 - **Finish recap:** the words that took a wrong pair, with their meanings and links.
@@ -90,7 +90,7 @@ What exists: 5 word ↔ meaning pairs, one board, timer. Changes:
 ### 4. Phrase builder
 
 - **Shows:** `приня́ть ___` with "make a decision". Pick реше́ние from three other studied nouns in the same form.
-- **Data:** `word_enrichment.collocations` (3,707 words), with `forms.ts` to find the headword inside the phrase.
+- **Data:** `word_enrichment.collocations` (3,707 words), with `text.ts` to find the headword inside the phrase.
 - **Rules:**
   - The gap is the studied headword, in the form the phrase uses. Wrong options are studied words of the same part of speech, in the same grammatical form.
   - Skip a phrase when the headword can't be found in it, or when fewer than three wrong options have that form.
@@ -98,7 +98,7 @@ What exists: 5 word ↔ meaning pairs, one board, timer. Changes:
 ### 5. Easily confused
 
 - **Shows:** a real example sentence with the studied word blanked and its English translation, plus two options: the word and the one it's confused with (в / на, знать / уметь, есть / быть). After answering, the AI note explains the difference.
-- **Data:** `word_enrichment.confusables` (3,351 words, already resolved to dictionary entries), example sentences linked through `sentence_word`, and `forms.ts` for the matching form of the other word.
+- **Data:** `word_enrichment.confusables` (3,351 words, already resolved to dictionary entries), example sentences linked through `sentence_word`, and `text.ts` for the matching form of the other word.
 - **Rules:**
   - Only the sentence's own word counts as right.
   - Skip a sentence when the other word has no form with the same tags.
@@ -111,7 +111,7 @@ What exists: 5 word ↔ meaning pairs, one board, timer. Changes:
 - **Rules:**
   - The direction alternates (perfective → imperfective too).
   - Wrong options are verbs of the target aspect. A pair with more than one partner accepts any of them.
-- **Not planned:** choosing the aspect for a gap in a sentence. Both aspects are often grammatical, so the answer would be ambiguous.
+- **Left out:** choosing the aspect for a gap in a sentence. Both aspects are often grammatical, so the answer would be ambiguous.
 
 ### 7. Root families (Match boards)
 
@@ -127,30 +127,12 @@ What exists: 5 word ↔ meaning pairs, one board, timer. Changes:
 - **Data:** `word.gender` for nouns. Skip "common" gender and pluralia tantum.
 - **Rules:** 15 quick questions; prefers exceptions (-ь nouns, masculine -а) once the learner has studied any.
 
-## Delivery
-
-One branch, `practice-modes`, stacked on `desktop-polish` (#83), so the practice screens use the new wide shell. One PR, in this order of commits:
-
-1. Framework:
-   - registry, pool, `practice.modes` and `practice.round`
-   - quiz reducer and the shared hook
-   - the hub and mode shell on web and native
-   - Match moved onto it, with its improvements
-2. Tap the stress and Gender sort (no cloze needed).
-3. `forms.ts`, then Case trainer, Phrase builder and Easily confused.
-4. Aspect partners and Root families.
-5. QA:
-   - `tour.mjs` plays one round of each mode on web
-   - an `adb.sh` pass on native
-   - contact sheets reviewed at desk and phone sizes
-
-Tests:
+## Tests
 
 - Each generator has unit tests: its rules, its skips, no ambiguous options, deterministic with a seeded `random`.
 - `apps/server/test/practice.test.ts` covers `practice.modes` and one `practice.round` per mode against the real migrations, plus the paywall for a free learner.
+- `scripts/qa/practice-rounds.mjs` deals one round of every mode from dev's real content; `practice-tour.mjs` plays each to its finish screen in a browser.
 
-No schema, env or infra change. Dev deploy only. Prod waits for Vadim's review.
+## Adding or removing a mode
 
-## Pruning
-
-After Vadim has played them, a mode goes by deleting its registry entry and generator, plus its question view if no other mode uses it. `practice_round_finished` carries the mode, so usage per mode shows in PostHog once prod has learners.
+A mode is one registry entry, one generator and a question kind the UI already knows. Removing one means deleting its entry and generator, plus its question view if no other mode uses it. `practice_round_finished` carries the mode, so usage per mode shows in PostHog.

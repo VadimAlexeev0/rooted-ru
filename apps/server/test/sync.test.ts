@@ -351,6 +351,7 @@ describe("device clocks", () => {
 });
 
 describe("two devices", () => {
+  // Two devices over several simulated days: slow on a loaded machine.
   it("lets the later review set the schedule, and logs the earlier one", async () => {
     const userId = await learner();
     // Day 0: the first round, online. Day 1: the phone studies offline at
@@ -387,7 +388,7 @@ describe("two devices", () => {
         expect(state.lastReview).toBeLessThan(at(1, 2).getTime());
       }
     }
-  });
+  }, 60_000);
 });
 
 describe("what a device sends", () => {

@@ -1,6 +1,6 @@
-# Web design notes: concept and art direction
+# Public pages: concept and art direction
 
-The visual system (Forest palette, Literata + Golos Text, radii, motion timings) was agreed in [`docs/design-system.md`](../../docs/design-system.md) on 10 Oct 2026 and is not reopened here. This file adds what the system leaves open: the idea the public pages are built on, the signature moment, the motion verb, and the QA bar (the /awwwards method, scaled to a product: no loader, no WebGL, no smooth-scroll library).
+The visual system (Forest palette, Literata + Golos Text, radii, motion timings) is in [design-system.md](design-system.md) and isn't reopened here. This file adds what the system leaves open for the public pages: the idea they're built on, the signature moment, the motion verb and the QA bar. The bar is the one award sites are judged by, scaled to a product: no loader, no WebGL, no smooth-scroll library.
 
 ## Brief
 
@@ -79,11 +79,15 @@ Phone (390 px): the pitch stacks over the button; the root family becomes two st
 
 ## QA bar
 
-Per the /awwwards method: production build, `shoot.mjs` (desktop, throttled phone, reduced motion, keyboard) and `audit.mjs`, then a fresh critic on every pass. Targets: zero console errors and serious axe violations, no overflow at 390 px, mobile LCP under 2.5 s, CLS under 0.05, every critic score at 8 or above.
+Each pass checks a production build:
+- screenshots on desktop, a throttled phone, reduced motion and the keyboard path
+- an audit of SEO, metadata, accessibility and page weight
+- a score from a fresh reviewer who sees only the screenshots, on award-jury weights (design, usability, creativity, content)
+ Targets: zero console errors and serious axe violations, no overflow at 390 px, mobile LCP under 2.5 s, CLS under 0.05, every critic score at 8 or above.
 
 ## QA log
 
-- **15 Oct 2026, pass 1** (fresh critic, evidence only): 6.7. Login opened on sign-up for "I have an account", the keyboard path stuck on a disabled submit, login was an unstyled form.
-- **Pass 2**: 7.0 (Design 7, Usability 7, Creativity 7, Content 7; Accessibility 8, Responsive 8). Audit 0 FAIL; axe 0 violations; mobile LCP 0.7 to 0.9 s, CLS under 0.04; 60 fps.
+- **15 Oct 2026, pass 1:** 6.7. Login opened on sign-up for "I have an account", the keyboard path stuck on a disabled submit, login was an unstyled form.
+- **Pass 2:** 7.0 (Design 7, Usability 7, Creativity 7, Content 7; Accessibility 8, Responsive 8). Audit 0 FAIL; axe 0 violations; mobile LCP 0.7 to 0.9 s, CLS under 0.04; 60 fps.
 - **Open, to reach 8:** carry the root figure onto sources and login (not only the copy); give the stage section's left column a drawn stem; a second worked family on Welcome; capture the page transition mid-flight on the deployed dev stage (local captures only show the end state).
-- **Native (M5), 15 Oct 2026:** Welcome carries the phone taproot figure of ход under the ground line (react-native-svg, words fade in in reading order). Login keeps the stressed "ко́рень" mark. HeroUI buttons and fields take radius md (10 px) and Golos labels. The navigation theme follows Forest light and dark. Checked from an Expo web export at 390 px in both schemes. Today and Study need the deployed API (localhost is not in the CORS allow-list).
+- **Native (M5), 15 Oct 2026:** Welcome carries the phone taproot figure of ход under the ground line (react-native-svg, words fade in in reading order). Login keeps the stressed "ко́рень" mark. HeroUI buttons and fields take radius md (10 px) and Golos labels. The navigation theme follows Forest light and dark. Checked at 390 px in both schemes.

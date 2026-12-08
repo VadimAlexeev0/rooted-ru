@@ -15,7 +15,7 @@ import { useScreenReader } from "@/lib/screen-reader";
 
 import { Stressed } from "../stressed";
 
-// The signature of Welcome (apps/web/DESIGN.md), phone layout on one screen.
+// The signature of Welcome (docs/web-design.md), phone layout on one screen.
 // A word of the ход family stands above the ground line and its root sits
 // below it. Every couple of seconds the prefix and ending change around a
 // root that never moves, so the page shows a whole family in one frame.

@@ -1,10 +1,8 @@
-# Rooted Russian: product spec (P0)
+# Product spec
 
-Drafted 10 Oct 2026 for milestone P0 in [plan.md](plan.md). Status: **agreed with Vadim on 10 Oct 2026** (decisions in §9). Visual identity and tokens are in [design-system.md](design-system.md).
+What the learner app does and how it behaves, agreed on 10 Oct 2026 (milestone P0 in [plan.md](plan.md); decisions in §9). Visual identity and tokens are in [design-system.md](design-system.md).
 
-Everything here is designed fresh. Nothing is carried over from the old app.
-
-Items marked **Default** are choices made so the work can move. Vadim can overturn any of them; the ones that change the product most are listed in §9.
+Items marked **Default** were chosen so the work could move, and can change without rework; the ones that change the product most are in §9.
 
 ---
 
@@ -200,7 +198,7 @@ Root data depends on what M1a finds. If no usable source exists, the chip is hid
 
 ## 7. Screens
 
-Wireframe-level descriptions. The [clickable prototype](https://claude.ai/artifact/EiWTUMhEeowSJQpsmmpaBr) shows Today, a session, the end screen and word detail in the proposed visual style.
+Wireframe-level descriptions. A clickable prototype showed Today, a session, the end screen and word detail in the chosen visual style before the build.
 
 ### 7.1 Welcome and onboarding (MVP)
 
@@ -322,17 +320,14 @@ The paywall appears only when a learner opens a premium feature, never at launch
 
 ## 9. Decisions
 
-These four change the product most, and Vadim made them on 10 Oct 2026. Everything else in this document is a Default that can be changed later without rework.
+These four change the product most, and were decided on 10 Oct 2026. Everything else in this document is a Default.
 
 1. **Answer model.** **Decided 10 Oct 2026:** two-button self-grading plus multiple-choice checks, as in §4.
 2. **Launch learner.** **Decided 10 Oct 2026:** beginners who can read Cyrillic, with the optional primer (§1 and §7.1.1).
 3. **Free and paid line.** **Decided 10 Oct 2026:** free core study, with Explore sets beyond the starters, practice modes, typing and listening paid (§8).
 4. **Visual direction.** **Decided 10 Oct 2026:** A, Forest ([design-system.md](design-system.md#2-direction)).
 
-Also worth a look, though they don't block anything:
-- Root families as the signature feature (§6.4). Depends on M1a finding root data.
-- The forgiving streak (§5.2).
-- English-only interface at launch.
+Root families (§6.4) became the signature feature once M1a found root data in Russian Wiktionary. The interface is English only.
 
 ---
 

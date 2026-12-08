@@ -1,6 +1,6 @@
-# @rooted-ru/study-engine
+# Study engine
 
-Pure scheduling and session building for Rooted Russian (plan §5, product spec §4–§6). No I/O and no clock: every function takes `now` and an `EngineConfig`, and the config's `version` is stored with each review.
+`packages/study-engine`: pure scheduling and session building for Rooted Russian (plan §5, product spec §4–§6). No I/O and no clock: every function takes `now` and an `EngineConfig`, and the config's `version` is stored with each review.
 
 | Export | What it does |
 | --- | --- |
@@ -34,4 +34,4 @@ Pure scheduling and session building for Rooted Russian (plan §5, product spec 
 
 ## Tests
 
-`pnpm test` runs unit tests for every function and a 90-day simulation (`src/simulation/`) with a synthetic learner. It checks that no studied word is ever stranded, abandoned new words come back, same-day repeats never push an interval out, new-word intake backs off when the fail rate rises, sessions stay within their budget, and the level estimate lands near the learner's real level.
+`pnpm test` runs unit tests for every function and a 90-day simulation (`packages/study-engine/src/simulation/`) with a synthetic learner. It checks that no studied word is ever stranded, abandoned new words come back, same-day repeats never push an interval out, new-word intake backs off when the fail rate rises, sessions stay within their budget, and the level estimate lands near the learner's real level.

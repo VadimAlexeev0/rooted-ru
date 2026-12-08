@@ -1,4 +1,4 @@
-// Turns a word's tagged forms (wiktextract tags, see seed/README.md) into
+// Turns a word's tagged forms (wiktextract tags, see docs/seed.md) into
 // the tables word detail shows (product spec §7.5): a case table for nouns,
 // adjectives and pronouns, conjugation for verbs, and a plain list for the
 // rest. Pure, so web and native lay out the same table.

@@ -1,7 +1,6 @@
-import { Button } from "@rooted-ru/ui/components/button";
 import { cn } from "@rooted-ru/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, ChartNoAxesColumn, Settings, Sun } from "lucide-react";
+import { BookOpen, ChartNoAxesColumn, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { SkipLink } from "./skip-link";
@@ -54,19 +53,7 @@ export function AppShell({
             </ul>
           </nav>
         </div>
-        <div className="flex items-center gap-2">
-          <UserMenu />
-          <Button
-            aria-label="Settings"
-            className="rounded-full"
-            nativeButton={false}
-            render={<Link to="/settings" />}
-            size="icon"
-            variant="ghost"
-          >
-            <Settings />
-          </Button>
-        </div>
+        <UserMenu />
       </header>
       <main
         className={cn(

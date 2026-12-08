@@ -32,7 +32,7 @@ export function AppShell({
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-5">
           <Link aria-label="Today" to="/today">
-            <Wordmark short />
+            <Wordmark />
           </Link>
           <nav aria-label="Main" className="hidden sm:block">
             <ul className="flex gap-1">

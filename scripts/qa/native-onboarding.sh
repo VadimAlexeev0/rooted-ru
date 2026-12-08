@@ -52,7 +52,11 @@ for step in $(seq -w 1 24); do
 	*"Can you read"*) tap "Yes" ;;
 	*"How much Russian do you know?"*) tap "Some basics" ;;
 	*"How much time a day?"*) tap "5 minutes" ;;
-	*"Commit to "*) hold "Hold to" ;;
+	*"Commit to "*) hold "Hold to" || true ;;
+	*"When should we remind you?"*)
+		tap "Evening"
+		tap "Continue"
+		;;
 	*"Save your plan"*)
 		type_into "Email" "$email"
 		type_into "Password, at least 8 characters" "$password"

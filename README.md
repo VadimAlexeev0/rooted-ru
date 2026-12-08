@@ -23,6 +23,7 @@ A Russian vocabulary app built on spaced repetition, for web and mobile. Each wo
   - any in-session repeat, the session and the level estimate
 
   A retried request gets the saved result back. Undo restores the exact previous state. On the client, answers are graded optimistically, with at most one save in flight.
+
 - **Offline study.** A learner downloads a pack and studies without a connection. Rounds replay on the server at the times they were answered, with the device's clock skew corrected.
 - **One typed API for two apps.** Web (TanStack Start) and native (Expo) call the same oRPC router and infer its types. The study, practice and paywall logic lives once, in [`packages/client`](packages/client), and both apps render on it.
 - **Tests that run the real thing.** 80 test files:
@@ -45,6 +46,7 @@ A Russian vocabulary app built on spaced repetition, for web and mobile. Each wo
   - Workflows, rate limits and email sending
 
   Deploys apply migrations. A weekly cron copies learner data to R2, and a test fails if a new learner table is left out of that backup.
+
 - **A reproducible dictionary from open data.**
   - Sources: Wiktionary, Tatoeba, OpenRussian, and frequency lists from subtitles and the web.
   - Snapshots are pinned by checksum in R2 and built by Python scripts into a seed of 5,000 words, with forms, roots, stress and example sentences.

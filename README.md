@@ -16,6 +16,14 @@ A Russian vocabulary app built on spaced repetition, for web and mobile. Each wo
   <img src="docs/images/web-welcome.png" alt="The public Welcome page, with the root ход and the words grown from it" width="410">
 </p>
 
+<p>
+  <img src="docs/images/native-welcome.png" alt="The native app's Welcome screen, with the root ход and the words grown from it" width="240">
+  <img src="docs/images/native-new-word.png" alt="A new word card in the native app: дорога, road, with an example sentence" width="240">
+  <img src="docs/images/native-quick-check.png" alt="A quick check in the native app: pick the meaning of дорога" width="240">
+</p>
+
+<sub>The Expo app on Android, on the same API as the web app above.</sub>
+
 ## Engineering highlights
 
 - **A pure scheduling engine.** [`packages/study-engine`](packages/study-engine) wraps FSRS in deterministic functions: no I/O, and `now` is always passed in. It also handles answer mapping, session building, an adaptive level estimate and per-learner weight fitting. An hourly cron job re-fits each active learner's FSRS weights from their own review log. ([docs](docs/study-engine.md))

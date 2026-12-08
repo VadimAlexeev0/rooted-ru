@@ -12,6 +12,7 @@ import {
 } from "@rooted-ru/ui/components/dropdown-menu";
 import { Skeleton } from "@rooted-ru/ui/components/skeleton";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
 import { offlineStore } from "@/lib/offline";
@@ -44,12 +45,29 @@ export default function UserMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" />}>
-        {session.user.name || "Account"}
+      <DropdownMenuTrigger
+        render={<Button className="gap-1.5" variant="ghost" />}
+      >
+        <span className="max-w-32 truncate">
+          {session.user.name || "Account"}
+        </span>
+        <ChevronDown aria-hidden className="text-muted-foreground size-4" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="bg-card">
+      <DropdownMenuContent
+        align="end"
+        className="bg-card w-auto max-w-72 min-w-56 p-1"
+      >
         <DropdownMenuGroup>
-          <DropdownMenuLabel>{session.user.email}</DropdownMenuLabel>
+          <DropdownMenuLabel className="grid gap-0.5 px-2 py-2">
+            {session.user.name ? (
+              <span className="text-foreground truncate text-sm font-medium">
+                {session.user.name}
+              </span>
+            ) : null}
+            <span className="truncate" title={session.user.email}>
+              {session.user.email}
+            </span>
+          </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => navigate({ to: "/settings" })}>
             Settings

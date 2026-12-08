@@ -94,6 +94,32 @@ describe("the weekly backup", () => {
     expect(await manifest?.json()).toMatchObject({ counts });
     expect(await bucket.head("d1/2027-01-03/user.ndjson.gz")).toBeNull();
   });
+
+  it("copies every table that hangs off a learner", async () => {
+    // Sign-ins aren't restored: a restored learner signs in again.
+    const notCopied = new Set(["session"]);
+    const { results: tables } = await env.DB.prepare(
+      "select name from sqlite_master where type = 'table' and name not like '\\_%' escape '\\' and name not like 'sqlite%'"
+    ).all<{ name: string }>();
+    const keys = await env.DB.batch(
+      tables.map(({ name }) =>
+        env.DB.prepare(`pragma foreign_key_list("${name}")`)
+      )
+    );
+    const learnerTables = tables
+      .filter((_, index) =>
+        ((keys[index]?.results ?? []) as { table: string }[]).some(
+          ({ table }) => ["user", "study_session"].includes(table)
+        )
+      )
+      .map(({ name }) => name);
+    const counts = await backup(env.DB, env.BACKUP_BUCKET, new Date());
+    const missing = learnerTables.filter(
+      (name) => !(notCopied.has(name) || name in counts)
+    );
+    expect(learnerTables).toContain("two_factor");
+    expect(missing).toEqual([]);
+  });
 });
 
 describe("account deletion", () => {

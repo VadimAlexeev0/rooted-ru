@@ -264,7 +264,7 @@ Two layers, both on from the first deploy:
   npx wrangler d1 time-travel restore rooted-ru-database-prod- --bookmark <bookmark>
   ```
 
-- **Weekly copies in R2.** Every Sunday the cron writes learners' own data (accounts, study state, review and practice logs, reports, billing, and words or sentences an editor changed) to the stage's `backups` bucket, as `d1/<date>/<table>.ndjson.gz` with a `manifest.json` of row counts. Eight weeks are kept. Seeded content isn't copied: the seed rebuilds it. The bucket is kept if the stack is ever torn down.
+- **Weekly copies in R2.** Every Sunday the cron writes learners' own data (accounts and their two-factor secrets, study state and rounds, review and practice logs, reports, billing, and words or sentences an editor changed) to the stage's `backups` bucket, as `d1/<date>/<table>.ndjson.gz` with a `manifest.json` of row counts. Eight weeks are kept. Seeded content isn't copied: the seed rebuilds it. The bucket is kept if the stack is ever torn down.
 
   To restore one learner or one table, download that week's file from the dashboard (R2, the stage's backups bucket), unzip it, and insert the rows you need with `wrangler d1 execute`. Each line is one row, keyed by column name, plus `_rowid`.
 

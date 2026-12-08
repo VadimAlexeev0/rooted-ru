@@ -3,11 +3,16 @@
 # the rows, pipe-separated.
 #   scripts/qa/d1.sh "select count(*) from word"
 #   STAGE=prod scripts/qa/d1.sh "select id, status from ai_run"
-# Reads CLOUDFLARE_ACCOUNT_ID from packages/infra/.env.<stage>.local.
+# Reads CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN from
+# packages/infra/.env.<stage>.local. Without a token, wrangler's own login is used.
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 stage="${STAGE:-dev}"
-CLOUDFLARE_ACCOUNT_ID=$(awk -F= '/^CLOUDFLARE_ACCOUNT_ID/{print $2}' "$root/packages/infra/.env.$stage.local")
+CLOUDFLARE_ACCOUNT_ID=$(awk -F= '/^CLOUDFLARE_ACCOUNT_ID=/{print $2}' "$root/packages/infra/.env.$stage.local")
 export CLOUDFLARE_ACCOUNT_ID
+token=$(awk -F= '/^CLOUDFLARE_API_TOKEN=/{print $2}' "$root/packages/infra/.env.$stage.local")
+if [ -n "$token" ]; then
+  export CLOUDFLARE_API_TOKEN="$token"
+fi
 wrangler="$root/seed/node_modules/.bin/wrangler"
 # The stage's database by name prefix: its suffix changes when it is replaced.
 database=$("$wrangler" d1 list --json 2>/dev/null | python3 -c "

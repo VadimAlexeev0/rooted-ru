@@ -11,7 +11,11 @@ const require = createRequire(import.meta.url);
 const [pw, chrome, out, email, only] = process.argv.slice(2);
 const { chromium } = require(pw);
 const WEB = process.env.QA_WEB ?? "https://dev.rootedrussian.com";
-const PASSWORD = process.env.QA_PASSWORD ?? "qa-password-123";
+// The learner's password: the QA_PASSWORD practice-rounds.mjs ran with.
+const PASSWORD = process.env.QA_PASSWORD;
+if (!PASSWORD) {
+  throw new Error("Set QA_PASSWORD to the learner's password");
+}
 const MODES = [
   "match",
   "stress",

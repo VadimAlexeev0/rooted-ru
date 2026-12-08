@@ -1,4 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
+
+// A fresh password per run: QA accounts never share a known one.
+const PASSWORD = `qa-${randomBytes(12).toString("hex")}`;
+
 const require = createRequire(import.meta.url);
 const [pw, chrome, out] = process.argv.slice(2);
 const { chromium } = require(pw);
@@ -38,7 +43,7 @@ await page.goto(`${WEB}/login?mode=signup`, {
 await page
   .getByLabel("Email")
   .fill(`loop-qa-${Date.now()}@test.rootedrussian.com`);
-await page.getByLabel("Password").fill("qa-password-123");
+await page.getByLabel("Password").fill(PASSWORD);
 await page.getByRole("button", { name: "Create account" }).click();
 await page.waitForURL(/onboarding/, { timeout: 30000 });
 await page

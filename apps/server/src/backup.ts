@@ -13,9 +13,11 @@ const PREFIX = "d1/";
 const TABLES: readonly { name: string; where?: string }[] = [
   { name: "user" },
   { name: "account" },
+  { name: "two_factor" },
   { name: "learner_profile" },
   { name: "user_word_state" },
   { name: "study_session" },
+  { name: "study_session_card" },
   { name: "review_log" },
   { name: "study_queue" },
   { name: "word_pause" },

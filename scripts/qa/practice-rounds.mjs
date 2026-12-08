@@ -5,8 +5,14 @@
 //   node scripts/qa/practice-rounds.mjs [studied words, default 150] [mode ...]
 // Dev only: it writes to the database.
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+// practice-tour.mjs signs in as this learner later, so pass the same
+// QA_PASSWORD to both. Otherwise each run gets a fresh one.
+const PASSWORD =
+  process.env.QA_PASSWORD ?? `qa-${randomBytes(12).toString("hex")}`;
 
 const API = "https://dev-api.rootedrussian.com";
 const WEB = "https://dev.rootedrussian.com";
@@ -49,7 +55,7 @@ const email = `practice-qa-${Date.now()}@test.rootedrussian.com`;
 await call("/api/auth/sign-up/email", {
   email,
   name: "Practice QA",
-  password: "qa-password-123",
+  password: PASSWORD,
 });
 const session = await call("/api/auth/get-session");
 const userId = session.user.id;

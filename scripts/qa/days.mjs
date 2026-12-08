@@ -4,8 +4,12 @@
 //   node scripts/qa/days.mjs [days=2]
 // Talks to the dev API and edits only the new learner's rows (via d1.sh).
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+// A fresh password per run: QA accounts never share a known one.
+const PASSWORD = `qa-${randomBytes(12).toString("hex")}`;
 
 const API = "https://dev-api.rootedrussian.com";
 const ORIGIN = "https://dev.rootedrussian.com";
@@ -77,7 +81,7 @@ const email = `days-qa-${Date.now()}@test.rootedrussian.com`;
 const { user } = await post("/api/auth/sign-up/email", {
   email,
   name: "Days QA",
-  password: "qa-password-123",
+  password: PASSWORD,
 });
 console.log("learner", user.id);
 

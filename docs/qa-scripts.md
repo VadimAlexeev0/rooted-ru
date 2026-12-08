@@ -2,10 +2,16 @@
 
 Hand-run checks against a deployed stage: dev, unless a script says otherwise or `QA_WEB=https://rootedrussian.com` points the browser scripts at prod. They read keys from `packages/infra/.env.<stage>.local` at run time and never print them. Screenshots and logs go to `.scratch/` (git-ignored).
 
-Browser scripts take the playwright-core directory and a Chrome binary first, for example:
+Browser scripts take a playwright-core directory and a Chromium binary first. To set them up once:
 
 ```bash
-node scripts/qa/round.mjs ~/.bun/install/cache/playwright-core@1.59.1@@@1 ~/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome .scratch/loop
+npm i --prefix .scratch/tools playwright-core@1.59.1 && node .scratch/tools/node_modules/playwright-core/cli.js install chromium
+```
+
+Then, for example:
+
+```bash
+node scripts/qa/round.mjs .scratch/tools/node_modules/playwright-core ~/.cache/ms-playwright/chromium-1217/chrome-linux64/chrome .scratch/loop
 ```
 
 | Script | What it does |

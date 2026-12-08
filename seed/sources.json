@@ -1,5 +1,5 @@
 {
-	"$comment": "Seed inputs. Edited by seed/scripts/fetch.py pin; see seed/README.md. `credits` feeds the content_source table and the app's Sources & licences screen.",
+	"$comment": "Seed inputs. Edited by seed/scripts/fetch.py pin; see docs/seed.md. `credits` feeds the content_source table and the app's Sources & licences screen.",
 	"sources": [
 		{
 			"id": "enwiktionary-ru",

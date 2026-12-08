@@ -8,13 +8,13 @@ Rooted Russian is a Russian vocabulary app built around spaced repetition (FSRS)
 | --- | --- |
 | Adding or changing a feature | [`docs/architecture.md`](docs/architecture.md): how the pieces fit, and recipes with code for procedures, tables, pages, screens, Premium, admin, env, cron and email |
 | Changing what the product does | [`docs/product-spec.md`](docs/product-spec.md) (screens, answer model, sessions, free and paid) |
-| Changing how it looks | [`docs/design-system.md`](docs/design-system.md); [`apps/web/DESIGN.md`](apps/web/DESIGN.md) for the marketing site |
-| Planning, or checking a past decision | [`docs/plan.md`](docs/plan.md) (milestones, §8 decisions, what's open) |
-| Deploying, keys, prod, the native release | [`docs/setup.md`](docs/setup.md), [`docs/release.md`](docs/release.md) |
-| Touching content or the seed | [`seed/README.md`](seed/README.md), [`docs/seed-sources.md`](docs/seed-sources.md) |
+| Changing how it looks | [`docs/design-system.md`](docs/design-system.md); [`docs/web-design.md`](docs/web-design.md) for the public pages |
+| Planning, or checking a past decision | [`docs/plan.md`](docs/plan.md) (milestones and §8 decisions) |
+| Deploying, keys, prod, the native release | [`docs/setup.md`](docs/setup.md) |
+| Touching content or the seed | [`docs/seed.md`](docs/seed.md), [`docs/seed-sources.md`](docs/seed-sources.md) |
 | Adding a practice game | [`docs/practice-modes.md`](docs/practice-modes.md) |
-| Touching scheduling | [`packages/study-engine/README.md`](packages/study-engine/README.md) |
-| Checking a deployed stage by hand | [`scripts/qa/README.md`](scripts/qa/README.md) |
+| Touching scheduling | [`docs/study-engine.md`](docs/study-engine.md) |
+| Checking a deployed stage by hand | [`docs/qa-scripts.md`](docs/qa-scripts.md) |
 
 ## Layout
 

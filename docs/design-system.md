@@ -1,6 +1,6 @@
-# Rooted Russian: visual identity and design system (P0)
+# Visual identity and design system
 
-Drafted 10 Oct 2026 for milestone P0 in [plan.md](plan.md), alongside [product-spec.md](product-spec.md). Status: **agreed with Vadim on 10 Oct 2026; direction A (Forest) chosen**. Everything is new; nothing comes from the old app.
+The look of the learner app on web and native, agreed on 10 Oct 2026 (milestone P0 in [plan.md](plan.md), alongside [product-spec.md](product-spec.md)). The public pages build on it in [web-design.md](web-design.md).
 
 ---
 
@@ -17,7 +17,7 @@ Drafted 10 Oct 2026 for milestone P0 in [plan.md](plan.md), alongside [product-s
 
 ## 2. Direction
 
-Three directions were drafted. The [clickable prototype](https://claude.ai/artifact/EiWTUMhEeowSJQpsmmpaBr) shows all three on the same screens, in light and dark. **Vadim chose A on 10 Oct 2026.**
+Three directions were drafted and compared on the same screens, in light and dark, in a clickable prototype. **A was chosen on 10 Oct 2026.**
 
 | | A. Forest (chosen) | B. Night Ink | C. Clear Day |
 |---|---|---|---|

@@ -1,6 +1,6 @@
-# Seed
+# Seed pipeline
 
-Sources and decisions: [`docs/seed-sources.md`](../docs/seed-sources.md).
+How `seed/` turns pinned open-data snapshots into the app's dictionary. Which sources, and why: [seed-sources.md](seed-sources.md). Paths below are relative to `seed/`.
 
 | Path | What it is |
 | --- | --- |

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 import { SiteHeader } from "./welcome/site-header";
 
-/** 404: a root with nothing grown from it (apps/web/DESIGN.md). */
+/** 404: a root with nothing grown from it (docs/web-design.md). */
 export function NotFound() {
   useEffect(() => {
     document.title = "Page not found · Rooted Russian";

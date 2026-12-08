@@ -13,4 +13,4 @@ They're derived from these sources:
 | [OpenCorpora](https://opencorpora.org), through pymorphy3's dictionary | CC BY-SA 3.0 | Lemmatising forms for the frequency list |
 | [OpenRussian](https://en.openrussian.org) | CC BY-SA 4.0 | Stress, gender and aspect where Wiktionary gives none, and the order of homographs |
 
-Changes: the files are filtered, lemmatised, ranked, tagged and hand-checked by the scripts in `seed/scripts` and by hand, as `seed/README.md` describes. `seed/sources.json` pins each source's snapshot and licence.
+Changes: the files are filtered, lemmatised, ranked, tagged and hand-checked by the scripts in `seed/scripts` and by hand, as `docs/seed.md` describes. `seed/sources.json` pins each source's snapshot and licence.

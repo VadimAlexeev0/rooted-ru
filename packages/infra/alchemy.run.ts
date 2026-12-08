@@ -16,7 +16,7 @@ const STAGE_DOMAINS: Record<string, { web: string; api: string }> = {
   prod: { api: "api.rootedrussian.com", web: "rootedrussian.com" },
 };
 
-// Pinned seed snapshots (see seed/sources.json and seed/README.md). One bucket
+// Pinned seed snapshots (see seed/sources.json and docs/seed.md). One bucket
 // for every stage, so it has a fixed name that each stage adopts, and it is
 // retained: destroying a stage must never delete the snapshots that older
 // commits seed from. Objects are written by seed/scripts/fetch.py, not here.

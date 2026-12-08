@@ -43,7 +43,7 @@ if wrangler get "$object" --file "$out.gz" 2>/dev/null; then
 fi
 
 if [ -n "$cached_only" ]; then
-	echo "content.json $key is not in the R2 cache yet. Run the Seed workflow (or seed/scripts/content.sh on a machine with disk to spare) first." >&2
+	echo "content.json $key is not in the R2 cache yet. Run seed/scripts/content.sh --publish on a machine with disk to spare first." >&2
 	exit 1
 fi
 echo "content.json $key: not in R2, building"

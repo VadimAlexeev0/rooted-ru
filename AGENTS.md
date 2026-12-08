@@ -84,7 +84,7 @@ Use Node 24. Expo rejects odd-numbered Node releases.
 
 Add `--concurrency=2` to turbo commands on a machine short of memory.
 
-`pnpm check`, `pnpm check-types` and `pnpm test` must pass before handing work off. Lefthook runs the same three before every push, and that is the CI. GitHub Actions runs them only while free minutes last, and the deploy and seed workflows are manual, so deploy and seed from a machine.
+`pnpm check`, `pnpm check-types` and `pnpm test` must pass before handing work off. Lefthook runs the same three before every push, and GitHub Actions runs them on every pull request and on `main`. Deploys and seed loads run from a developer machine (`docs/setup.md`), never from Actions.
 
 ## Adding a feature
 

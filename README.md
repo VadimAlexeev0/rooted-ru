@@ -1,5 +1,7 @@
 # Rooted Russian
 
+[![CI](https://github.com/VadimAlexeev0/rooted-ru/actions/workflows/ci.yml/badge.svg)](https://github.com/VadimAlexeev0/rooted-ru/actions/workflows/ci.yml)
+
 A Russian vocabulary app built on spaced repetition, for web and mobile. Each word comes back just before you'd forget it, next to the words that share its root.
 
 **Live at [rootedrussian.com](https://rootedrussian.com).** A web app, an Expo app and one API, all on Cloudflare.

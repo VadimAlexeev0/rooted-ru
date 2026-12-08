@@ -98,6 +98,17 @@ app.on(["POST", "GET"], "/api/auth/*", (c) => {
   return auth.handler(c.req.raw);
 });
 
+// The routes below answer without a session, so each IP gets the API's
+// per-learner limit: guessing the webhook secret or flooding R2 reads stops.
+for (const path of ["/api/billing/revenuecat", "/audio/*", "/email/*"]) {
+  app.use(path, async (c, next) => {
+    if (!(await allowed(ENV.API_LIMIT, `api:${clientIp(c)}`))) {
+      return tooMany(c);
+    }
+    return next();
+  });
+}
+
 app.post("/api/billing/revenuecat", revenueCatWebhook);
 
 // Generated word audio (plan M9). Public: clips are content, not learner
@@ -119,12 +130,6 @@ app.get("/audio/*", async (c) => {
 });
 
 // Reminder emails' unsubscribe link (see ./reminders). Signed, so no session.
-app.use("/email/*", async (c, next) => {
-  if (!(await allowed(ENV.API_LIMIT, `api:${clientIp(c)}`))) {
-    return tooMany(c);
-  }
-  return next();
-});
 app.get("/email/unsubscribe", unsubscribePage);
 app.post("/email/unsubscribe", unsubscribeNow);
 

@@ -65,6 +65,7 @@ export function createAuth(
   services: AuthServices = {}
 ) {
   const { sendEmail } = services;
+  const rateLimitStorage = d1RateLimitStorage(database);
   return betterAuth({
     advanced: {
       // Web and API share one registrable domain on every shared stage, so
@@ -99,7 +100,12 @@ export function createAuth(
           }
         : {}),
     },
-    hooks: { before: authGuards(services.checkPassword) },
+    hooks: {
+      before: authGuards({
+        checkPassword: services.checkPassword,
+        consume: rateLimitStorage.consume,
+      }),
+    },
     // Verification is asked for but not required: learners can study at
     // once, and a confirmed address is what makes password reset safe.
     ...(sendEmail
@@ -127,7 +133,7 @@ export function createAuth(
     // it is eventually consistent and let ~300 sign-ins a minute through.
     rateLimit: {
       customRules: AUTH_RATE_LIMITS,
-      customStorage: d1RateLimitStorage(database),
+      customStorage: rateLimitStorage,
       enabled: true,
       ...DEFAULT_RATE_LIMIT,
     },

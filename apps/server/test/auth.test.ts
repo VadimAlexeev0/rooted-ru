@@ -133,6 +133,33 @@ describe("passwords", () => {
   });
 });
 
+describe("email limits", () => {
+  it("sends one address a few reset emails an hour, from any address", async () => {
+    const email = `flooded-${crypto.randomUUID()}@example.com`;
+    const statuses: number[] = [];
+    for (const ip of ["10.9.0.1", "10.9.0.2", "10.9.0.3", "10.9.0.4"]) {
+      // oxlint-disable-next-line no-await-in-loop -- requests follow each other
+      const response = await exports.default.fetch(
+        `${BASE}/api/auth/request-password-reset`,
+        {
+          body: JSON.stringify({
+            email,
+            redirectTo: `${ORIGIN}/reset-password`,
+          }),
+          headers: {
+            "Content-Type": "application/json",
+            Origin: ORIGIN,
+            "cf-connecting-ip": ip,
+          },
+          method: "POST",
+        }
+      );
+      statuses.push(response.status);
+    }
+    expect(statuses).toEqual([200, 200, 200, 429]);
+  });
+});
+
 describe("two-factor sign-in", () => {
   it("gates admin until an authenticator is confirmed", async () => {
     const { account, cookie } = await newAdmin();

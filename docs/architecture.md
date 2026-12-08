@@ -29,7 +29,9 @@ The server's middleware runs in this order (`apps/server/src/index.ts`):
    - `/api/auth/*`: Better Auth, behind a coarse per-IP limit.
    - `/api/billing/revenuecat`: the RevenueCat webhook.
    - `/audio/*`: word audio clips from R2.
-   - `/email/unsubscribe`: the reminder emails' unsubscribe link, behind the per-IP API limit.
+   - `/email/unsubscribe`: the reminder emails' unsubscribe link.
+
+   These three answer without a session, so each sits behind the API limit per IP.
 5. For everything else, `createContext` (`apps/server/src/context.ts`) reads the session and builds the `Context`.
 6. The per-learner API limit, and a tighter limit on paid AI runs. That limit matches admin AI and audio procedures by path (`PAID_RUN`): name a new one that starts a paid run `…/start` or `…/replay`, or extend the pattern.
 7. oRPC.
@@ -70,7 +72,7 @@ On the client:
   - Web `/admin` walks an admin through turning it on (`apps/web/src/components/admin/two-factor-setup.tsx`).
   - Sign-in on both apps asks for the code when Better Auth answers `twoFactorRedirect`.
 - **Passwords:** sign-up, reset and change refuse one known from a breach (`packages/auth/src/breached-password.ts`, fail-open).
-- **Rate limits:** sign-in, sign-up and reset have exact per-IP limits, counted in the D1 table `auth_rate_limit`.
+- **Rate limits:** sign-in, sign-up and reset have exact per-IP limits, counted in the D1 table `auth_rate_limit`. Reset and verification emails are also limited per address (`EMAIL_LIMITS` in `packages/auth/src/guards.ts`), so no one can flood an inbox from many IPs.
 
 ## Data
 

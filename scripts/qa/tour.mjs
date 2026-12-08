@@ -3,8 +3,12 @@
 // learner page. At every stop it saves what fits on screen (<name>.png) and
 // the whole page (<name>-full.png), on a desktop and a phone, for review.
 //   node scripts/qa/tour.mjs <pw> <chrome> <out> [desk|phone]
+import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
+
+// A fresh password per run: QA accounts never share a known one.
+const PASSWORD = `qa-${randomBytes(12).toString("hex")}`;
 
 const require = createRequire(import.meta.url);
 const [pw, chrome, out, only] = process.argv.slice(2);
@@ -56,7 +60,7 @@ async function tour(label, viewport) {
   await page
     .getByLabel("Email")
     .fill(`tour-${label}-${Date.now()}@test.rootedrussian.com`);
-  await page.getByLabel("Password").fill("qa-password-123");
+  await page.getByLabel("Password").fill(PASSWORD);
   await click("Create account");
   await page.waitForURL(/onboarding/, { timeout: 30_000 });
 

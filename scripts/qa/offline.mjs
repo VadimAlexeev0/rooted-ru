@@ -3,8 +3,12 @@
 // Today and plays a round from the pack. Back online, Today syncs it; the
 // script prints the learner's sessions from the dev D1 to show it landed.
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
+
+// A fresh password per run: QA accounts never share a known one.
+const PASSWORD = `qa-${randomBytes(12).toString("hex")}`;
 
 const require = createRequire(import.meta.url);
 const [pw, chrome, out] = process.argv.slice(2);
@@ -41,7 +45,7 @@ const text = async () =>
 const email = `offline-qa-${Date.now()}@test.rootedrussian.com`;
 await page.goto(`${WEB}/login?mode=signup`, { waitUntil: "networkidle" });
 await page.getByLabel("Email").fill(email);
-await page.getByLabel("Password").fill("qa-password-123");
+await page.getByLabel("Password").fill(PASSWORD);
 await page.getByRole("button", { name: "Create account" }).click();
 await page.waitForURL(/onboarding/, { timeout: 30_000 });
 const click = (name) =>

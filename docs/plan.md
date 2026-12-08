@@ -313,7 +313,7 @@ Each one ended with `check`, `check-types` and tests green, and a deploy to the 
   - `/most-common-russian-words` lists the 1,000 commonest approved words, server-rendered from a public procedure.
 
 **19 Oct 2026, speed and hardening:**
-- **Dev's D1 moved to Western Europe**, near the learners. Answers went from about 1.3 s to 0.3 s.
+- **The D1 databases live in Western Europe**, near the learners. Dev moved there from Eastern North America, and answers went from about 1.3 s to 0.3 s. Prod was created there.
 - **Faster answers:**
   - Answers are optimistic: graded locally, with at most one save ahead.
   - The session lives in a five-minute signed cookie cache.

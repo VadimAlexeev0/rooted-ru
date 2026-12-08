@@ -1,6 +1,5 @@
 import { Button } from "@rooted-ru/ui/components/button";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { RootFamily } from "@/components/welcome/root-family";
 import { SiteFooter } from "@/components/welcome/site-footer";
@@ -33,16 +32,10 @@ export const Route = createFileRoute("/")({
 
 /** Welcome (product spec §7.1): an account, a few questions, then the first round. */
 function Welcome() {
-  const navigate = useNavigate();
+  // Signed-in learners can read the page too; its way in leads to Today.
+  // Rendered on the server signed out, so the page is real HTML before any
+  // script runs.
   const { data: session } = authClient.useSession();
-
-  // Signed-in learners go straight to Today. Rendered on the server for
-  // everyone else, so the page is real HTML before any script runs.
-  useEffect(() => {
-    if (session) {
-      void navigate({ replace: true, to: "/today" });
-    }
-  }, [session, navigate]);
 
   return (
     <>
@@ -65,16 +58,28 @@ function Welcome() {
             every word you keep makes the next one easier.
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3 sm:col-span-12">
-            <Button
-              nativeButton={false}
-              render={<Link search={{ mode: "signup" }} to="/login" />}
-              size="xl"
-            >
-              Start learning
-            </Button>
-            <span className="text-muted-foreground text-sm text-pretty">
-              Free to start. Your first round is a minute away.
-            </span>
+            {session ? (
+              <Button
+                nativeButton={false}
+                render={<Link to="/today" />}
+                size="xl"
+              >
+                Continue learning
+              </Button>
+            ) : (
+              <>
+                <Button
+                  nativeButton={false}
+                  render={<Link search={{ mode: "signup" }} to="/login" />}
+                  size="xl"
+                >
+                  Start learning
+                </Button>
+                <span className="text-muted-foreground text-sm text-pretty">
+                  Free to start. Your first round is a minute away.
+                </span>
+              </>
+            )}
           </div>
         </section>
 

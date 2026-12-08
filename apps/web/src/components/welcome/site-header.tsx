@@ -1,10 +1,16 @@
 import { Link } from "@tanstack/react-router";
 
+import { authClient } from "@/lib/auth-client";
+
 import { SkipLink } from "../skip-link";
 import { Wordmark } from "../wordmark";
 
-/** Public pages: wordmark home, and the way in for returning learners. */
+/**
+ * Public pages: wordmark home, and the way in for returning learners. A
+ * signed-in learner gets a link back to Today instead.
+ */
 export function SiteHeader({ signIn = true }: { signIn?: boolean }) {
+  const { data: session } = authClient.useSession();
   return (
     <>
       <SkipLink />
@@ -15,9 +21,9 @@ export function SiteHeader({ signIn = true }: { signIn?: boolean }) {
         {signIn ? (
           <Link
             className="-mr-2 px-2 py-3 text-sm underline-offset-4 hover:underline"
-            to="/login"
+            to={session ? "/today" : "/login"}
           >
-            I have an account
+            {session ? "Go to Today" : "I have an account"}
           </Link>
         ) : null}
       </header>

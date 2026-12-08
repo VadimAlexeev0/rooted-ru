@@ -41,6 +41,17 @@ export function TwoFactorSetup() {
       password,
     });
     setBusy(false);
+    // Turning two-factor on needs a session from the last day: an older
+    // one signs in again, then comes back here.
+    if (error?.code === "SESSION_NOT_FRESH") {
+      toast.info("For safety, sign in again to turn on two-factor.");
+      await authClient.signOut().catch(() => null);
+      await router.navigate({
+        search: { mode: "signin", redirect: "/admin" },
+        to: "/login",
+      });
+      return;
+    }
     if (error || data?.method !== "totp") {
       toast.error(error?.message ?? "Couldn’t start two-factor set-up.");
       return;
